@@ -1,8 +1,46 @@
 # Verification strategy
 
-## S01 acceptance
+## Reproduce S01
 
-Record actual commands, counts and evidence in [the ledger](IMPLEMENTATION_STATUS.md). Every local and CI check must use `scripts/verify`. Start twice from independent clean checkouts with a locked install, lint, type checks and positive and negative environment tests. Break a real smoke assertion, prove rejection, restore it and rerun. A missing mandatory suite must fail. No live service, Android build, API or schema exists in this step.
+Use Git, CPython **3.12.16** and the pinned uv **0.13.15** on Windows AMD64 or glibc Linux x86-64. The Windows runs are evidenced in [S01.txt](quality/evidence/S01.txt). Linux package resolution was checked separately. No Android, API, database or live service test exists yet.
+
+From the repository root, use the pinned interpreter to create a tools environment. On PowerShell run the following.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -I -m pip --isolated install --only-binary=:all: --no-deps --require-hashes -r quality/uv-bootstrap.txt
+.\.venv\Scripts\python.exe scripts/verify
+```
+
+On Linux use the following.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -I -m pip --isolated install --only-binary=:all: --no-deps --require-hashes -r quality/uv-bootstrap.txt
+.venv/bin/python scripts/verify
+```
+
+For offline operation, add `--no-index --find-links DIR` to the pip command and `--wheelhouse DIR` to verification. Supply the matching uv wheel and locked dependency wheels there. Alternatively set `VERIFY_WHEELHOUSE` for verification only. The directory and installed packages stay outside Git. Missing or modified wheels block the run.
+
+## Required checks
+
+CI installs the same uv bootstrap and runs `python scripts/verify` on push and pull request. The command validates the Python and uv pins, rejects missing and unregistered suite files, exports with `uv export --locked --offline`, creates a fresh environment, runs binary-only `uv pip sync --require-hashes --strict`, then `uv pip check`, Ruff lint and format, strict mypy and each registered pytest suite. Tool output is private. Only stage labels, exit codes and counts are printed. No cache or test data survives in the checkout.
+
+| Required suite under `backend/tests/` | Cases | Evidence |
+| --- | ---: | --- |
+| `smoke/test_configuration.py` | 1 | Actual environment reader, four modes, eight invalid names and missing production secret |
+| `unit/test_environment.py` | 6 | Mode separation, immutable result, missing configuration, fresh reads |
+| `security/test_denials.py` | 18 | Fifteen missing or invalid production secrets, two exception redactions and one display/log check |
+
+Register each added `test_*.py` in `SUITES` in `scripts/verify`. A skipped, empty or failing suite cannot satisfy the step. Diagnose locally from `backend/` using `uv run --locked pytest -q tests/smoke/test_configuration.py`, `uv run --locked ruff check app tests ../scripts/verify` or `uv run --locked mypy app tests ../scripts/verify` with the pinned tools and registry access. Never print environment values.
+
+## Clean and negative runs
+
+1. Use two independent `git clone --no-local` checkouts at the recorded revision. Check `git status --porcelain` before and after, install the bootstrap afresh in each and run the shared command. Both runs need 25 passes, with no skipped tests.
+2. In a third disposable checkout invert the smoke assertion from `is Environment(mode)` to `is not Environment(mode)`. Require pytest failure and a nonzero runner exit. Restore the original file.
+3. Separately remove the smoke file, mark the test skipped, change the pytest pin without relocking and corrupt its wheel hash. Restore the original bytes after each attempt. Expect a nonzero exit every time. Re-run the full clean command and verify a clean Git status.
+
+[Implementation status](IMPLEMENTATION_STATUS.md) records actual results and outstanding evidence. No mock substitutes for an applicable live integration.
 
 ## Planned matrix
 

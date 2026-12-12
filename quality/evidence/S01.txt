@@ -1,0 +1,80 @@
+S01 | 6233db2750023658f9f1e40b671352e092e95dae | Windows AMD64
+git version 2.55.0.windows.3 | Python 3.12.16 | uv 0.13.15 (4beab0863 2026-12-12 x86_64-pc-windows-msvc)
+PASS workflow YAML (local review with PyYAML 6.0.3), triggers, read-only permission, 2 action SHAs, no saved credentials or secrets
+Workflow command executed locally below. No hosted Actions result.
+PASS 8 root records, reserved Android root, no public contract or migration, Git diff check
+PASS git check-ignore --no-index, 16 secrets, signing and generated-file probes
+PASS 17 locked wheel hashes, sizes and BLAKE2b PyPI paths, 13 Windows distributions and 12 Linux distributions
+uv.lock SHA256 cb25d1880a520c7d32471c3e514942a31cbf248c2d5d20defa88ff652e6a4bfe
+PASS uv lock --check --offline
+PASS uv pip sync --dry-run --python-platform x86_64-unknown-linux-gnu, 12 packages resolved, no Linux execution
+
+faults | git clone --no-local | clean HEAD
+PASS expected runner exit 1 | backend/tests/smoke/test_configuration.py | FAIL tests/smoke/test_configuration.py (exit 1)
+PASS expected runner exit 1 | backend/tests/smoke/test_configuration.py | FAIL missing required suite tests/smoke/test_configuration.py
+PASS expected runner exit 1 | backend/tests/smoke/test_configuration.py | FAIL incomplete, skipped or unexpected results for tests/smoke/test_configuration.py
+PASS expected runner exit 1 | backend/pyproject.toml | FAIL locked export (exit 1)
+PASS expected runner exit 1 | backend/uv.lock | FAIL locked install (exit 1)
+PASS restored files byte-for-byte, no canary in runner output
+$ python scripts/verify (VERIFY_WHEELHOUSE set, uncached, offline)
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS 25 tests in 3 required suites
+PASS git status --porcelain empty after verification
+
+clean-1 | git clone --no-local | clean HEAD
+PASS workflow bootstrap plus --no-index --find-links <wheelhouse>, fresh venv
+$ python scripts/verify (VERIFY_WHEELHOUSE set, uncached, offline)
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS 25 tests in 3 required suites
+PASS git status --porcelain empty after verification
+
+clean-2 | git clone --no-local | clean HEAD
+PASS workflow bootstrap plus --no-index --find-links <wheelhouse>, fresh venv
+$ python scripts/verify (VERIFY_WHEELHOUSE set, uncached, offline)
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS 25 tests in 3 required suites
+PASS git status --porcelain empty after verification
+
+Targeted checks from backend using the pinned probe environment
+$ python -m ruff check --no-cache app tests ../scripts/verify
+PASS All checks passed!
+$ python -m ruff format --check --no-cache app tests ../scripts/verify
+PASS 5 files already formatted
+$ python -m mypy --no-incremental app tests ../scripts/verify
+PASS Success: no issues found in 5 source files
+$ python -m pytest -q tests/smoke/test_configuration.py
+PASS 1 passed in 0.02s
+$ python -m pytest -q tests/unit/test_environment.py tests/security/test_denials.py
+PASS 24 passed in 0.04s
+$ git ls-remote --symref origin HEAD
+BLOCKED exit 128, connection to github.com:443 failed. No push or hosted run.
