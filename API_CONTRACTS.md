@@ -2,7 +2,15 @@
 
 ## S01
 
-The starting repository has no public endpoints, event stream, OpenAPI artifact or consumer to migrate. The sole planned executable interface for this step is `scripts/verify`. It must return nonzero on missing required suites, configuration failures, tool errors or lock drift. Local and CI callers use the same entry point. No network listener belongs to S01.
+No public endpoints, event stream, OpenAPI artifact or consumer exist. There is no API diff. These are developer interfaces.
+
+| Interface | Contract |
+| --- | --- |
+| `python scripts/verify` | Run locally or in CI from the root. Zero indicates all registered suites passed. A missing, empty, skipped or failing suite, invalid lock, install error or quality failure returns nonzero. |
+| `--wheelhouse DIR` or `VERIFY_WHEELHOUSE` | Optional local package directory for an offline run. The flag takes precedence. The same hashes and checks are mandatory. |
+| `app.core.config.load_settings(source=None)` | Read a supplied string mapping or the current environment on every call. Return frozen `Settings` or raise `ConfigurationError` without input values. |
+| `APP_ENV` | Required, exact and case-sensitive. Accept only `local`, `test`, `stage` or `prod`. No fallback, normalization or environment merging. |
+| `APP_SECRET` | Mandatory in prod, otherwise absent or valid. Require 64 hex characters and reject repeated filler. Never synthesize a secret. |
 
 ## Planned public boundary
 

@@ -39,4 +39,4 @@ P1 requires written distribution clearance for the actual adult peer monitoring 
 
 ## Verified starting point
 
-The supplied GitHub repository showed an empty repository. No existing code, tests or product behavior were present. The two input documents remain outside the checkout. [Implementation status](IMPLEMENTATION_STATUS.md) is the step ledger. No product capability is implemented.
+The supplied GitHub repository was empty at inspection. The two input documents remain outside the new local checkout. S01 provides isolated configuration parsing, a locked test environment and a CI workflow. No product capability is implemented. See the [step ledger](IMPLEMENTATION_STATUS.md) for verification scope, evidence and handoff.

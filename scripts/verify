@@ -7,6 +7,7 @@ import platform
 import re
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from pathlib import Path
 
@@ -71,10 +72,13 @@ def main() -> None:
         raise SystemExit("FAIL unregistered test file in backend/tests")
 
     check("Git available", "git", "--version")
+    # Use the bootstrapped uv even when a venv's Python is run without activation.
+    sibling = Path(sysconfig.get_path("scripts")) / ("uv.exe" if os.name == "nt" else "uv")
+    uv = str(sibling) if sibling.is_file() else "uv"
     # uv enforces tool.uv.required-version and validates pyproject against uv.lock.
     requirements = check(
         "locked export",
-        "uv",
+        uv,
         "export",
         "--locked",
         "--offline",
@@ -91,10 +95,10 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="risecircle-") as temp:
         venv = Path(temp) / "env"
         python = str(venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
-        check("clean environment", "uv", "venv", "--offline", "--python", sys.executable, str(venv))
+        check("clean environment", uv, "venv", "--offline", "--python", sys.executable, str(venv))
         check(
             "locked install",
-            "uv",
+            uv,
             "pip",
             "sync",
             "--python",
@@ -107,7 +111,7 @@ def main() -> None:
             "-",
             data=requirements,
         )
-        check("dependency consistency", "uv", "pip", "check", "--offline", "--python", python)
+        check("dependency consistency", uv, "pip", "check", "--offline", "--python", python)
         targets = ("app", "tests", "../scripts/verify")
         check("Ruff lint", python, "-m", "ruff", "check", "--no-cache", *targets)
         check("Ruff format", python, "-m", "ruff", "format", "--check", "--no-cache", *targets)

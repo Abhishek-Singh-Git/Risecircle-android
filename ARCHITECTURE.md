@@ -2,7 +2,16 @@
 
 ## S01 boundary
 
-The baseline is empty. S01 owns build reproducibility, a process-local configuration parser and its checks. The Android directory is reserved for Gradle. The service, app and infrastructure below are plans. Pin other tools at first use only. The versioned approval index belongs in `docs/decisions/` and currently has no entries.
+The initial charter preceded all code. The only application module is `backend/app/core/config.py`. It reads explicit settings into a frozen object and imports no service. Every call re-reads its input. No import-time settings, persistence or external side effects are required. Android is reserved for Gradle. The service, app and infrastructure below are plans. Pin other tools at first use only. There are no decision entries under `docs/decisions/`.
+
+| Installed repository interface | Version or responsibility |
+| --- | --- |
+| `.python-version`, `backend/pyproject.toml` | CPython 3.12.16, uv 0.13.15, pytest 9.2.0, Ruff 0.17.7 and mypy 2.4.1. Git 2.55.0.windows.3 was already installed. |
+| `quality/uv-bootstrap.txt`, `backend/uv.lock` | Hash-checked bootstrap and transitive wheels for Windows AMD64 and glibc Linux x86-64. Windows executed. Linux resolution only. |
+| `scripts/verify`, `.github/workflows/checks.yml` | Disposable environment, mandatory checks, shared entry point. No deploy job. |
+| `backend/tests/`, `quality/fixtures/environment.json` | Required smoke, unit and security cases. Fixture holds mode names only. |
+
+No Gradle, FastAPI, PostgreSQL or infrastructure package has been installed by S01.
 
 ## Planned client
 

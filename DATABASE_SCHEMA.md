@@ -2,7 +2,7 @@
 
 ## Installed
 
-No database connection, schema, table, role, migration or seed exists in S01. The configuration reader has no persistence or transaction. Migration IDs and rollback SQL are inapplicable.
+At S01 the only backend module is `app/core/config.py`. No database dependency, connection, schema, table, role, migration or seed exists. The reader has no persistence or transaction. Migration IDs, drift checks, data upgrade and rollback SQL are inapplicable.
 
 ## Planned model
 

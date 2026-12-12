@@ -6,9 +6,13 @@
 
 P3 is separate. No real operator credentials, deployments, spending, infrastructure or live integrations are approved. Keep real peer telemetry and enforcement disconnected.
 
-## S01 controls to verify
+## Installed S01 controls
 
-Fail closed on missing or invalid environment and production defaults. Avoid logging settings, secret contents or raw environment input. Ignore signing material, secrets and generated state. Pin supply-chain inputs, minimize permissions, use no fork secrets or persistent checkout credentials and never run untrusted changes through a privileged workflow.
+The parser rejects missing or invalid modes, absent production secrets, obvious placeholders and repeating filler. No secret is generated or read from a file. Formatting settings omits the secret. Format checks cannot establish randomness. Use operator-generated random bytes. Never serialize or log the settings object or exception locals.
+
+The runner passes only selected system variables to child processes and prints fixed check labels, exit codes and counts. It strips application secrets and test overrides. Secret files, local state, signing material and generated artifacts are ignored. Ignore rules cannot protect a deliberately tracked secret. Review staged files before publication.
+
+The workflow uses push and unprivileged pull_request events, read-only contents, no supplied secrets, no persisted checkout credentials and no shared dependency cache. Actions use full reviewed commit IDs. The uv bootstrap and dependency installs require hashes and wheels. Never provide deployment or repository secrets to fork code. The workflow has been checked locally. There is no hosted run evidence.
 
 ## Planned server policy
 
@@ -20,8 +24,8 @@ Use Argon2id, short-lived JWT access tokens, rotated refresh credentials, HTTPS,
 
 | Threat | Required control and evidence | State |
 | --- | --- | --- |
-| Wrong deployment mode or exposed secret | Strict parsing, redacted errors and negative tests | S01 verification pending |
-| Compromised dependency or fork | Hash locks, least privilege, no secrets, no writable checkout token | S01 review pending |
+| Wrong deployment mode or exposed secret | Strict parsing, redacted errors and negative tests | Local checks passed |
+| Compromised dependency or fork | Hash locks, least privilege, no secrets, no writable checkout token | Local fault checks and workflow review passed. Hosted execution unverified. |
 | Coercive observation or stuck restriction | Current narrow grants, revoke-first handling and physical recovery tests | P1 and P2 open |
 | Forged actor, credit or stale recipient | Service checks, forced RLS, live delivery checks and adversarial tests | Planned |
 | Proof surviving deletion | Purge private objects and derivatives, exclude backups, test restore | Planned |
