@@ -19,3 +19,7 @@ PostgreSQL 17 is the exclusive relational store. Only Alembic may evolve its sch
 Use UUID primary keys, real foreign keys, check constraints and indexed scoped uniqueness. Services own transactions and set the server-verified actor transaction-locally. Isolate runtime roles, enforce forced row-level security and deny absent or stale context. Reset actor state on connection return. No external calls inside transactions.
 
 Require a single root and one parent per later revision, one head and explicit rollback. Verify fresh and populated upgrades, drift, role isolation and safe downgrade/re-upgrade or rehearsed restore on real PostgreSQL. Record revision IDs and evidence here when installed.
+
+## S02 storage boundary
+
+No schema or persistence change. No Room database, backend model, migration ID or SQL rollback applies. The API 37 process-kill check restored a synthetic draft under a new PID. Saved instance state carries no authority over identity, consent or server records.

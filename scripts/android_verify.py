@@ -1,0 +1,393 @@
+"""S02 integration checks. Only the dedicated, disposable emulator may be targeted."""
+
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1] / "android"
+APK = ROOT / "app/build/outputs/apk"
+PACKAGE = "dev.risecircle.shell"
+PORT = 5582
+SERIAL = f"emulator-{PORT}"
+AVD = "RiseCircle_S02_37"
+WINDOWS = os.name == "nt"
+WRAPPER = ROOT / ("gradlew.bat" if WINDOWS else "gradlew")
+SDK = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT", ""))
+ADB = SDK / "platform-tools" / ("adb.exe" if WINDOWS else "adb")
+EMULATOR = SDK / "emulator" / ("emulator.exe" if WINDOWS else "emulator")
+IMAGE = "system-images;android-37.0;google_apis_playstore;x86_64"
+WRAPPER_SHA = "b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13"
+UNIT = {
+    "onlyOneStartPerKey",
+    "errorIsRedactedAndRetryGetsNewKey",
+    "supersededWorkCannotPublish",
+    "newOwnerRestoresOnlyBoundedDraft",
+}
+DEVICE = {
+    "recreationSeparatesAllThreeStateLifetimes",
+    "rotationRetainsDraft",
+    "backStackAndKeyedRetry",
+    "keyedObserverCleansUp",
+    "largeTextAndAccessibleRecovery",
+    "interactionDoesNotBlockMainThread",
+    "destroyedActivityIsReleased",
+}
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit("FAIL " + message)
+
+
+def run(*args: str | Path, timeout: int = 90, optional: bool = False) -> str:
+    # No child logs, device dumps, environment values or stack traces in evidence.
+    result = subprocess.run(  # noqa: S603
+        args,
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=timeout,
+        check=False,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if result.returncode and not optional:
+        if args[0] == ADB and "instrument" in args:
+            print(f"FAIL instrumentation command (exit {result.returncode})", flush=True)
+            verify_instrumentation(result.stdout)
+        if args[0] == WRAPPER:
+            for marker in (
+                "AccessDeniedException",
+                "Could not resolve",
+                "Plugin [id:",
+                "Could not GET",
+                "Compilation error",
+                "Lint found errors",
+            ):
+                if marker in result.stdout:
+                    print("Gradle diagnostic:", marker, flush=True)
+            for name in re.findall(r"Execution failed for task '(:[\w:]+)'", result.stdout):
+                print("Failed task:", name, flush=True)
+        raise SystemExit(f"FAIL {Path(args[0]).name} (exit {result.returncode})")
+    return result.stdout if not result.returncode else ""
+
+
+def preflight() -> None:
+    jar = ROOT / "gradle/wrapper/gradle-wrapper.jar"
+    require(hashlib.sha256(jar.read_bytes()).hexdigest() == WRAPPER_SHA, "Gradle wrapper SHA-256")
+    props = (jar.with_suffix(".properties")).read_text()
+    require(
+        "distributionSha256Sum=b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06"
+        in props,
+        "Gradle download pin",
+    )
+    versions = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text())["versions"]
+    require(
+        [versions[k] for k in ("minSdk", "compileSdk", "targetSdk")] == ["29", "37", "37"],
+        "SDK pins",
+    )
+    require(
+        (SDK / "platforms/android-37.0/android.jar").is_file()
+        or (SDK / "platforms/android-37/android.jar").is_file(),
+        "Android SDK 37 missing",
+    )
+    java = Path(os.environ.get("JAVA_HOME", "")) / "bin" / ("java.exe" if WINDOWS else "java")
+    require(java.is_file() and 'version "17.' in run(java, "-version"), "set JAVA_HOME to JDK 17")
+    for directory, expected in [("test", UNIT), ("androidTest", DEVICE)]:
+        files = (ROOT / "app/src" / directory).rglob("*.kt")
+        names = set(
+            re.findall(
+                r"@Test\s+fun\s+(\w+)", "\n".join(f.read_text(encoding="utf-8") for f in files)
+            )
+        )
+        require(expected == names, f"missing or unregistered Android {directory} case")
+    print("PASS Android prerequisites, wrapper checksum and test registration", flush=True)
+
+
+def build() -> None:
+    print("Running clean Android lint, assembly and JVM tests", flush=True)
+    run(
+        WRAPPER,
+        "--no-daemon",
+        "--console=plain",
+        "--stacktrace",
+        "clean",
+        ":app:lintDebug",
+        ":app:assembleDebug",
+        ":app:testDebugUnitTest",
+        ":app:assembleDebugAndroidTest",
+        timeout=1800,
+    )
+    reports = (ROOT / "app/build/test-results/testDebugUnitTest").glob("TEST-*.xml")
+    passed = set()
+    for report in reports:
+        for case in ET.parse(report).iter("testcase"):  # noqa: S314
+            require(
+                not any(case.find(tag) is not None for tag in ("skipped", "error", "failure")),
+                "incomplete Android JVM test",
+            )
+            passed.add(case.attrib["name"])
+    require(UNIT == passed, "Android JVM report coverage")
+    aapt = SDK / "build-tools/36.0.0" / ("aapt2.exe" if WINDOWS else "aapt2")
+    permissions = run(aapt, "dump", "permissions", APK / "debug/app-debug.apk")
+    require(PACKAGE in permissions, "unexpected APK identity")
+    require(
+        not re.search(
+            r"android\.permission\.(INTERNET|CAMERA|RECORD_AUDIO|ACCESS_FINE_LOCATION|PACKAGE_USAGE_STATS)",
+            permissions,
+        ),
+        "unexpected APK permission",
+    )
+    print(f"PASS Android lint, debug APKs, permission checks, {len(passed)} JVM tests", flush=True)
+
+
+def adb(*args: str | Path, optional: bool = False, timeout: int = 90) -> str:
+    return run(ADB, "-s", SERIAL, *args, optional=optional, timeout=timeout).strip()
+
+
+def screen(needle: str) -> str:
+    for _ in range(8):
+        data = adb("exec-out", "uiautomator", "dump", "/dev/tty", optional=True)
+        if needle in data and PACKAGE in data:
+            return data
+        time.sleep(0.5)
+    raise SystemExit("FAIL expected diagnostic UI state was not visible")
+
+
+def process_restore() -> None:
+    # Exercise an OS background kill, never force-stop or clear application data.
+    launch = (
+        "shell",
+        "am",
+        "start",
+        "-W",
+        "-a",
+        "android.intent.action.MAIN",
+        "-c",
+        "android.intent.category.LAUNCHER",
+        "-f",
+        "0x10200000",
+        "-n",
+        PACKAGE + "/.MainActivity",
+    )
+    adb(*launch)
+    dump = screen("android.widget.EditText")
+    field = re.search(
+        r'<node [^>]*class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+        dump,
+    )
+    if field is None:
+        raise SystemExit("FAIL could not locate the draft field")
+    x, y, right, bottom = map(int, field.groups())
+    adb("shell", "input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+    adb("shell", "input", "text", "mint37")
+    screen("mint37")
+    old = adb("shell", "pidof", PACKAGE)
+    require(old.isdigit(), "original process not found")
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)
+    for _ in range(10):
+        adb("shell", "am", "kill", PACKAGE)
+        time.sleep(1)
+        if not adb("shell", "pidof", PACKAGE, optional=True):
+            break
+    else:
+        raise SystemExit("FAIL OS did not stop the background process")
+    adb(*launch)
+    screen("mint37")
+    new = adb("shell", "pidof", PACKAGE)
+    require(new.isdigit() and new != old, "no new process detected")
+    print("PASS background process kill, new PID and restored synthetic draft", flush=True)
+
+
+def verify_instrumentation(report: str) -> None:
+    # Raw am instrument status bundles are authoritative. Never log their free text.
+    started: set[str] = set()
+    passed: set[str] = set()
+    invalid = False
+    offset = 0
+    for event in re.finditer(r"(?m)^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$", report):
+        bundle = report[offset : event.start()]
+        offset = event.end()
+        case = re.search(r"(?m)^INSTRUMENTATION_STATUS: test=(\w+)\s*$", bundle)
+        code = int(event[1])
+        if not case or case[1] not in DEVICE:
+            invalid = True
+            print(f"FAIL unexpected instrumentation event (status {code})", flush=True)
+            continue
+        name = case[1]
+        if code == 1 and name not in started:
+            started.add(name)
+        elif code == 0 and name in started and name not in passed:
+            passed.add(name)
+            print(f"PASS device {name}", flush=True)
+        else:
+            invalid = True
+            kind = re.search(r"stack=(?:[\w.]+\.)?(\w+(?:Exception|Error))\b", bundle)
+            source = re.search(r"\((ShellTest|RetentionTest)\.kt:(\d+)\)", bundle)
+            detail = f" {kind[1]}" if kind else ""
+            causes = re.findall(r"(?m)^Caused by: (?:[\w.]+\.)?(\w+(?:Exception|Error))\b", bundle)
+            if causes:
+                detail += f" caused by {causes[-1]}"
+            # Keep only a library frame, never the exception message or UI contents.
+            frame = re.search(
+                r"(?m)^\s*at (androidx\.(?:test\.espresso|compose\.ui\.test|lifecycle)"
+                r"\.[\w.$]+)\(",
+                bundle,
+            )
+            if frame:
+                detail += f" in {frame[1]}"
+            if source:
+                detail += f" {source[1]}.kt:{source[2]}"
+            print(f"FAIL device {name} (status {code}){detail}", flush=True)
+    if "Process crashed" in report:
+        print("FAIL instrumentation process crashed", flush=True)
+    if "Unable to find instrumentation" in report:
+        print("FAIL AndroidJUnitRunner unavailable", flush=True)
+    if missing := DEVICE - passed:
+        print("FAIL no successful result for " + ", ".join(sorted(missing)), flush=True)
+    require(
+        not invalid and passed == DEVICE,
+        f"instrumentation {len(passed)}/{len(DEVICE)} passed",
+    )
+    require(
+        re.findall(r"(?m)^INSTRUMENTATION_CODE: (-?\d+)\s*$", report) == ["-1"]
+        and "Process crashed" not in report
+        and not re.search(
+            r"FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=|INSTRUMENTATION_ABORTED", report
+        ),
+        "instrumentation runner did not finish successfully",
+    )
+
+
+def device_checks() -> None:
+    require(ADB.is_file() and EMULATOR.is_file(), "platform-tools and emulator required")
+    require(SERIAL not in run(ADB, "devices"), "emulator port 5582 in use")
+    manager = SDK / "cmdline-tools/latest/bin" / ("avdmanager.bat" if WINDOWS else "avdmanager")
+    require(manager.is_file(), "Android command-line tools missing")
+    with tempfile.TemporaryDirectory(prefix="rise-avd-") as avds:
+        os.environ["ANDROID_AVD_HOME"] = avds
+        result = subprocess.run(  # noqa: S603
+            [manager, "create", "avd", "-n", AVD, "-k", IMAGE, "-d", "pixel_8"],
+            input=b"no\n",
+            capture_output=True,
+            timeout=120,
+            check=False,
+        )
+        require(result.returncode == 0, "create Pixel 8 AVD with API 37.0 Play Store x86_64 image")
+        print("Starting disposable Pixel 8 API 37", flush=True)
+        emulator = subprocess.Popen(  # noqa: S603
+            [
+                EMULATOR,
+                "-avd",
+                AVD,
+                "-port",
+                str(PORT),
+                "-no-snapshot",
+                "-no-window",
+                "-no-audio",
+                "-no-boot-anim",
+                "-gpu",
+                "software",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            for _ in range(150):
+                require(emulator.poll() is None, "emulator stopped during boot")
+                if adb("shell", "getprop", "sys.boot_completed", optional=True) == "1":
+                    break
+                time.sleep(2)
+            else:
+                raise SystemExit("FAIL emulator did not boot within five minutes")
+            require(adb("emu", "avd", "name").partition("\n")[0] == AVD, "wrong emulator")
+            require(adb("shell", "getprop", "ro.build.version.sdk") == "37", "incorrect device SDK")
+            print("PASS Pixel 8 API 37 boot and identity", flush=True)
+            adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+            adb("shell", "wm", "dismiss-keyguard")
+            for _ in range(30):
+                if "RUNNING_UNLOCKED" in adb(
+                    "shell", "am", "get-started-user-state", "0", optional=True
+                ):
+                    break
+                time.sleep(1)
+            else:
+                raise SystemExit("FAIL emulator user did not unlock")
+            for apk in ("debug/app-debug.apk", "androidTest/debug/app-debug-androidTest.apk"):
+                require("Success" in adb("install", "-t", APK / apk), "debug install")
+            print("PASS debug and test APK installation", flush=True)
+            try:
+                report = adb(
+                    "shell",
+                    "am",
+                    "instrument",
+                    "-w",
+                    "-r",
+                    PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner",
+                    timeout=300,
+                )
+            except subprocess.TimeoutExpired as exc:
+                print("FAIL instrumentation timed out after 300 seconds", flush=True)
+                if exc.stdout:
+                    verify_instrumentation(exc.stdout.decode("utf-8", errors="replace"))
+                raise
+            verify_instrumentation(report)
+            print(
+                f"PASS {len(DEVICE)} emulator tests including retention and StrictMode", flush=True
+            )
+            process_restore()
+        finally:
+            if emulator.poll() is None:
+                if adb("emu", "avd", "name", optional=True).partition("\n")[0] == AVD:
+                    adb("emu", "kill", optional=True)
+                elif WINDOWS and emulator.poll() is None:
+                    # The Windows launcher spawns QEMU. Stop only this disposable tree.
+                    run(
+                        Path(os.environ["SYSTEMROOT"]) / "System32/taskkill.exe",
+                        "/PID",
+                        str(emulator.pid),
+                        "/T",
+                        "/F",
+                        timeout=15,
+                    )
+                else:
+                    emulator.terminate()
+                try:
+                    emulator.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    emulator.kill()
+                    emulator.wait()
+
+
+if __name__ == "__main__":
+    try:
+        preflight()
+        if sys.argv[1:] == ["--device-only"]:
+            print("Running device diagnostics only (existing APKs, no S02 verdict)", flush=True)
+            require(
+                (APK / "debug/app-debug.apk").is_file()
+                and (APK / "androidTest/debug/app-debug-androidTest.apk").is_file(),
+                "build both debug APKs first",
+            )
+            test_apk = APK / "androidTest/debug/app-debug-androidTest.apk"
+            require(
+                all(
+                    (ROOT / path).stat().st_mtime_ns <= test_apk.stat().st_mtime_ns
+                    for path in ("gradle/libs.versions.toml", "app/build.gradle.kts")
+                ),
+                "test APK predates build configuration, rerun without -DeviceOnly",
+            )
+        else:
+            require(len(sys.argv) == 1, "unexpected verifier arguments")
+            build()
+        device_checks()
+    except (OSError, subprocess.TimeoutExpired, ET.ParseError) as exc:
+        sys.exit(f"FAIL Android verification ({type(exc).__name__})")

@@ -21,3 +21,13 @@ No public endpoints, event stream, OpenAPI artifact or consumer exist. There is 
 - Treat Android values, identifiers, scores, clocks and totals as untrusted. The server decides identity, authority and outcomes.
 
 No versioned payload, migration, hint or HTTP behavior is introduced here.
+
+## S02 developer interfaces - exercised in the debug shell
+
+| Kotlin interface | Responsibility |
+| --- | --- |
+| `core.navigation.AppGraph.Root()` | Compose entry point for the two typed development routes. No external route inputs or protected destinations. |
+| `core.concurrency.AppDispatchers` | Inject main, io and default CoroutineDispatchers. Tests can substitute controlled schedulers. |
+| `core.concurrency.Clock.now()` | Return a java.time.Instant for diagnostics. Never determine authorization, deadlines or scores. |
+
+The shared verifier now also requires Android. Its wheelhouse applies to Python only. A backend-only green result cannot close S02. No new REST operation, event, OpenAPI artifact or wire change.

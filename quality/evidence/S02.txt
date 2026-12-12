@@ -1,0 +1,141 @@
+S02 revision 3 | Windows AMD64 | base 8f7ce96 | PASS (owner-approved Windows run)
+
+13 December 2026 | Final local acceptance, superseding the earlier attempts below
+Owner verified the full Windows run and explicitly marked S02 PASS. The local
+android/build/s02-verification.log matches the reported output. Hosted CI unverified.
+Command from repository root, with machine-specific paths abbreviated
+.\scripts\verify-s02.ps1 -JdkHome <Temurin 17.0.20.1+1> -Wheelhouse "$HOME\Downloads"
+39 tests plus the separate host-driven process restoration check. API 37 emulator only.
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS 25 backend tests in 3 required suites
+PASS 3 instrumentation parser tests
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+PASS Android lint, debug APKs, permission checks, 4 JVM tests
+Starting disposable Pixel 8 API 37
+PASS Pixel 8 API 37 boot and identity
+PASS debug and test APK installation
+PASS device destroyedActivityIsReleased
+PASS device interactionDoesNotBlockMainThread
+PASS device rotationRetainsDraft
+PASS device keyedObserverCleansUp
+PASS device recreationSeparatesAllThreeStateLifetimes
+PASS device backStackAndKeyedRetry
+PASS device largeTextAndAccessibleRecovery
+PASS 7 emulator tests including retention and StrictMode
+PASS background process kill, new PID and restored synthetic draft
+PASS all registered checks
+
+fff3b97dde56ff2de40676d56584d923cef295bf6313099f739141344cc3fe6a  app-debug-androidTest.apk
+de294b9b35917591ef84fb6b81eec279bc4c7c5b42ae8e147624e800682c1415  app-debug.apk
+
+Historical diagnostics only. The final run above supersedes earlier failures and blockers.
+S01 prerequisite accepted by owner. No S02 hosted run.
+
+Historical revision 1 sandbox attempt, superseded by owner build below
+PASS Temurin 17.0.20.1+1. Gradle 9.3.1 wrapper generated from verified binary ZIP.
+PASS SHA256 distribution b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06
+PASS SHA256 wrapper JAR b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13
+Source https://gradle.org/release-checksums/
+PASS android\gradlew.bat --version | Gradle 9.3.1, launcher JVM 17.0.20.1
+PASS Android SDK 37.0 revision 2, preview 0. Build Tools 36.0.0. CLI tools 24.0.
+PASS adb 37.0.3. Emulator 37.3.10. Installed Play Store x86_64 image revision 8.
+PASS emulator -accel-check | WHPX usable
+PASS avdmanager create avd -n RiseCircle_S02_37 -k "system-images;android-37.0;google_apis_playstore;x86_64" -d pixel_8
+PASS emulator -list-avds | isolated RiseCircle_S02_37. Device not boot-tested.
+PASS aapt2 compile --dir android/app/src/main/res -o <temporary archive>
+PASS 15 string references, source XML and workflow checks. 5 plugin and 21 library aliases parsed.
+PASS Android Studio Kotlin PSI 2.4.0 syntax scan | 8 .kt and 3 .kts, no type checking or compilation
+PASS direct Ruff and mypy checks on Python sources. 6 files checked by mypy.
+FAIL clean :app:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+Gradle catalog accessor generation stopped at Java ZIP filesystem close with AccessDeniedException.
+Reproduced in temporary and project-local Gradle homes. Separate JBR diagnostic also failed.
+No APK, Android lint result, JVM result, instrumentation result or process restoration proof.
+
+PowerShell invocation (machine paths omitted)
+.\scripts\verify-s02.ps1 -JdkHome <Temurin 17> -Wheelhouse <verified Python wheel directory>
+The helper invokes python scripts/verify --wheelhouse <directory>. Exit 1.
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS 25 backend tests in 3 required suites
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+FAIL gradlew.bat (exit 1)
+Gradle diagnostic: AccessDeniedException
+
+
+Owner Windows rerun, same PowerShell invocation | android/build/s02-verification.log
+PASS locked environment and 25 backend tests (1 smoke, 6 unit, 18 security).
+PASS Android prerequisite check, clean lintDebug, assembleDebug, assembleDebugAndroidTest,
+selected permission denials and testDebugUnitTest. Confirmed both APKs on disk and
+android/app/build/test-results/testDebugUnitTest/TEST-dev.risecircle.shell.LabViewModelTest.xml
+with 4 tests, 0 failures, 0 errors and 0 skipped.
+PASS boot, AVD identity, API level and both installs by control flow before failure.
+FAIL instrumentation failed or incomplete. Original verifier discarded per-case statuses.
+No assertion or runner cause can be recovered from the summary. Process kill did not run.
+
+Revision 2 verifier changes, no Android source or dependency changes in this repair
+PASS PowerShell parse, preflight, git diff --check.
+PASS from backend with locked tooling
+python -m ruff check app tests ../scripts/verify ../scripts/android_verify.py ../quality/test_instrumentation.py
+python -m ruff format --check (same seven files)
+python -m mypy --no-incremental (same seven files)
+python -m pytest -q -p no:cacheprovider tests ../quality/test_instrumentation.py
+28 passed, including 3 host parser tests with 14 subtests. Parser checks also passed via
+the shared verifier's isolated Python check helper. They do not establish device behavior.
+Debug manifest review found LeakCanary declarations detailed in SECURITY_REQUIREMENTS.md.
+Rerun diagnostics with unchanged APKs using scripts/verify-s02.ps1 -DeviceOnly -JdkHome <JDK 17>.
+Only the full invocation and hosted checks can close S02.
+
+FAIL separate sandbox device_checks() replay of existing APKs. The disposable AVD
+never appeared in adb devices before the five-minute boot timeout. The orphaned
+QEMU child was stopped by verified PID and start time. Added a Windows launcher-tree
+cleanup fallback for failed boot. Live retry with revised runner still required.
+This separate timeout does not explain the owner's post-install failure.
+
+Revision 3 | owner device replay and API 37 instrumentation compatibility
+Owner command scripts/verify-s02.ps1 -DeviceOnly -JdkHome <Temurin 17>
+android/build/s02-device.log | boot and APK installs passed. 1/7 passed.
+PASS destroyedActivityIsReleased
+FAIL RuntimeException (-2) interactionDoesNotBlockMainThread, rotationRetainsDraft,
+keyedObserverCleansUp, recreationSeparatesAllThreeStateLifetimes, backStackAndKeyedRetry,
+largeTextAndAccessibleRecovery. No original cause or stack frames in the summary.
+External process restoration did not run.
+
+Local inspection of ui-test-android-1.10.5.pom found espresso-core 3.5.0.
+Cached espresso-core 3.5.0 Interrogator.class references mMessages. The old test
+APK contains that reference and lacks TestLooperManagerCompat. API 37 guidance
+https://developer.android.com/about/versions/17/changes/messagequeue
+requires Espresso 3.7.0 or later. This confirms a harness mismatch, not causality
+for each exception. Production Kotlin unchanged. Catalog pin applies to androidTest only.
+
+PASS strict catalog and dependency scope inspection, 11 Kotlin files/scripts parsed.
+PASS revision 2 Ruff, format, mypy and pytest commands repeated, 28 tests and 14 subtests.
+PASS python -I scripts/android_verify.py --device-only correctly rejected pre-change APKs.
+FAIL isolated copy, gradlew.bat --stacktrace --offline --no-daemon --console=plain
+:app:dependencyInsight --dependency androidx.test.espresso:espresso-core
+--configuration debugAndroidTestRuntimeClasspath
+AccessDeniedException on gradle-classloaders-9.3.1.jar during Gradle catalog generation.
+Espresso 3.7.0 was absent from the local dependency cache. No revised APK tested.
+BLOCKED run scripts/verify-s02.ps1 -JdkHome <Temurin 17> -Wheelhouse <wheel directory>
+with Google Maven access. Require clean build, all seven device checks, external
+process restore and hosted evidence. Keep S03 on hold.

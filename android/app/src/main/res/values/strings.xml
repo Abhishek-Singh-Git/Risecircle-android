@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">RiseCircle Dev</string>
+    <string name="title">Lifecycle lab</string>
+    <string name="intro">Development only. Use sample text. Nothing is sent.</string>
+    <string name="draft">Sample draft</string>
+    <string name="loading">Checking the device clock…</string>
+    <string name="failed">Clock check failed. Try again.</string>
+    <string name="ready">Clock checked at %1$s</string>
+    <string name="retry">Check again</string>
+    <string name="details">View diagnostics</string>
+    <string name="details_title">Device diagnostics</string>
+    <string name="device">Android API %1$d · Font scale %2$.2f</string>
+    <string name="back">Back to lab</string>
+    <string name="temporary">Temporary count: %1$d</string>
+    <string name="remembered">Saved count: %1$d</string>
+    <string name="checks">Checks started: %1$d</string>
+</resources>

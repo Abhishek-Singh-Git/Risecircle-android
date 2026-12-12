@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,5 +20,17 @@ jobs:
         run: >-
           python -I -m pip --isolated install --disable-pip-version-check --no-cache-dir
           --only-binary=:all: --require-hashes --no-deps -r quality/uv-bootstrap.txt
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17.0.20.1+1'
+      - name: Install Android 17 platform and emulator image
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'emulator' \
+            'system-images;android-37.0;google_apis_playstore;x86_64'
+          chmod +x android/gradlew
       - name: Verify
         run: python scripts/verify

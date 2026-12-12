@@ -12,7 +12,7 @@ The parser rejects missing or invalid modes, absent production secrets, obvious 
 
 The runner passes only selected system variables to child processes and prints fixed check labels, exit codes and counts. It strips application secrets and test overrides. Secret files, local state, signing material and generated artifacts are ignored. Ignore rules cannot protect a deliberately tracked secret. Review staged files before publication.
 
-The workflow uses push and unprivileged pull_request events, read-only contents, no supplied secrets, no persisted checkout credentials and no shared dependency cache. Actions use full reviewed commit IDs. The uv bootstrap and dependency installs require hashes and wheels. Never provide deployment or repository secrets to fork code. The workflow has been checked locally. There is no hosted run evidence.
+The workflow uses push and unprivileged pull_request events, read-only contents, no supplied secrets, no persisted checkout credentials and no shared dependency cache. Actions use full reviewed commit IDs. The uv bootstrap and dependency installs require hashes and wheels. Never provide deployment or repository secrets to fork code. The workflow has been checked locally. The owner confirmed the hosted S01 run passed.
 
 ## Planned server policy
 
@@ -25,8 +25,14 @@ Use Argon2id, short-lived JWT access tokens, rotated refresh credentials, HTTPS,
 | Threat | Required control and evidence | State |
 | --- | --- | --- |
 | Wrong deployment mode or exposed secret | Strict parsing, redacted errors and negative tests | Local checks passed |
-| Compromised dependency or fork | Hash locks, least privilege, no secrets, no writable checkout token | Local fault checks and workflow review passed. Hosted execution unverified. |
+| Compromised dependency or fork | Hash locks, least privilege, no secrets, no writable checkout token | Local fault checks and workflow review passed. Hosted S01 checks confirmed by owner. |
 | Coercive observation or stuck restriction | Current narrow grants, revoke-first handling and physical recovery tests | P1 and P2 open |
 | Forged actor, credit or stale recipient | Service checks, forced RLS, live delivery checks and adversarial tests | Planned |
 | Proof surviving deletion | Purge private objects and derivatives, exclude backups, test restore | Planned |
 | Operator abuse or unbounded spend | Private identity, scoped audit and operator sign-off | P3 open |
+
+## S02 diagnostic boundary
+
+The source manifest declares a single exported launcher with no deep links or custom inputs. Internet permission is removed during merge, cleartext and backup are disabled, and there is no network client. The build disables the release variant. No production signing keys, permission grants or cloud resources are needed. LeakCanary and its diagnostic output are for debug builds only. Use synthetic drafts exclusively. Treat heap dumps, unfiltered Gradle output and device dumps as private.
+
+The verifier checks the debug APK's identity and selected prohibited permissions, targets a temporary emulator only, and prints a limited summary. The packaged debug manifest includes LeakCanary's exported activity and launcher alias, storage and notification permission declarations, and the DUMP-protected ProfileInstallReceiver. No grants are requested by the harness. The S02 packaged manifest review confirmed these additional components. Restrict these APKs to controlled development devices and exclude LeakCanary from distribution. The APK passed checks for absence of Internet, camera, microphone, fine location and usage-stats permissions. Instrumentation summaries omit raw exceptions, user input and device dumps. All server authority, P1, P2 and P3 boundaries remain unchanged.

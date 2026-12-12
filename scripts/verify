@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the same locked, disposable S01 checks locally and on GitHub Actions."""
+"""Run the locked backend and Android checks locally and on GitHub Actions."""
 
 import argparse
 import os
@@ -46,7 +46,7 @@ def check(label: str, *command: str, data: bytes = b"") -> bytes:
         raise SystemExit(f"FAIL {label} (could not start)") from None
     if result.returncode:
         raise SystemExit(f"FAIL {label} (exit {result.returncode})")
-    if label not in SUITES:
+    if label not in SUITES and label != "instrumentation parser":
         print(f"PASS {label}", flush=True)
     return result.stdout
 
@@ -112,7 +112,14 @@ def main() -> None:
             data=requirements,
         )
         check("dependency consistency", uv, "pip", "check", "--offline", "--python", python)
-        targets = ("app", "tests", "../scripts/verify")
+        parser_suite = "../quality/test_instrumentation.py"
+        targets = (
+            "app",
+            "tests",
+            "../scripts/verify",
+            "../scripts/android_verify.py",
+            parser_suite,
+        )
         check("Ruff lint", python, "-m", "ruff", "check", "--no-cache", *targets)
         check("Ruff format", python, "-m", "ruff", "format", "--check", "--no-cache", *targets)
         check(
@@ -144,7 +151,60 @@ def main() -> None:
                 raise SystemExit(f"FAIL incomplete, skipped or unexpected results for {suite}")
             total += int(match[1])
             print(f"PASS {suite} ({int(match[1])} passed)", flush=True)
-        print(f"PASS {total} tests in {len(SUITES)} required suites")
+        print(f"PASS {total} backend tests in {len(SUITES)} required suites", flush=True)
+
+        parser_result = check(
+            "instrumentation parser",
+            python,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            parser_suite,
+        )
+        if not re.search(rb"(?m)^3 passed(?:, [0-9]+ subtests passed)? in ", parser_result):
+            raise SystemExit("FAIL incomplete instrumentation parser checks")
+        print("PASS 3 instrumentation parser tests", flush=True)
+
+    # Do not forward application secrets, test overrides or CI credentials to the build.
+    names = (
+        "PATH",
+        "HOME",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "JAVA_HOME",
+        "ANDROID_HOME",
+        "ANDROID_SDK_ROOT",
+        "GRADLE_USER_HOME",
+        "ANDROID_CLI_BIN",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "PATHEXT",
+        "PROCESSOR_ARCHITECTURE",
+        "PROCESSOR_ARCHITEW6432",
+        "SYSTEMDRIVE",
+        "PROGRAMFILES",
+        "PROGRAMFILES(X86)",
+        "PROGRAMDATA",
+        "LANG",
+        "LC_ALL",
+    )
+    env = {key: os.environ[key] for key in names if key in os.environ}
+    android = ROOT / "scripts/android_verify.py"
+    if not android.is_file():
+        raise SystemExit("FAIL missing required Android verifier")
+    result = subprocess.run(  # noqa: S603 - fixed local verifier
+        [sys.executable, "-I", str(android)], cwd=ROOT, env=env, check=False
+    )
+    if result.returncode:
+        raise SystemExit(result.returncode)
+    print("PASS all registered checks")
 
 
 if __name__ == "__main__":

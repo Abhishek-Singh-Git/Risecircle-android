@@ -40,3 +40,7 @@ P1 requires written distribution clearance for the actual adult peer monitoring 
 ## Verified starting point
 
 The supplied GitHub repository was empty at inspection. The two input documents remain outside the new local checkout. S01 provides isolated configuration parsing, a locked test environment and a CI workflow. No product capability is implemented. See the [step ledger](IMPLEMENTATION_STATUS.md) for verification scope, evidence and handoff.
+
+## S02 development boundary
+
+S01 passed with owner-confirmed hosted evidence. The owner accepted S02 after the full Windows and API 37 emulator run passed. Hosted S02 CI is unverified. S03 is next and has not started. The diagnostic lab is for developers with synthetic input only. It adds no product rules or user journeys. API 29 is the minimum. Compile and target API 37 for Android 17. Compatibility with the minimum and intervening releases is not certified by an API 37 run.
