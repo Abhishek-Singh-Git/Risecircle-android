@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Run the same locked, disposable S01 checks locally and on GitHub Actions."""
+
+import argparse
+import os
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / "backend"
+SUITES = (
+    "tests/smoke/test_configuration.py",
+    "tests/unit/test_environment.py",
+    "tests/security/test_denials.py",
+)
+
+
+def check(label: str, *command: str, data: bytes = b"") -> bytes:
+    # Never relay credentials, tool output, paths from input or test locals into CI logs.
+    allowed = (
+        "PATH",
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "LOCALAPPDATA",
+        "HOME",
+        "USERPROFILE",
+        "PROCESSOR_ARCHITECTURE",
+        "PROCESSOR_ARCHITEW6432",
+    )
+    env = {name: os.environ[name] for name in allowed if name in os.environ}
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["UV_NO_CACHE"] = "1"
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed tools, argument lists, no shell
+            command, cwd=BACKEND, env=env, input=data, capture_output=True, check=False
+        )
+    except OSError:
+        raise SystemExit(f"FAIL {label} (could not start)") from None
+    if result.returncode:
+        raise SystemExit(f"FAIL {label} (exit {result.returncode})")
+    if label not in SUITES:
+        print(f"PASS {label}", flush=True)
+    return result.stdout
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--wheelhouse",
+        type=Path,
+        default=os.environ.get("VERIFY_WHEELHOUSE"),
+        help="Use only this directory of locked wheels (default from VERIFY_WHEELHOUSE)",
+    )
+    args = parser.parse_args()
+    if platform.python_version() != (ROOT / ".python-version").read_text().strip():
+        raise SystemExit("FAIL Python version differs from .python-version")
+    if (sys.platform, platform.machine()) not in {("win32", "AMD64"), ("linux", "x86_64")}:
+        raise SystemExit("FAIL no locked wheels for this platform")
+    for suite in SUITES:
+        if not (BACKEND / suite).is_file():
+            raise SystemExit(f"FAIL missing required suite {suite}")
+    discovered = {p.relative_to(BACKEND).as_posix() for p in (BACKEND / "tests").rglob("test_*.py")}
+    if discovered != set(SUITES):
+        raise SystemExit("FAIL unregistered test file in backend/tests")
+
+    check("Git available", "git", "--version")
+    # uv enforces tool.uv.required-version and validates pyproject against uv.lock.
+    requirements = check(
+        "locked export",
+        "uv",
+        "export",
+        "--locked",
+        "--offline",
+        "--no-emit-project",
+        "--no-header",
+        "--no-annotate",
+        "--python",
+        sys.executable,
+    )
+    sources: list[str] = []
+    if args.wheelhouse is not None:
+        sources = ["--offline", "--no-index", "--find-links", str(args.wheelhouse.resolve())]
+
+    with tempfile.TemporaryDirectory(prefix="risecircle-") as temp:
+        venv = Path(temp) / "env"
+        python = str(venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
+        check("clean environment", "uv", "venv", "--offline", "--python", sys.executable, str(venv))
+        check(
+            "locked install",
+            "uv",
+            "pip",
+            "sync",
+            "--python",
+            python,
+            "--only-binary",
+            ":all:",
+            "--require-hashes",
+            "--strict",
+            *sources,
+            "-",
+            data=requirements,
+        )
+        check("dependency consistency", "uv", "pip", "check", "--offline", "--python", python)
+        targets = ("app", "tests", "../scripts/verify")
+        check("Ruff lint", python, "-m", "ruff", "check", "--no-cache", *targets)
+        check("Ruff format", python, "-m", "ruff", "format", "--check", "--no-cache", *targets)
+        check(
+            "mypy strict",
+            python,
+            "-m",
+            "mypy",
+            "--no-incremental",
+            "--cache-dir",
+            str(Path(temp) / "types"),
+            *targets,
+        )
+        total = 0
+        for suite in SUITES:
+            summary = check(
+                suite,
+                python,
+                "-m",
+                "pytest",
+                "-q",
+                "-p",
+                "no:cacheprovider",
+                "--tb=no",
+                "--show-capture=no",
+                suite,
+            )
+            match = re.search(rb"(?m)^([1-9][0-9]*) passed in ", summary)
+            if not match:
+                raise SystemExit(f"FAIL incomplete, skipped or unexpected results for {suite}")
+            total += int(match[1])
+            print(f"PASS {suite} ({int(match[1])} passed)", flush=True)
+        print(f"PASS {total} tests in {len(SUITES)} required suites")
+
+
+if __name__ == "__main__":
+    main()

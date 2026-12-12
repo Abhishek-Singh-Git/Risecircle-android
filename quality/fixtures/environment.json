@@ -1,0 +1,4 @@
+{
+  "valid": ["local", "test", "stage", "prod"],
+  "invalid": ["", "development", "staging", "production", "PROD", "prod ", " test", "qa"]
+}
