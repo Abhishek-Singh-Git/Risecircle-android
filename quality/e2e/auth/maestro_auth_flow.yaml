@@ -1,0 +1,15 @@
+appId: dev.risecircle.shell
+# Pinned tool version: Maestro CLI 1.39.10
+---
+- launchApp
+- assertVisible: "Account & Sign-In"
+- tapOn: "Account & Sign-In"
+- assertVisible: "Welcome back"
+- tapOn: "Create account"
+- assertVisible: "Start with your name, verified email, and local timezone."
+- tapOn: "Back to sign in"
+- assertVisible: "Forgot password?"
+- tapOn: "Forgot password?"
+- assertVisible: "Reset password"
+- tapOn: "Back to sign in"
+- assertVisible: "Welcome back"

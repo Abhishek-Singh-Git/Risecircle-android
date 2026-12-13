@@ -45,6 +45,7 @@ UNIT = {
     "lostRefreshResponseRequiresSignInWithoutResendingOldToken",
     "offlineLogoutClearsLocallyAndMarksPendingRemoteLogout",
     "authWireMatchesServerContracts",
+    "authWireMatchesEveryStatusContract",
 }
 DEVICE = {
     "populatedUpgradeAndReopen",
@@ -62,6 +63,8 @@ DEVICE = {
     "interactionDoesNotBlockMainThread",
     "destroyedActivityIsReleased",
     "authScreensSignInSignUpOtpRecoveryAndBackNavigation",
+    "restoreAfterKillRejectsLoggedOutProtectedState",
+    "protectedDeepLinkBlockedWhenSignedOut",
 }
 
 

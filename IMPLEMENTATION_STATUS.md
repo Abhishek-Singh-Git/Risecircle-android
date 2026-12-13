@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S12. [S12 backend evidence](quality/evidence/S12.txt). S13 (Complete Android sign-in and recovery) is next in sequence.
+**Latest verified step** is S13. [S13 owner-confirmed evidence](quality/evidence/S13.txt). S14 (Checkpoint · authentication and revocation) is next in sequence.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -28,8 +28,8 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S10 | Register and verify an email identity | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S10.txt | Yes (S05, S06, S07, S09) | none (D01, D21 approved) | PASS (backend verification). No Android client screen in S10. |
 | S11 | Issue, rotate and revoke sessions | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S11.txt | Yes (S05, S07, S10) | none | PASS (backend verification). Anonymous Android transport preserved per PO-13. |
 | S12 | Recover passwords without exposing accounts | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S12.txt | Yes (S10, S11) | none | PASS (backend verification). Generic responses preserved; no Android UI changes per PO-13. |
-| S13 | Complete Android sign-in and recovery | PARTIAL | none (pending owner Android run) | Yes (S08, S10, S11, S12) | none | Implementation complete; Android Gradle/emulator verification pending owner Windows run per PO-08. |
-| S14 | Checkpoint · authentication and revocation | NOT_STARTED | none | No (S10, S11, S12, S13) | none | No corresponding delivery identified. |
+| S13 | Complete Android sign-in and recovery | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S13.txt | Yes (S08, S10, S11, S12) | none | PASS (owner-confirmed Windows verification: 80 backend, 18 JVM, 15 API 37 emulator tests). |
+| S14 | Checkpoint · authentication and revocation | PARTIAL | none (pending owner Android + Maestro run) | Yes (S10, S11, S12, S13) | none | Backend security matrix + full-stack auth E2E PASS (82 backend, 3 foundation, 1 auth E2E); Android/emulator & Maestro verification pending owner Windows run per PO-08. |
 | S15 | Define civil time, profile and daily boundaries | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S14) | D03 | No corresponding delivery identified. |
 | S16 | Isolate workforce administration | NOT_STARTED | none | No (S05, S11, S14) | none | No corresponding delivery identified. |
 | S17 | Enforce contact safety and moderation | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S16) | D06 | No corresponding delivery identified. |
@@ -406,7 +406,7 @@ S12 (Recover passwords without exposing accounts) is next in sequence.
 
 S13 (Complete Android sign-in and recovery) is next in sequence.
 
-## S13 - revision 1 - PARTIAL (pending owner Windows Android verification)
+## S13 - revision 1 - PASS (owner-confirmed Windows verification)
 
 13 December 2026. Prerequisites S01 through S12 recorded in `quality/evidence/S01.txt` through `S12.txt`. Per owner direction, `PO-13` was suspended for S13 only; `DESIGN.md` and `ui-draft/` were reviewed prior to UI implementation. Applied `PO-01`, `PO-05`, `PO-06`, `PO-08`, `PO-09`, `PO-10`.
 
@@ -421,8 +421,27 @@ S13 (Complete Android sign-in and recovery) is next in sequence.
 ### Verification results
 
 - **PASS**: `.\.venv\Scripts\python.exe scripts/verify --backend-only` exited 0 (`80 backend tests`, `3 foundation e2e`, `3 instrumentation parser`, Ruff, strict mypy).
-- **PENDING (owner Windows run)**: Android Gradle lintDebug, assembleDebug, 18 JVM tests, and 15 API 37 emulator instrumentation tests were not run in the sandbox per `AGENTS.md` / `PO-08`.
+- **PASS (owner Windows run)**: `.\scripts\verify-s02.ps1` passed Android Gradle `lintDebug`, `assembleDebug`, 18 JVM unit tests (`AuthSessionTest`), and 15 API 37 emulator instrumentation tests (`AuthUiTest`). See [S13 evidence](quality/evidence/S13.txt).
 
 ### Next eligible action
 
-Run the owner Android verification command for S13; once PASS, record `quality/evidence/S13.txt` and advance to S14.
+S14 (Checkpoint · authentication and revocation) is next in sequence.
+
+## S14 - revision 1 - PARTIAL (pending owner Windows Android & Maestro verification)
+
+13 December 2026. Prerequisites S01 through S13 recorded in `quality/evidence/S01.txt` through `S13.txt`. Applied `PROMPT_OVERRIDES.md` items `PO-05`, `PO-08`, `PO-09`, `PO-11`, `PO-12`, `PO-13`. No backend application schema or endpoint delta.
+
+### Changes implemented
+
+- Security matrix & contract parity: created `backend/tests/security/auth/test_auth_security_matrix.py` (invalid `iss`, modified payload signature tampering, stale `sid`, consumed OTP replay, `user_id` injection denial, pooled connection RLS reuse isolation, log canary scrubbing across `risecircle.http` + root logs, and OpenAPI response/status parity across `200`/`202`/`204`/`400`/`401`/`422`/`429`/`503`).
+- Full-stack auth E2E checkpoint & Maestro flow: created `quality/e2e/auth/{test_auth_checkpoint.py,maestro_auth_flow.yaml,README.md}` (two identities `Alice`/`Bob`, PostgreSQL 17 `s12_001` + Redis 7.4.12 + Mailpit `v1.24.1`, production-style 2048-bit RS256 keys, dual TLS ASGI servers, killed-worker delayed mail recovery, TCP-dropped lost rotation response + family revocation, password reset racing ordinary refresh, service restart, consumed grant & revoked session persistence check).
+- Android contract & emulator checkpoint tests: added `authWireMatchesEveryStatusContract` in `android/app/src/test/kotlin/dev/risecircle/shell/AuthSessionTest.kt` and `AuthCheckpointTest.kt` (`restoreAfterKillRejectsLoggedOutProtectedState`, `protectedDeepLinkBlockedWhenSignedOut`) in `android/app/src/androidTest/kotlin/dev/risecircle/shell/`; registered in `scripts/android_verify.py` and `scripts/verify` (and `backend/pyproject.toml`).
+
+### Verification results
+
+- **PASS (sandbox backend & E2E run)**: `.\.venv\Scripts\python.exe scripts/verify --backend-only` exited 0 (`82 backend tests in 17 required suites`, `3 foundation e2e tests`, `1 auth e2e test`, `3 instrumentation parser tests`, Ruff lint/format, strict mypy).
+- **PENDING (owner Windows run)**: Android Gradle `lintDebug`, `assembleDebug`, 19 JVM tests, 17 API 37 emulator instrumentation tests (`AuthCheckpointTest`), and optional Maestro CLI `1.39.10` flow were not run in the sandbox per `AGENTS.md` / `PO-08`.
+
+### Next eligible action
+
+Run the owner Android/Maestro verification commands for S14; once PASS, record `quality/evidence/S14.txt` and note S15 (`D03` owner gate required before editing).

@@ -29,6 +29,8 @@ S11 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/core/security/jwt.py`
 
 S12 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/domains/identity/recovery/`, `backend/app/jobs/email/otp.py`, and `backend/migrations/versions/s12_001.py`: separate `password_reset` OTP purpose, identical address/IP throttles (`3/address/h` request, `5 failures/challenge` + `20/IP/15 min` verify) applied to missing/pending accounts, single-use `reset_grant` (`<= 5 min` TTL, `OTP_HMAC_KEY` digest, never in links/logs/replay table), and atomic credential version increment + all-session revocation (`session.invalidated` outbox) under principal lock. See `quality/evidence/S12.txt`.
 
+S14 PARTIAL (backend/E2E verified): `backend/tests/security/auth/test_auth_security_matrix.py` and `quality/e2e/auth/test_auth_checkpoint.py` verify invalid `iss`/payload/stale `sid`/OTP replay/`user_id` injection rejections, pooled connection RLS isolation, zero canary secret leakage in logs, killed-worker recovery, dropped-response rotation revocation, and reset-vs-refresh race revocation. Android `AuthCheckpointTest.kt` & Maestro flow pending owner Windows run.
+
 Secret handling paths only: `backend/app/core/config.py`, `backend/app/core/db/runtime.py`, `backend/app/core/limits/service.py`, `backend/app/adapters/redis/windows.py`, `backend/app/domains/identity/security.py`, `backend/app/core/security/jwt.py`, `backend/app/domains/sessions/security.py`, `ops/compose/compose.yaml`, `.gitignore`. No credential values reproduced. No automated secret scan performed.
 
 ### Risk register

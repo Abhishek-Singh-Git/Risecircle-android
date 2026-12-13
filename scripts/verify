@@ -20,6 +20,7 @@ SUITES = (
     "tests/unit/test_environment.py",
     "tests/security/test_denials.py",
     "tests/security/test_actor.py",
+    "tests/security/auth/test_auth_security_matrix.py",
     "tests/contracts/test_http.py",
     "tests/contracts/test_wire.py",
     "tests/jobs/test_registry.py",
@@ -34,6 +35,7 @@ SUITES = (
     "tests/integration/sessions/test_sessions_live.py",
 )
 FOUNDATION_SUITE = "../quality/e2e/foundation/test_foundation.py"
+AUTH_E2E_SUITE = "../quality/e2e/auth/test_auth_checkpoint.py"
 
 
 def check(label: str, *command: str, data: bytes = b"") -> bytes:
@@ -170,6 +172,8 @@ def main() -> None:
             raise SystemExit(f"FAIL missing required suite {suite}")
     if not (BACKEND / FOUNDATION_SUITE).is_file():
         raise SystemExit(f"FAIL missing required suite {FOUNDATION_SUITE}")
+    if not (BACKEND / AUTH_E2E_SUITE).is_file():
+        raise SystemExit(f"FAIL missing required suite {AUTH_E2E_SUITE}")
     discovered = {p.relative_to(BACKEND).as_posix() for p in (BACKEND / "tests").rglob("test_*.py")}
     if discovered != set(SUITES):
         raise SystemExit("FAIL unregistered test file in backend/tests")
@@ -178,6 +182,7 @@ def main() -> None:
     with _locked_venv(uv, args.wheelhouse) as (temp_path, python):
         parser_suite = "../quality/test_instrumentation.py"
         foundation_dir = "../quality/e2e/foundation"
+        auth_e2e_dir = "../quality/e2e/auth"
         targets = (
             "app",
             "migrations",
@@ -186,6 +191,7 @@ def main() -> None:
             "../scripts/android_verify.py",
             parser_suite,
             foundation_dir,
+            auth_e2e_dir,
         )
         check("Ruff lint", python, "-m", "ruff", "check", "--no-cache", *targets)
         check(
@@ -249,6 +255,25 @@ def main() -> None:
         if not f_match or int(f_match[1]) != 3:
             raise SystemExit("FAIL incomplete foundation e2e checks")
         print(f"PASS {int(f_match[1])} foundation e2e tests", flush=True)
+
+        auth_e2e_result = check(
+            "auth e2e",
+            python,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "pytest_asyncio.plugin",
+            "--tb=no",
+            "--show-capture=no",
+            AUTH_E2E_SUITE,
+        )
+        a_match = re.search(rb"(?m)^([1-9][0-9]*) passed in ", auth_e2e_result)
+        if not a_match or int(a_match[1]) != 1:
+            raise SystemExit("FAIL incomplete auth e2e checks")
+        print(f"PASS {int(a_match[1])} auth e2e tests", flush=True)
 
         parser_result = check(
             "instrumentation parser",

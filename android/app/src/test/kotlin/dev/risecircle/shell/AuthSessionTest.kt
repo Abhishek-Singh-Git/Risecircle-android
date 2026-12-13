@@ -13,11 +13,14 @@ import dev.risecircle.shell.core.session.LocalAccountCleaner
 import dev.risecircle.shell.core.session.RefreshVault
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -207,5 +210,22 @@ class AuthSessionTest {
         assertEquals(300, grant.expiresIn)
         val profile = wire.decodeFromString<MeProfileResponse>(meJson)
         assertEquals("Alice", profile.displayName)
+    }
+
+    @Test
+    fun authWireMatchesEveryStatusContract() {
+        val contractsDir = File(System.getProperty("rise.contracts"))
+        val errorsJson = File(contractsDir, "errors.json").readText()
+        val parsedErrors = kotlinx.serialization.json.Json.parseToJsonElement(errorsJson)
+        assertTrue(parsedErrors is kotlinx.serialization.json.JsonObject)
+        for (status in listOf("400", "401", "422", "429", "503")) {
+            val elem = parsedErrors.jsonObject[status]!!
+            val env = wire.decodeFromJsonElement<dev.risecircle.shell.core.network.Envelope>(elem)
+            assertTrue(env.error.code.isNotEmpty())
+        }
+        val tokens = wire.decodeFromString<SessionTokensResponse>(
+            """{"access_token":"jwt","refresh_token":"ref","expires_in":600,"session_id":"22222222-2222-4222-8222-222222222222"}"""
+        )
+        assertEquals(600, tokens.expiresIn)
     }
 }

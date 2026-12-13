@@ -1,0 +1,10 @@
+S13 — Complete Android sign-in and recovery
+Date: 2026-12-13
+Status: PASS (owner-confirmed Windows verification)
+
+Command executed:
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+
+Owner-confirmed result:
+- Backend & script checks: PASS (80 backend tests in 16 required suites, 3 foundation E2E tests, 3 instrumentation parser tests, Ruff lint/format, mypy strict)
+- Android Gradle lintDebug, assembleDebug, 18 JVM unit tests (including AuthSessionTest), and 15 API 37 emulator instrumentation tests (including AuthUiTest): ALL PASSED.

@@ -1,6 +1,10 @@
 # Changelog
 
-## S13 - 13 December 2026 - PARTIAL (pending owner Windows Android verification)
+## S14 - 13 December 2026 - PARTIAL (pending owner Windows Android & Maestro verification)
+
+Added S14 authentication & revocation checkpoint: `backend/tests/security/auth/test_auth_security_matrix.py`, `quality/e2e/auth/{test_auth_checkpoint.py,maestro_auth_flow.yaml,README.md}`, `authWireMatchesEveryStatusContract` in `AuthSessionTest.kt`, and `AuthCheckpointTest.kt` in `androidTest`, registered in `scripts/verify`, `scripts/android_verify.py`, and `backend/pyproject.toml`. `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 82 backend tests, 3 foundation E2E tests, 1 full-stack auth E2E checkpoint test, 3 parser tests, Ruff, and strict mypy. Android/emulator & Maestro verification pending owner Windows run per `PO-08`.
+
+## S13 - 13 December 2026 - PASS (owner-confirmed Windows verification)
 
 Implemented Android sign-in, registration, OTP verification/resend, password recovery, and `/v1/me` profile + logout/logout-all (`feature/auth/`, `core/session/`, `core/network/Auth{Wire,Transport}.kt`, `core/navigation/AppGraph.kt`, `RiseTheme` + fonts/drawables from `ui-draft/`). Added JVM tests (`AuthSessionTest.kt`: 10 concurrent 401s single-flight refresh, lost refresh response, offline logout, contract decode) and Compose UI test (`AuthUiTest.kt`), registered in `scripts/android_verify.py`. Backend/script checks passed (`scripts/verify --backend-only`); Gradle build/lint/emulator verification pending owner Windows run per `PO-08`.
 

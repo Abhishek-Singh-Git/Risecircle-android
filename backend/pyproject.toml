@@ -53,6 +53,7 @@ select = ["E", "F", "I", "B", "UP", "S"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]
 "../quality/e2e/foundation/test_*.py" = ["S101"]
+"../quality/e2e/auth/test_*.py" = ["S101"]
 
 [tool.mypy]
 python_version = "3.12"
