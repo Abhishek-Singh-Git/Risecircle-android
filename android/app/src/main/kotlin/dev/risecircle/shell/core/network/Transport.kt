@@ -93,12 +93,12 @@ private fun client(
             } else result
         }.build()
 
-private fun retrofit(
+internal fun originRetrofit(
     origin: HttpUrl,
     transfer: Boolean,
     testTrust: TestTransportTrust? = null,
     authHeader: (() -> String?)? = null
-) = Retrofit.Builder()
+): Retrofit = Retrofit.Builder()
     .baseUrl(origin.newBuilder().encodedPath("/").query(null).fragment(null).build())
     .client(client(origin, transfer, testTrust, authHeader))
     .addConverterFactory(wire.asConverterFactory("application/json".toMediaType()))
@@ -174,7 +174,7 @@ class ResourceRepository internal constructor(
         require(origin.username.isEmpty() && origin.password.isEmpty() && origin.query == null)
     }
 
-    private val api by lazy { retrofit(origin, false, testTrust, authHeader).create(WireApi::class.java) }
+    private val api by lazy { originRetrofit(origin, false, testTrust, authHeader).create(WireApi::class.java) }
 
     private fun endpoint(path: String): HttpUrl {
         require(path.matches(Regex("[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*")))
@@ -205,7 +205,7 @@ internal class Transfers(private val hosts: Set<String>, private val threads: Ap
     private fun api(url: HttpUrl): TransferApi {
         require(url.isHttps && url.host in hosts && url.port == 443 &&
             url.username.isEmpty() && url.password.isEmpty())
-        return retrofit(url, true).create(TransferApi::class.java)
+        return originRetrofit(url, true).create(TransferApi::class.java)
     }
 
     suspend fun upload(url: HttpUrl, body: RequestBody): Boolean = withContext(threads.io) {

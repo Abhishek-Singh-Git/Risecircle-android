@@ -27,6 +27,7 @@ android {
         targetCompatibility = JavaVersion.toVersion(libs.versions.java.get())
     }
     lint { abortOnError = true }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 // A diagnostic APK must never be eligible for distribution.

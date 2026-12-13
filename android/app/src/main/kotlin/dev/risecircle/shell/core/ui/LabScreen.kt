@@ -22,10 +22,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.risecircle.shell.R
 
 @Composable
-fun LabRoute(model: LabViewModel, openDetails: () -> Unit) {
+fun LabRoute(model: LabViewModel, openDetails: () -> Unit, openAuth: () -> Unit = {}) {
     val state by model.state.collectAsStateWithLifecycle()
     CheckEffect(LocalLifecycleOwner.current.lifecycle, state.key, model::startOnce)
-    LabScreen(state, model::accept, openDetails)
+    LabScreen(state, model::accept, openDetails, openAuth)
 }
 
 @Composable
@@ -55,7 +55,12 @@ private fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-internal fun LabScreen(state: LabState, accept: (LabAction) -> Unit, openDetails: () -> Unit) {
+internal fun LabScreen(
+    state: LabState,
+    accept: (LabAction) -> Unit,
+    openDetails: () -> Unit,
+    openAuth: () -> Unit = {}
+) {
     var temporary by remember { mutableIntStateOf(0) }
     var saved by rememberSaveable { mutableIntStateOf(0) }
 
@@ -97,6 +102,9 @@ internal fun LabScreen(state: LabState, accept: (LabAction) -> Unit, openDetails
         ) { Text(stringResource(R.string.remembered, saved)) }
         Button(onClick = openDetails, modifier = Modifier.testTag("details").heightIn(min = 48.dp)) {
             Text(stringResource(R.string.details))
+        }
+        OutlinedButton(onClick = openAuth, modifier = Modifier.testTag("account").heightIn(min = 48.dp)) {
+            Text("Account & Sign-In")
         }
     }
 }

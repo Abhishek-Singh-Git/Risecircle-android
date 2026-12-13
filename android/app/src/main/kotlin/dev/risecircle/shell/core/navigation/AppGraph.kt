@@ -1,7 +1,11 @@
 package dev.risecircle.shell.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -9,9 +13,19 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityComponent
+import dev.risecircle.shell.core.session.SessionState
 import dev.risecircle.shell.core.ui.DeviceDetails
 import dev.risecircle.shell.core.ui.LabRoute
 import dev.risecircle.shell.core.ui.LabViewModel
+import dev.risecircle.shell.feature.auth.AuthNavEvent
+import dev.risecircle.shell.feature.auth.AuthViewModel
+import dev.risecircle.shell.feature.auth.ProfileScreen
+import dev.risecircle.shell.feature.auth.RecoverConfirmScreen
+import dev.risecircle.shell.feature.auth.RecoverRequestScreen
+import dev.risecircle.shell.feature.auth.RecoverVerifyScreen
+import dev.risecircle.shell.feature.auth.SignInScreen
+import dev.risecircle.shell.feature.auth.SignUpScreen
+import dev.risecircle.shell.feature.auth.VerifyOtpScreen
 import javax.inject.Inject
 import kotlinx.serialization.Serializable
 
@@ -21,20 +35,160 @@ interface AppGraph {
 
 @Serializable internal data object Lab
 @Serializable internal data object Details
+@Serializable internal data object AuthSignIn
+@Serializable internal data object AuthSignUp
+@Serializable internal data object AuthVerifyOtp
+@Serializable internal data object AuthRecoverRequest
+@Serializable internal data object AuthRecoverVerify
+@Serializable internal data object AuthRecoverConfirm
+@Serializable internal data object AuthProfile
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
     override fun Root() {
         val controller = rememberNavController()
+        val authModel: AuthViewModel = hiltViewModel()
+        val ui by authModel.ui.collectAsStateWithLifecycle()
+        val session by authModel.sessionState.collectAsStateWithLifecycle()
+        val navEvent by authModel.nav.collectAsStateWithLifecycle()
+
+        LaunchedEffect(navEvent) {
+            when (navEvent) {
+                AuthNavEvent.ToVerifyEmail -> controller.navigate(AuthVerifyOtp) { launchSingleTop = true }
+                AuthNavEvent.ToSignIn -> controller.navigate(AuthSignIn) {
+                    popUpTo(Lab) { inclusive = false }
+                    launchSingleTop = true
+                }
+                AuthNavEvent.ToRecoverVerify -> controller.navigate(AuthRecoverVerify) {
+                    launchSingleTop = true
+                }
+                AuthNavEvent.ToRecoverConfirm -> controller.navigate(AuthRecoverConfirm) {
+                    launchSingleTop = true
+                }
+                AuthNavEvent.ToProfile -> controller.navigate(AuthProfile) {
+                    popUpTo(AuthSignIn) { inclusive = true }
+                    launchSingleTop = true
+                }
+                null -> Unit
+            }
+            if (navEvent != null) authModel.consumeNav()
+        }
+
         NavHost(controller, startDestination = Lab) {
             composable<Lab> { entry ->
-                LabRoute(hiltViewModel<LabViewModel>(entry)) {
-                    controller.navigate(Details) { launchSingleTop = true }
-                }
+                LabRoute(
+                    model = hiltViewModel<LabViewModel>(entry),
+                    openDetails = { controller.navigate(Details) { launchSingleTop = true } },
+                    openAuth = {
+                        val dest = if (session is SessionState.Authenticated) AuthProfile else AuthSignIn
+                        controller.navigate(dest) { launchSingleTop = true }
+                    }
+                )
             }
             composable<Details> {
                 DeviceDetails { controller.popBackStack() }
             }
+            authRoutes(controller, authModel, ui, session)
+        }
+    }
+}
+
+private fun androidx.navigation.NavGraphBuilder.authRoutes(
+    controller: NavHostController,
+    model: AuthViewModel,
+    ui: dev.risecircle.shell.feature.auth.AuthUiState,
+    session: SessionState
+) {
+    composable<AuthSignIn> {
+        SignInScreen(
+            ui = ui,
+            sessionState = session,
+            onEmail = model::updateEmail,
+            onPassword = model::updatePassword,
+            onSignIn = model::signIn,
+            onGoSignUp = { controller.navigate(AuthSignUp) { launchSingleTop = true } },
+            onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
+        )
+    }
+    composable<AuthSignUp> {
+        SignUpScreen(
+            ui = ui,
+            onDisplayName = model::updateDisplayName,
+            onEmail = model::updateEmail,
+            onPassword = model::updatePassword,
+            onZone = model::updateZone,
+            onAdult = model::updateAdultConfirmed,
+            onTerms = model::updateTermsAccepted,
+            onSubmit = model::register,
+            onBack = {
+                model.clearSecretsOnLeave()
+                controller.popBackStack()
+            }
+        )
+    }
+    composable<AuthVerifyOtp> {
+        VerifyOtpScreen(
+            ui = ui,
+            onCode = model::updateOtpCode,
+            onVerify = model::verifyEmail,
+            onResend = model::resendVerificationOtp,
+            onBack = {
+                model.clearSecretsOnLeave()
+                controller.popBackStack()
+            }
+        )
+    }
+    composable<AuthRecoverRequest> {
+        RecoverRequestScreen(
+            ui = ui,
+            onEmail = model::updateEmail,
+            onSend = model::requestPasswordReset,
+            onBack = {
+                model.clearSecretsOnLeave()
+                controller.popBackStack()
+            }
+        )
+    }
+    composable<AuthRecoverVerify> {
+        RecoverVerifyScreen(
+            ui = ui,
+            onCode = model::updateOtpCode,
+            onVerify = model::verifyPasswordReset,
+            onBack = {
+                model.clearSecretsOnLeave()
+                controller.popBackStack()
+            }
+        )
+    }
+    composable<AuthRecoverConfirm> {
+        RecoverConfirmScreen(
+            ui = ui,
+            onNewPassword = model::updateNewPassword,
+            onConfirm = model::confirmPasswordReset,
+            onCancel = {
+                model.clearSecretsOnLeave()
+                controller.popBackStack(AuthSignIn, inclusive = false)
+            }
+        )
+    }
+    composable<AuthProfile> {
+        // Prevent protected deep-link bypass when not authenticated.
+        when (val currentSession = session) {
+            is SessionState.Authenticated -> ProfileScreen(
+                profile = currentSession.profile,
+                busy = ui.busy,
+                onLogout = { model.logout(allDevices = false) },
+                onLogoutAll = { model.logout(allDevices = true) }
+            )
+            else -> SignInScreen(
+                ui = ui,
+                sessionState = currentSession,
+                onEmail = model::updateEmail,
+                onPassword = model::updatePassword,
+                onSignIn = model::signIn,
+                onGoSignUp = { controller.navigate(AuthSignUp) { launchSingleTop = true } },
+                onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
+            )
         }
     }
 }

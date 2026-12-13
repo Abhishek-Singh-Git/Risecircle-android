@@ -28,7 +28,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S10 | Register and verify an email identity | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S10.txt | Yes (S05, S06, S07, S09) | none (D01, D21 approved) | PASS (backend verification). No Android client screen in S10. |
 | S11 | Issue, rotate and revoke sessions | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S11.txt | Yes (S05, S07, S10) | none | PASS (backend verification). Anonymous Android transport preserved per PO-13. |
 | S12 | Recover passwords without exposing accounts | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S12.txt | Yes (S10, S11) | none | PASS (backend verification). Generic responses preserved; no Android UI changes per PO-13. |
-| S13 | Complete Android sign-in and recovery | NOT_STARTED | none | No (S08, S10, S11, S12) | none | No corresponding delivery identified. |
+| S13 | Complete Android sign-in and recovery | PARTIAL | none (pending owner Android run) | Yes (S08, S10, S11, S12) | none | Implementation complete; Android Gradle/emulator verification pending owner Windows run per PO-08. |
 | S14 | Checkpoint · authentication and revocation | NOT_STARTED | none | No (S10, S11, S12, S13) | none | No corresponding delivery identified. |
 | S15 | Define civil time, profile and daily boundaries | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S14) | D03 | No corresponding delivery identified. |
 | S16 | Isolate workforce administration | NOT_STARTED | none | No (S05, S11, S14) | none | No corresponding delivery identified. |
@@ -405,3 +405,24 @@ S12 (Recover passwords without exposing accounts) is next in sequence.
 ### Next eligible action
 
 S13 (Complete Android sign-in and recovery) is next in sequence.
+
+## S13 - revision 1 - PARTIAL (pending owner Windows Android verification)
+
+13 December 2026. Prerequisites S01 through S12 recorded in `quality/evidence/S01.txt` through `S12.txt`. Per owner direction, `PO-13` was suspended for S13 only; `DESIGN.md` and `ui-draft/` were reviewed prior to UI implementation. Applied `PO-01`, `PO-05`, `PO-06`, `PO-08`, `PO-09`, `PO-10`.
+
+### Changes implemented
+
+- Theme & design assets: merged `RiseTheme.kt`, `RiseComponents.kt`, Fraunces 600 + DM Sans 400/600 fonts, OFL licenses, and landscape drawables from `ui-draft/` into `android/app/src/main/`; updated `MainActivity.kt` to wrap `graph.Root()` in `RiseTheme`.
+- Auth wire & transport: created `core/network/AuthWire.kt` and `core/network/AuthTransport.kt` (`AuthApi` separate non-recursive Retrofit client + `ProtectedAuthApi`); exposed `originRetrofit` in `core/network/Transport.kt` without altering `ResourceRepository` or `Transfers`.
+- Keystore session & single-flight refresh: created `core/session/SessionVault.kt` (AndroidKeyStore AES-256-GCM encryption for refresh token only in `noBackupFilesDir`, excluded from Room/backups/`SavedStateHandle`) and `core/session/SessionManager.kt` (in-memory-only access token, `Mutex` single-flight refresh with generation check, one safe replay after 401, lost refresh response -> require sign-in without resending old refresh token, offline logout clearing local credentials/WorkManager/Room immediately and flagging pending remote logout).
+- Auth repository, ViewModel & Compose UI: created `feature/auth/{AuthRepository,AuthViewModel,AuthScreens}.kt` (`SignInScreen`, `SignUpScreen`, `VerifyOtpScreen`, `RecoverRequestScreen`, `RecoverVerifyScreen`, `RecoverConfirmScreen`, `ProfileScreen`) with no secret drafts in `SavedStateHandle`; wired into `core/navigation/AppGraph.kt` (with `AuthProfile` deep-link guard) and `core/ui/LabScreen.kt`.
+- Tests & verifier: created `AuthSessionTest.kt` (4 JVM tests) and `AuthUiTest.kt` (1 Compose instrumentation test); registered them in `scripts/android_verify.py`.
+
+### Verification results
+
+- **PASS**: `.\.venv\Scripts\python.exe scripts/verify --backend-only` exited 0 (`80 backend tests`, `3 foundation e2e`, `3 instrumentation parser`, Ruff, strict mypy).
+- **PENDING (owner Windows run)**: Android Gradle lintDebug, assembleDebug, 18 JVM tests, and 15 API 37 emulator instrumentation tests were not run in the sandbox per `AGENTS.md` / `PO-08`.
+
+### Next eligible action
+
+Run the owner Android verification command for S13; once PASS, record `quality/evidence/S13.txt` and advance to S14.

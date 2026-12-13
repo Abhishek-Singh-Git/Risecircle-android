@@ -1,5 +1,9 @@
 # Changelog
 
+## S13 - 13 December 2026 - PARTIAL (pending owner Windows Android verification)
+
+Implemented Android sign-in, registration, OTP verification/resend, password recovery, and `/v1/me` profile + logout/logout-all (`feature/auth/`, `core/session/`, `core/network/Auth{Wire,Transport}.kt`, `core/navigation/AppGraph.kt`, `RiseTheme` + fonts/drawables from `ui-draft/`). Added JVM tests (`AuthSessionTest.kt`: 10 concurrent 401s single-flight refresh, lost refresh response, offline logout, contract decode) and Compose UI test (`AuthUiTest.kt`), registered in `scripts/android_verify.py`. Backend/script checks passed (`scripts/verify --backend-only`); Gradle build/lint/emulator verification pending owner Windows run per `PO-08`.
+
 ## S12 - 13 December 2026 - PASS (backend verification)
 
 Implemented password recovery without account exposure (`backend/app/domains/identity/recovery/`): generic `POST /v1/auth/password/request` (`202`), separate `password_reset` OTP purpose (`make_reset_otp_deliver` via Mailpit/SES), atomic `POST /v1/auth/password/verify` (`200` → single-use `reset_grant` `<= 5 min`), and `POST /v1/auth/password/confirm` (`204` consuming grant, updating Argon2id hash + incrementing `identity.users.version`, clearing `login_failures`, revoking all sessions, and enqueuing `session.invalidated` outbox events). Added Alembic migration `s12_001` (`identity.reset_grants` + routines), updated `contracts/openapi.json`, and added unit + live integration tests (`test_recovery.py`, `test_recovery_live.py`). `scripts/verify --backend-only` passed all 80 backend tests, 3 foundation E2E tests, 3 parser tests, Ruff, and strict mypy. See [S12 evidence](quality/evidence/S12.txt).

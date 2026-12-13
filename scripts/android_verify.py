@@ -41,6 +41,10 @@ UNIT = {
     "errorIsRedactedAndRetryGetsNewKey",
     "supersededWorkCannotPublish",
     "newOwnerRestoresOnlyBoundedDraft",
+    "tenConcurrent401sTriggerOneRefreshPerGeneration",
+    "lostRefreshResponseRequiresSignInWithoutResendingOldToken",
+    "offlineLogoutClearsLocallyAndMarksPendingRemoteLogout",
+    "authWireMatchesServerContracts",
 }
 DEVICE = {
     "populatedUpgradeAndReopen",
@@ -57,6 +61,7 @@ DEVICE = {
     "largeTextAndAccessibleRecovery",
     "interactionDoesNotBlockMainThread",
     "destroyedActivityIsReleased",
+    "authScreensSignInSignUpOtpRecoveryAndBackNavigation",
 }
 
 
