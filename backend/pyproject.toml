@@ -17,11 +17,13 @@ dependencies = [
     "pyjwt==2.15.1",
     "cryptography==51.0.1",
     "tzdata==2026.6",
+    "authlib==1.9.11",
+    "jinja2==3.1.6",
+    "httpx==0.29.0",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx==0.29.0",
     "pytest-asyncio==1.5.0",
     "mypy==2.4.1",
     "pytest==9.2.0",
@@ -61,3 +63,7 @@ python_version = "3.12"
 strict = true
 explicit_package_bases = true
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["authlib.*", "ops.*"]
+ignore_missing_imports = true

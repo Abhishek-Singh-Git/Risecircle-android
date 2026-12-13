@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S15. [S15 backend verification evidence](quality/evidence/S15.txt). S16 (Isolate workforce administration) is next in sequence.
+**Latest verified step** is S16. [S16 backend verification evidence](quality/evidence/S16.txt). S17 (Enforce contact safety and moderation) is next in sequence, gated on owner approval of `D06`.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -31,7 +31,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S13 | Complete Android sign-in and recovery | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S13.txt | Yes (S08, S10, S11, S12) | none | PASS (owner-confirmed Windows verification: 80 backend, 18 JVM, 15 API 37 emulator tests). |
 | S14 | Checkpoint · authentication and revocation | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S14.txt | Yes (S10, S11, S12, S13) | none | PASS (owner-confirmed: 82 backend, 3 foundation E2E, 1 auth E2E, 19 JVM, 17 API 37 emulator tests). |
 | S15 | Define civil time, profile and daily boundaries | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S15.txt | Yes (S06, S11, S14) | none (D03 approved) | PASS (backend verification). Android UI deferred per PO-13. |
-| S16 | Isolate workforce administration | NOT_STARTED | none | No (S05, S11, S14) | none | No corresponding delivery identified. |
+| S16 | Isolate workforce administration | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S16.txt | Yes (S05, S11, S14) | none | PASS (backend verification). No consumer Android admin switch. |
 | S17 | Enforce contact safety and moderation | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S16) | D06 | No corresponding delivery identified. |
 | S18 | Create circles and pending requests | BLOCKED_BY_OPEN_DECISION | none | No (S05, S07, S15, S17) | D02 | No corresponding delivery identified. |
 | S19 | Serialize admission, transfer and exit | NOT_STARTED | none | No (S06, S17, S18) | none | No corresponding delivery identified. |

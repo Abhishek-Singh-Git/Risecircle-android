@@ -1,5 +1,9 @@
 # Changelog
 
+## S16 - 14 December 2026 - PASS (backend verification)
+
+Implemented isolated workforce administration (`backend/app/admin/{app,config,oidc,proxy,router,schema_v1}.py`, `backend/app/admin/templates/`, `backend/app/core/audit/port.py`, `ops/compose/admin/test_idp.py`, Alembic migration `s16_001` with `admin.{admin_principals,role_bindings,admin_sessions,oidc_auth_states,case_assignments,case_access_audits}`, `FORCE RLS`, `restricted_admin`-only `SECURITY DEFINER` routines, and append-only audit trigger). Pinned `authlib==1.9.11`, `jinja2==3.1.6`, and runtime `httpx==0.29.0` in `backend/pyproject.toml` and `backend/uv.lock`. Registered `tests/security/admin/test_admin_isolation.py` in `scripts/verify`. `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 87 backend tests in 20 suites, 3 foundation E2E tests, 1 auth E2E test, 3 parser tests, Ruff, and strict mypy (100 source files). See [S16 evidence](quality/evidence/S16.txt).
+
 ## S15 - 13 December 2026 - PASS (backend verification)
 
 Recorded owner approval for `D03` (`docs/decisions/D03.md`). Implemented civil time, effective-dated IANA timezone periods, profile updates, and daily boundary materialization (`backend/app/core/time/civil.py`, `backend/app/domains/profile/`, `backend/app/jobs/boundaries/processor.py`, Alembic migration `s15_001` with `profile.{zone_periods,day_boundaries,week_zone_snapshots}` and `FORCE RLS`, `GET /v1/me` `ProfileView`, `PATCH /v1/me` with `Idempotency-Key` + `version`, updated `contracts/openapi.json`, pinned `tzdata==2026.6`, and `tests/domains/test_profile_time.py` + `tests/integration/profile/test_profile_live.py`). `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 85 backend tests in 19 suites, 3 foundation E2E tests, 1 auth E2E test, 3 parser tests, Ruff, and strict mypy (100 source files). Android UI deferred per `PO-13`. See [S15 evidence](quality/evidence/S15.txt).

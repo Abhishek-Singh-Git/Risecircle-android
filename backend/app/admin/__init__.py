@@ -1,0 +1,1 @@
+"""Isolated workforce administration package."""

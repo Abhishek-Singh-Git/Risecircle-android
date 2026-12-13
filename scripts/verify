@@ -20,6 +20,7 @@ SUITES = (
     "tests/unit/test_environment.py",
     "tests/security/test_denials.py",
     "tests/security/test_actor.py",
+    "tests/security/admin/test_admin_isolation.py",
     "tests/security/auth/test_auth_security_matrix.py",
     "tests/contracts/test_http.py",
     "tests/contracts/test_wire.py",

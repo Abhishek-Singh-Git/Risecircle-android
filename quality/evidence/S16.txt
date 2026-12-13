@@ -1,0 +1,13 @@
+S16 — Isolate workforce administration
+Date: 2026-12-14
+Status: PASS (backend verification; no consumer Android admin switch)
+
+Backend & full-stack verification (`.\.venv\Scripts\python.exe scripts/verify --backend-only`):
+- PASS Git available, locked export, clean environment, locked install (`authlib==1.9.11`, `jinja2==3.1.6`, `httpx==0.29.0` runtime), dependency consistency
+- PASS Ruff lint, Ruff format, mypy strict (100 source files)
+- PASS 87 backend tests in 20 required suites:
+  - `tests/security/admin/test_admin_isolation.py` (2 passed: fail-closed stage/audience config, public ingress 404 on `/admin/*`, mobile Bearer token 401 rejection, untrusted/spoofed proxy 403 rejection, missing MFA `amr` 403 rejection, wrong OIDC `aud` 403 rejection, IdP unavailable 503 fail-closed, OIDC PKCE + MFA `HttpOnly` `SameSite=lax` cookie + restrictive CSP + HTML XSS escaping, assignment-scoped queue & unassigned case 403 denial, CSRF enforcement on `POST /admin/cases/{ref}/touch` & `POST /admin/logout`, expired idle session & revoked session 401 denial, append-only `admin.case_access_audits` trigger + `restricted_admin`/`api` role isolation)
+  - All prior 19 backend suites (85 tests) passed cleanly
+- PASS 3 foundation e2e tests (`quality/e2e/foundation/test_foundation.py`)
+- PASS 1 auth e2e test (`quality/e2e/auth/test_auth_checkpoint.py`)
+- PASS 3 instrumentation parser tests

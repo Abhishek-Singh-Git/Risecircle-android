@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RiseCircle Admin Cases</title>
+</head>
+<body>
+  <header>
+    <h1>Workforce Case Queue</h1>
+    <p>Signed in as {{ admin.display_name }} ({{ admin.roles | join(", ") }})</p>
+    <form method="post" action="/admin/logout">
+      <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+      <button type="submit">Sign out</button>
+    </form>
+  </header>
+  <main>
+    {% if cases %}
+    <ul>
+      {% for item in cases %}
+      <li>
+        <a href="/admin/cases/{{ item.case_ref }}">{{ item.case_ref }}</a>
+        <span>{{ item.case_kind }}</span>
+        <span>{{ item.status }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No assigned cases.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

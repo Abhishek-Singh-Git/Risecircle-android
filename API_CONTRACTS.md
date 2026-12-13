@@ -21,7 +21,7 @@ The following API entries are reference requirements from `02_STEP_DIGESTS.md`. 
 | S11 | POST /auth/login(email,password) and /auth/refresh(refresh_token) → {access_token,refresh_token,expires_in,session_id}. POST /auth/logout and /auth/logout-all → 204. GET /me → own safe profile. | PRESENT_WITH_RECORDED_EVIDENCE |
 | S12 | POST /auth/password/request(email) → 202. POST /auth/password/verify(email,code) → reset_grant. POST /auth/password/confirm(grant,new_password) → 204. | PRESENT_WITH_RECORDED_EVIDENCE |
 | S15 | PATCH /me(display_name?,zone?) with version → profile, effective_at, server_time, local_date. Reject invalid IANA names. | PRESENT_WITH_RECORDED_EVIDENCE |
-| S16 | Private /admin/login, /admin/callback, /admin/logout and /admin/cases. Public ingress returns 404. CSRF on mutations. | NOT_STARTED |
+| S16 | Private /admin/login, /admin/callback, /admin/logout and /admin/cases. Public ingress returns 404. CSRF on mutations. | PRESENT_WITH_RECORDED_EVIDENCE |
 | S17 | POST /reports(kind,target_id,reason), PUT/DELETE /blocks/{principal}, GET /blocks and private /admin/cases/safety routes. Unknown target denied. | BLOCKED_BY_OPEN_DECISION |
 | S18 | POST /circles(name,capacity,password) → 201. GET /circles and /circles/{id}. POST /join-requests(name,password) → pending. GET /me/join-requests. DELETE /join-requests/{id}. POST /circles/{id}/rotate-secret. | BLOCKED_BY_OPEN_DECISION |
 | S19 | GET /circles/{id}/members and /circles/{id}/requests. POST /join-requests/{id}/decision(accept or reject). POST /circles/{id}/leave, /circles/{id}/remove(member_id), /circles/{id}/transfer(successor_id), /circles/{id}/disband. POST /transfers/{id}/accept. GET /me/transfers. | NOT_STARTED |

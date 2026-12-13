@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Case {{ case.case_ref }}</title>
+</head>
+<body>
+  <header>
+    <h1>Case {{ case.case_ref }}</h1>
+    <p>Kind: {{ case.case_kind }} | Status: {{ case.status }}</p>
+    <a href="/admin/cases">Back to queue</a>
+  </header>
+  <main>
+    <form method="post" action="/admin/cases/{{ case.case_ref }}/touch">
+      <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+      <button type="submit">Record review touch</button>
+    </form>
+  </main>
+</body>
+</html>
