@@ -40,6 +40,7 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/logout"): Withdrawal.REVOKE,
     ("POST", "/v1/auth/logout-all"): Withdrawal.REVOKE,
     ("GET", "/v1/me"): Action("me.read", seconds=60, actor=120, ip=60),
+    ("PATCH", "/v1/me"): Action("me.write", seconds=60, actor=30, ip=60),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 

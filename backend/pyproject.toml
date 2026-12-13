@@ -16,6 +16,7 @@ dependencies = [
     "boto3==1.44.23",
     "pyjwt==2.15.1",
     "cryptography==51.0.1",
+    "tzdata==2026.6",
 ]
 
 [dependency-groups]

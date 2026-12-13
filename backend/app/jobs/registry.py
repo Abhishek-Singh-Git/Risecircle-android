@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.outbox.events import Event
+from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
@@ -42,11 +43,19 @@ DOMAINS: dict[str, Domain] = {
         moderation="sessions.moderation",
         jobs=("session.invalidate.fanout",),
     ),
+    "profile": Domain(
+        deletion="profile.deletion",
+        retention="profile.retention",
+        authorization="profile.authz",
+        moderation="profile.moderation",
+        jobs=("boundary.day.process",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
     "identity.reset_otp.requested": ("email.reset_otp.send",),
     "session.invalidated": ("session.invalidate.fanout",),
+    "profile.boundary.scheduled": ("boundary.day.process",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -55,6 +64,7 @@ JOBS: dict[str, Handler] = {
         effect=session_invalidation_effect,
         deliver=session_invalidation_deliver,
     ),
+    "boundary.day.process": Handler(effect=boundary_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

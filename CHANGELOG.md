@@ -1,6 +1,10 @@
 # Changelog
 
-## S14 - 13 December 2026 - PARTIAL (pending owner Windows Android & Maestro verification)
+## S15 - 13 December 2026 - PASS (backend verification)
+
+Recorded owner approval for `D03` (`docs/decisions/D03.md`). Implemented civil time, effective-dated IANA timezone periods, profile updates, and daily boundary materialization (`backend/app/core/time/civil.py`, `backend/app/domains/profile/`, `backend/app/jobs/boundaries/processor.py`, Alembic migration `s15_001` with `profile.{zone_periods,day_boundaries,week_zone_snapshots}` and `FORCE RLS`, `GET /v1/me` `ProfileView`, `PATCH /v1/me` with `Idempotency-Key` + `version`, updated `contracts/openapi.json`, pinned `tzdata==2026.6`, and `tests/domains/test_profile_time.py` + `tests/integration/profile/test_profile_live.py`). `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 85 backend tests in 19 suites, 3 foundation E2E tests, 1 auth E2E test, 3 parser tests, Ruff, and strict mypy (100 source files). Android UI deferred per `PO-13`. See [S15 evidence](quality/evidence/S15.txt).
+
+## S14 - 13 December 2026 - PASS (owner-confirmed Windows verification)
 
 Added S14 authentication & revocation checkpoint: `backend/tests/security/auth/test_auth_security_matrix.py`, `quality/e2e/auth/{test_auth_checkpoint.py,maestro_auth_flow.yaml,README.md}`, `authWireMatchesEveryStatusContract` in `AuthSessionTest.kt`, and `AuthCheckpointTest.kt` in `androidTest`, registered in `scripts/verify`, `scripts/android_verify.py`, and `backend/pyproject.toml`. `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 82 backend tests, 3 foundation E2E tests, 1 full-stack auth E2E checkpoint test, 3 parser tests, Ruff, and strict mypy. Android/emulator & Maestro verification pending owner Windows run per `PO-08`.
 

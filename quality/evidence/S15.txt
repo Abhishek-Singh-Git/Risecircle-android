@@ -1,0 +1,20 @@
+S15 — Define civil time, profile and daily boundaries
+Date: 2026-12-13
+Status: PASS (backend verification; Android UI deferred per PO-13)
+
+Decision Gate:
+- `D03` (Time and edits) explicitly APPROVED by owner on 2026-12-13 and recorded in `docs/decisions/D03.md` and `PROJECT_CONTEXT.md`.
+
+Backend & full-stack verification (`.\.venv\Scripts\python.exe scripts/verify --backend-only`):
+- PASS Git available, locked export, clean environment, locked install (`tzdata==2026.6`), dependency consistency
+- PASS Ruff lint, Ruff format, mypy strict (100 source files)
+- PASS 85 backend tests in 19 required suites:
+  - `tests/domains/test_profile_time.py` (2 passed: civil time Kolkata/New York/Apia DST/skipped/repeated boundaries, edit deadline 24h elapsed, competition week scheduling)
+  - `tests/integration/profile/test_profile_live.py` (1 passed: live PostgreSQL + Redis, `GET /v1/me` `ProfileView`, `PATCH /v1/me` display_name & scheduled zone change with travel gap/overlap freeze, idempotent replay & version conflict 409, worker `boundary.day.process` idempotency, RLS cross-account isolation, non-member denial)
+  - All prior 17 backend suites (82 tests) passed cleanly
+- PASS 3 foundation e2e tests (`quality/e2e/foundation/test_foundation.py`)
+- PASS 1 auth e2e test (`quality/e2e/auth/test_auth_checkpoint.py`)
+- PASS 3 instrumentation parser tests
+
+Notes:
+- Per `PO-13`, Android UI/Compose screens (`feature/profile`) were not built in S15; backend `GET /v1/me` and `PATCH /v1/me` contracts in `contracts/openapi.json` are ready for future Android UI steps.

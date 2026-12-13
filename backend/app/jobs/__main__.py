@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.core.config import Environment, load_settings
 from app.core.db.runtime import Database
 from app.core.limits.service import cleanup
+from app.jobs.boundaries.processor import process_due_boundaries_tick
 from app.jobs.queue import claim, dispatch, schedule
 from app.jobs.registry import installed, missing
 
@@ -48,6 +49,7 @@ async def serve(mode: str) -> None:
                     await cleanup(db)
                     await _purge_expired_identity(db)
                     await _purge_expired_sessions(db)
+                    await process_due_boundaries_tick(db)
                     if promoted:
                         continue
                 elif item := await claim(db):

@@ -1,0 +1,13 @@
+S14 — Checkpoint · authentication and revocation
+Date: 2026-12-13
+Status: PASS (owner-confirmed full backend + Android verification)
+
+Backend & full-stack E2E (`.\.venv\Scripts\python.exe scripts/verify --backend-only`):
+- PASS Ruff lint, Ruff format, mypy strict
+- PASS 82 backend tests in 17 required suites (including `tests/security/auth/test_auth_security_matrix.py`: 2 passed)
+- PASS 3 foundation e2e tests (`quality/e2e/foundation/test_foundation.py`)
+- PASS 1 auth e2e test (`quality/e2e/auth/test_auth_checkpoint.py`)
+- PASS 3 instrumentation parser tests
+
+Android & emulator (`.\scripts\verify-s02.ps1`, owner-confirmed):
+- PASS Android Gradle lintDebug, assembleDebug, 19 JVM unit tests (including `AuthSessionTest`), and 17 API 37 emulator instrumentation tests (including `AuthCheckpointTest`).

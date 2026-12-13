@@ -6,7 +6,7 @@ Source: `01_PRD_NOTES.md` Part 3 and `02_STEP_DIGESTS.md` DATABASE entries. Use 
 
 | Family and intended records | Step and roadmap status | Schema coverage |
 | --- | --- | --- |
-| Principals, users, sessions, refresh tokens, zone periods | S10–12 PRESENT_WITH_RECORDED_EVIDENCE (`s10_001`–`s12_001`). S15 BLOCKED_BY_OPEN_DECISION | PARTIAL, principals/users/terms/otp_challenges/reset_grants/sessions/refresh_tokens/login_failures |
+| Principals, users, sessions, refresh tokens, zone periods | S10–12, S15 PRESENT_WITH_RECORDED_EVIDENCE (`s10_001`–`s12_001`, `s15_001`) | INSTALLED (`identity.*`, `sessions.*`, `profile.{zone_periods,day_boundaries,week_zone_snapshots}`) |
 | Circles, membership periods, requests, ownership offers | S18 BLOCKED_BY_OPEN_DECISION. S19 NOT_STARTED | PLANNED |
 | Blocks, reports and admin cases | S16 NOT_STARTED. S17 BLOCKED_BY_OPEN_DECISION | PLANNED |
 | Outbox, inbox, device bindings, messages, reactions | S06 PRESENT_WITH_RECORDED_EVIDENCE. S22, S25 BLOCKED_BY_OPEN_DECISION. S23 NOT_STARTED | PARTIAL, outbox only |
@@ -34,6 +34,7 @@ All paths below are source evidence. INSTALLED means defined by migrations. The 
 | s10_001.py | s07_001 | S10 PRESENT_WITH_RECORDED_EVIDENCE | Identity `SECURITY DEFINER` routines, `identity.{otp_challenges,terms_acceptances,users,principals}` with `FORCE RLS`, and `identity` schema (`quality/evidence/S10.txt`) |
 | s11_001.py | s10_001 | S11 PRESENT_WITH_RECORDED_EVIDENCE | Sessions `SECURITY DEFINER` routines, `sessions.{login_failures,refresh_tokens,sessions}` with `FORCE RLS`, `ix_refresh_tokens_live_successor`, and `sessions` schema (`quality/evidence/S11.txt`) |
 | s12_001.py | s11_001 | S12 PRESENT_WITH_RECORDED_EVIDENCE | Recovery `SECURITY DEFINER` routines, `identity.reset_grants` with `FORCE RLS`, and `ck_otp_challenges_purpose` updated for `password_reset` (`quality/evidence/S12.txt`) |
+| s15_001.py | s12_001 | S15 PRESENT_WITH_RECORDED_EVIDENCE | Profile `SECURITY DEFINER` routines, `profile.{week_zone_snapshots,day_boundaries,zone_periods}` with `FORCE RLS` and non-overlapping `tstzrange` exclusion constraint, and `profile` schema (`quality/evidence/S15.txt`) |
 
 Each row inherits its revision status and migration path above. S05 columns come from `backend/app/core/security/schema_v1.py`, S06 from `backend/app/core/outbox/schema_v1.py`, S07 from `backend/app/core/limits/schema_v1.py`. All six infra tables enable and force RLS. No soft-delete columns or circle references apply. All fields required unless marked ?. U denotes UUID, T timestamptz, V(n) varchar. Both S05 tables share actor_id U, operation V(64), scope U, created_at T and operation pattern `^[a-z][a-z0-9_.]{0,63}$`.
 

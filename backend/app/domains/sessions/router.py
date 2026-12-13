@@ -9,10 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from app.core.db.runtime import Database
 from app.core.http.wire import ERRORS
 from app.core.security.context import Actor, SessionContext, authorize, authorize_session
+from app.domains.profile import service as profile_service
+from app.domains.profile.wire import ProfileView
 from app.domains.sessions import service
 from app.domains.sessions.wire import (
     LoginRequest,
-    MeProfileResponse,
     RefreshRequest,
     SessionTokensResponse,
 )
@@ -87,11 +88,11 @@ async def logout_all(
 @router.get(
     "/me",
     status_code=200,
-    response_model=MeProfileResponse,
+    response_model=ProfileView,
     responses=_AUTH_ERRORS,
 )
 async def read_me(
     request: Request,
     actor: Actor = Depends(authorize),  # noqa: B008
-) -> MeProfileResponse:
-    return await service.get_me(_database(request), actor)
+) -> ProfileView:
+    return await profile_service.get_profile(_database(request), actor)

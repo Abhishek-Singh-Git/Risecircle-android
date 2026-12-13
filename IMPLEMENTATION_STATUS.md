@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S13. [S13 owner-confirmed evidence](quality/evidence/S13.txt). S14 (Checkpoint · authentication and revocation) is next in sequence.
+**Latest verified step** is S15. [S15 backend verification evidence](quality/evidence/S15.txt). S16 (Isolate workforce administration) is next in sequence.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -29,8 +29,8 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S11 | Issue, rotate and revoke sessions | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S11.txt | Yes (S05, S07, S10) | none | PASS (backend verification). Anonymous Android transport preserved per PO-13. |
 | S12 | Recover passwords without exposing accounts | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S12.txt | Yes (S10, S11) | none | PASS (backend verification). Generic responses preserved; no Android UI changes per PO-13. |
 | S13 | Complete Android sign-in and recovery | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S13.txt | Yes (S08, S10, S11, S12) | none | PASS (owner-confirmed Windows verification: 80 backend, 18 JVM, 15 API 37 emulator tests). |
-| S14 | Checkpoint · authentication and revocation | PARTIAL | none (pending owner Android + Maestro run) | Yes (S10, S11, S12, S13) | none | Backend security matrix + full-stack auth E2E PASS (82 backend, 3 foundation, 1 auth E2E); Android/emulator & Maestro verification pending owner Windows run per PO-08. |
-| S15 | Define civil time, profile and daily boundaries | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S14) | D03 | No corresponding delivery identified. |
+| S14 | Checkpoint · authentication and revocation | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S14.txt | Yes (S10, S11, S12, S13) | none | PASS (owner-confirmed: 82 backend, 3 foundation E2E, 1 auth E2E, 19 JVM, 17 API 37 emulator tests). |
+| S15 | Define civil time, profile and daily boundaries | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S15.txt | Yes (S06, S11, S14) | none (D03 approved) | PASS (backend verification). Android UI deferred per PO-13. |
 | S16 | Isolate workforce administration | NOT_STARTED | none | No (S05, S11, S14) | none | No corresponding delivery identified. |
 | S17 | Enforce contact safety and moderation | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S16) | D06 | No corresponding delivery identified. |
 | S18 | Create circles and pending requests | BLOCKED_BY_OPEN_DECISION | none | No (S05, S07, S15, S17) | D02 | No corresponding delivery identified. |
@@ -427,7 +427,7 @@ S13 (Complete Android sign-in and recovery) is next in sequence.
 
 S14 (Checkpoint · authentication and revocation) is next in sequence.
 
-## S14 - revision 1 - PARTIAL (pending owner Windows Android & Maestro verification)
+## S14 - revision 1 - PASS (owner-confirmed Windows verification)
 
 13 December 2026. Prerequisites S01 through S13 recorded in `quality/evidence/S01.txt` through `S13.txt`. Applied `PROMPT_OVERRIDES.md` items `PO-05`, `PO-08`, `PO-09`, `PO-11`, `PO-12`, `PO-13`. No backend application schema or endpoint delta.
 

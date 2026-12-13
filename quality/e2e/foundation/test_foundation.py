@@ -80,6 +80,7 @@ def test_shipping_apps_have_no_fixture_or_unclassified_routes(
         ("POST", "/v1/auth/logout"),
         ("POST", "/v1/auth/logout-all"),
         ("GET", "/v1/me"),
+        ("PATCH", "/v1/me"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

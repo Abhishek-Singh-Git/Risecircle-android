@@ -133,7 +133,7 @@ async def _exercise_live_sessions(monkeypatch: pytest.MonkeyPatch) -> None:
                 )
             cfg = Config(str(ROOT / "backend/alembic.ini"))
             cfg.set_main_option("script_location", str(ROOT / "backend/migrations"))
-            command.upgrade(cfg, "s11_001")
+            command.upgrade(cfg, "head")
             monkeypatch.delenv("DB_MIGRATOR_PASSWORD")
 
             app = create_app()
