@@ -41,8 +41,25 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/logout-all"): Withdrawal.REVOKE,
     ("GET", "/v1/me"): Action("me.read", seconds=60, actor=120, ip=60),
     ("PATCH", "/v1/me"): Action("me.write", seconds=60, actor=30, ip=60),
+    ("POST", "/v1/reports"): Action("safety.report", seconds=3600, actor=10, ip=20),
+    ("PUT", "/v1/blocks/{principal}"): Action("safety.block.put", seconds=60, actor=60, ip=60),
+    ("DELETE", "/v1/blocks/{principal}"): Action(
+        "safety.block.delete", seconds=60, actor=60, ip=60
+    ),
+    ("GET", "/v1/blocks"): Action("safety.block.list", seconds=60, actor=120, ip=60),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
+_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def _route_key(method: str, path: str) -> tuple[str, str]:
+    if path.startswith("/v1/blocks/"):
+        tail = path.removeprefix("/v1/blocks/")
+        if _UUID_RE.fullmatch(tail):
+            return (method, "/v1/blocks/{principal}")
+    return (method, path)
 
 
 def error(status: int, request_id: UUID) -> JSONResponse:
@@ -172,9 +189,10 @@ class Boundary:
             ):
                 raise HTTPException(400)
             path = scope["path"]
-            if (request.method, path) not in self.allowed:
+            key = _route_key(request.method, path)
+            if key not in self.allowed:
                 raise HTTPException(401 if path == "/v1" or path.startswith("/v1/") else 404)
-            if (request.method, path) in self.protected:
+            if key in self.protected:
                 auth_headers = request.headers.getlist("authorization")
                 if len(auth_headers) != 1:
                     raise HTTPException(401)
@@ -195,7 +213,7 @@ class Boundary:
                 admission = getattr(request.app.state, "admission", None)
                 if not isinstance(admission, Admission):
                     raise HTTPException(503)
-                await admission.admit(request, self.actions[request.method, path])
+                await admission.admit(request, self.actions[key])
             data = await _body(request)
             delivered = False
 

@@ -12,6 +12,7 @@ from app.core.security.schema_v1 import tables
 from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
 from app.domains.identity.schema_v1 import tables as identity_tables
 from app.domains.profile.schema_v1 import tables as profile_tables
+from app.domains.safety.schema_v1 import tables as safety_tables
 from app.domains.sessions.schema_v1 import tables as session_tables
 
 if "infra.audit_events" not in metadata.tables:
@@ -30,6 +31,8 @@ if "profile.zone_periods" not in metadata.tables:
     profile_tables(metadata)
 if "admin.admin_principals" not in metadata.tables:
     admin_tables(metadata)
+if "safety.user_blocks" not in metadata.tables:
+    safety_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

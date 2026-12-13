@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Safety Moderation Queue</title>
+</head>
+<body>
+  <header>
+    <h1>Assigned Safety Queue</h1>
+    <p>Moderator: {{ admin.display_name }}</p>
+    <a href="/admin/cases">All assigned cases</a>
+  </header>
+  <main>
+    {% if cases %}
+    <ul>
+      {% for item in cases %}
+      <li>
+        <a href="/admin/cases/safety/{{ item.report_id }}">{{ item.report_id }}</a>
+        <span>{{ item.kind }}</span>
+        <span>{{ item.status }}</span>
+        <span>{{ item.reason }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No assigned safety reports.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

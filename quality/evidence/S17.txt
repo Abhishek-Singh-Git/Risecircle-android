@@ -1,0 +1,20 @@
+S17 — Enforce contact safety and moderation
+Date: 2026-12-14
+Status: PASS (backend verification; Android UI deferred per PO-13)
+
+Decision Gate:
+- `D06` (Moderation and restricted contact) explicitly APPROVED by owner on 2026-12-14 and recorded in `docs/decisions/D06.md` and `PROJECT_CONTEXT.md`.
+
+Backend & full-stack verification (`.\.venv\Scripts\python.exe scripts/verify --backend-only`):
+- PASS Git available, locked export, clean environment, locked install, dependency consistency
+- PASS Ruff lint, Ruff format, mypy strict (113 source files)
+- PASS 90 backend tests in 22 required suites:
+  - `tests/domains/test_safety.py` (2 passed: DTO bounds & blank reason rejection, fail-closed unregistered UGC/target resolvers & invisible target denial)
+  - `tests/integration/safety/test_safety_live.py` (1 passed: live PostgreSQL + Redis + admin test IdP, synthetic visible/invisible target resolvers, `POST /v1/reports` with `Idempotency-Key` replay & no proof copy, `PUT /v1/blocks/{principal}` idempotent + self-block 422 + atomic cleanup hook + outbox event, `DELETE /v1/blocks/{principal}` idempotent unblock, `GET /v1/blocks` owner-only list, bidirectional `is_blocked` & `require_unblocked_interaction`, terms gate enforcement, worker `safety.block.cleanup` / `safety.report.route` drain, private `/admin/cases/safety` assigned-only queue with HTML escaping & no reporter disclosure, unassigned moderator 403 denial, CSRF-protected `POST /admin/cases/safety/{id}/action`)
+  - All prior 20 backend suites (87 tests) passed cleanly
+- PASS 3 foundation e2e tests (`quality/e2e/foundation/test_foundation.py`)
+- PASS 1 auth e2e test (`quality/e2e/auth/test_auth_checkpoint.py`)
+- PASS 3 instrumentation parser tests
+
+Notes:
+- Per `PO-13`, Android UI/Compose controls (`feature/safety`) were not built in S17; backend `/v1/reports` and `/v1/blocks*` contracts in `contracts/openapi.json` are ready for future Android UI steps.

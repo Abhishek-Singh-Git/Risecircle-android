@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
+from app.jobs.safety.processor import safety_block_effect, safety_report_effect
 from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
     session_invalidation_effect,
@@ -50,12 +51,21 @@ DOMAINS: dict[str, Domain] = {
         moderation="profile.moderation",
         jobs=("boundary.day.process",),
     ),
+    "safety": Domain(
+        deletion="safety.deletion",
+        retention="safety.retention",
+        authorization="safety.authz",
+        moderation="safety.moderation",
+        jobs=("safety.block.cleanup", "safety.report.route"),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
     "identity.reset_otp.requested": ("email.reset_otp.send",),
     "session.invalidated": ("session.invalidate.fanout",),
     "profile.boundary.scheduled": ("boundary.day.process",),
+    "safety.relationship.blocked": ("safety.block.cleanup",),
+    "safety.report.created": ("safety.report.route",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -65,6 +75,8 @@ JOBS: dict[str, Handler] = {
         deliver=session_invalidation_deliver,
     ),
     "boundary.day.process": Handler(effect=boundary_effect),
+    "safety.block.cleanup": Handler(effect=safety_block_effect),
+    "safety.report.route": Handler(effect=safety_report_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

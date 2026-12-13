@@ -22,6 +22,7 @@ from app.core.limits.service import Admission
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
 from app.domains.profile.router import router as profile_router
+from app.domains.safety.router import router as safety_router
 from app.domains.sessions.router import router as sessions_router
 
 type Probe = Callable[[], Coroutine[Any, Any, bool]]
@@ -135,6 +136,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(recovery_router)
         v1.include_router(sessions_router)
         v1.include_router(profile_router)
+        v1.include_router(safety_router)
         app.include_router(v1)
         attach_contract(app)
     return app

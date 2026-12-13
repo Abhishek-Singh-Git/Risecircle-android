@@ -29,12 +29,14 @@ SUITES = (
     "tests/domains/test_identity.py",
     "tests/domains/test_profile_time.py",
     "tests/domains/test_recovery.py",
+    "tests/domains/test_safety.py",
     "tests/domains/test_sessions.py",
     "tests/integration/db/test_database.py",
     "tests/integration/limits/test_redis.py",
     "tests/integration/identity/test_identity_live.py",
     "tests/integration/profile/test_profile_live.py",
     "tests/integration/recovery/test_recovery_live.py",
+    "tests/integration/safety/test_safety_live.py",
     "tests/integration/sessions/test_sessions_live.py",
 )
 FOUNDATION_SUITE = "../quality/e2e/foundation/test_foundation.py"

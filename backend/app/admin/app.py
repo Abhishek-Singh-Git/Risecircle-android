@@ -16,6 +16,7 @@ from starlette.templating import Jinja2Templates
 
 from app.admin.config import AdminSettings, load_admin_settings
 from app.admin.router import _SECURITY_HEADERS, build_admin_router
+from app.admin.safety.router import build_safety_admin_router
 from app.core.config import ConfigurationError
 from app.core.db.runtime import Database
 
@@ -68,5 +69,6 @@ def create_admin_app(
             resp.headers[header] = value
         return resp
 
+    app.include_router(build_safety_admin_router(resolved))
     app.include_router(build_admin_router(resolved, oidc_transport=oidc_transport))
     return app

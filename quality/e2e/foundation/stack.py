@@ -303,7 +303,7 @@ def run_migration_matrix(admin: psycopg.Connection[tuple[object, ...]]) -> None:
     alembic_cfg = Config(str(BACKEND / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(BACKEND / "migrations"))
     _require(
-        ScriptDirectory.from_config(alembic_cfg).get_heads() == ["s16_001"],
+        ScriptDirectory.from_config(alembic_cfg).get_heads() == ["s17_001"],
         "unexpected Alembic heads",
     )
     command.upgrade(alembic_cfg, "s04_001")

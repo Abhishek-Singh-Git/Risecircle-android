@@ -25,7 +25,7 @@ S01–S08 PRESENT_WITH_RECORDED_EVIDENCE are documented in `IMPLEMENTATION_STATU
 | D03 | Time and edits | APPROVED | [docs/decisions/D03.md](docs/decisions/D03.md) | S15+ |
 | D04 | Personal growth | OPEN | None | None identified. First use S27 |
 | D05 | Notifications | OPEN | None | None identified. First use S22 |
-| D06 | Moderation and restricted contact | OPEN | None | None identified. First use S17 |
+| D06 | Moderation and restricted contact | APPROVED | [docs/decisions/D06.md](docs/decisions/D06.md) | S17+ |
 | D07 | Group communication | OPEN | None | None identified. First use S25 |
 | D08 | Grants | OPEN | None | None identified. First use S32 |
 | D09 | Helper rotation | OPEN | None | None identified. First use S34 |

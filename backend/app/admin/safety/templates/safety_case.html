@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Safety Case {{ item.report_id }}</title>
+</head>
+<body>
+  <header>
+    <h1>Safety Case {{ item.report_id }}</h1>
+    <p>Kind: {{ item.kind }} | Target: {{ item.target_id }} | Status: {{ item.status }}</p>
+    <p>Reason: {{ item.reason }}</p>
+    <p>Escalation due: {{ item.escalation_due_at }}</p>
+    <a href="/admin/cases/safety">Back to safety queue</a>
+  </header>
+  <main>
+    <form method="post" action="/admin/cases/safety/{{ item.report_id }}/action">
+      <input type="hidden" name="csrf_token" value="{{ admin.csrf_token }}">
+      <select name="action">
+        <option value="restrict_content">Restrict content</option>
+        <option value="restrict_access">Restrict access</option>
+        <option value="dismiss">Dismiss</option>
+        <option value="escalate">Escalate</option>
+      </select>
+      <input type="text" name="reason" maxlength="500" required>
+      <button type="submit">Apply action</button>
+    </form>
+  </main>
+</body>
+</html>

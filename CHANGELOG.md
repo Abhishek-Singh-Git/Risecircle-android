@@ -1,5 +1,9 @@
 # Changelog
 
+## S17 - 14 December 2026 - PASS (backend verification)
+
+Recorded owner approval for `D06` (`docs/decisions/D06.md`). Implemented contact safety, bidirectional person blocking, in-app reporting without proof copies, fail-closed target-resolver/UGC-policy/block-cleanup registries, and private assigned moderator safety queue (`backend/app/domains/safety/`, `backend/app/admin/safety/`, `backend/app/jobs/safety/processor.py`, Alembic migration `s17_001` with `safety.{user_blocks,safety_reports,moderation_actions}` and `FORCE RLS`, `POST /v1/reports`, `PUT/DELETE /v1/blocks/{principal}`, `GET /v1/blocks` in `contracts/openapi.json`, and `tests/domains/test_safety.py` + `tests/integration/safety/test_safety_live.py`). `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 90 backend tests in 22 suites, 3 foundation E2E tests, 1 auth E2E test, 3 parser tests, Ruff, and strict mypy (113 source files). Android UI deferred per `PO-13`. See [S17 evidence](quality/evidence/S17.txt).
+
 ## S16 - 14 December 2026 - PASS (backend verification)
 
 Implemented isolated workforce administration (`backend/app/admin/{app,config,oidc,proxy,router,schema_v1}.py`, `backend/app/admin/templates/`, `backend/app/core/audit/port.py`, `ops/compose/admin/test_idp.py`, Alembic migration `s16_001` with `admin.{admin_principals,role_bindings,admin_sessions,oidc_auth_states,case_assignments,case_access_audits}`, `FORCE RLS`, `restricted_admin`-only `SECURITY DEFINER` routines, and append-only audit trigger). Pinned `authlib==1.9.11`, `jinja2==3.1.6`, and runtime `httpx==0.29.0` in `backend/pyproject.toml` and `backend/uv.lock`. Registered `tests/security/admin/test_admin_isolation.py` in `scripts/verify`. `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 87 backend tests in 20 suites, 3 foundation E2E tests, 1 auth E2E test, 3 parser tests, Ruff, and strict mypy (100 source files). See [S16 evidence](quality/evidence/S16.txt).
