@@ -1,0 +1,127 @@
+"""Independent public and private listeners. No header can select private ingress."""
+
+import asyncio
+import os
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+from contextlib import AsyncExitStack, asynccontextmanager
+from typing import Any, Literal
+
+from fastapi import APIRouter, FastAPI, Response
+from fastapi.exceptions import RequestValidationError
+from pydantic import Field, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from starlette.exceptions import HTTPException
+
+from app.core.config import ConfigurationError, Environment, load_settings
+from app.core.db.runtime import Database
+from app.core.http.boundary import HEALTH, PUBLIC, Boundary, http_error, invalid
+from app.core.http.contracts import attach_contract
+from app.core.http.wire import Health
+
+type Probe = Callable[[], Coroutine[Any, Any, bool]]
+type Startup = Callable[[AsyncExitStack], Awaitable[None]]
+
+
+class HttpSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="RISECIRCLE_", hide_input_in_errors=True)
+    http_host: str = Field(
+        default="localhost", max_length=253, pattern=r"^[a-z0-9]+([.-][a-z0-9]+)*$"
+    )
+
+
+class Runtime:
+    """Only installed adapters register probes. No speculative database or cache."""
+
+    def __init__(self) -> None:
+        self.running = False
+        self.probes: dict[str, Probe] = {}
+        self.startup: list[Startup] = []
+
+    @asynccontextmanager
+    async def lifespan(self, app: FastAPI) -> AsyncIterator[None]:
+        phase: Literal["startup", "shutdown"] = "startup"
+        try:
+            stack = AsyncExitStack()
+            try:
+                async with asyncio.timeout(10):
+                    for start in self.startup:
+                        await start(stack)
+                self.running = True
+                try:
+                    yield
+                finally:
+                    self.running = False
+                    phase = "shutdown"
+            finally:
+                async with asyncio.timeout(10):
+                    await stack.aclose()
+        except Exception:
+            raise RuntimeError(f"service {phase} failed") from None
+
+    async def ready(self) -> bool:
+        if not self.running:
+            return False
+        try:
+            async with asyncio.timeout(2), asyncio.TaskGroup() as group:
+                checks = [
+                    group.create_task(check(), name=name) for name, check in self.probes.items()
+                ]
+            return all(not task.cancelled() and task.result() is True for task in checks)
+        except Exception:
+            return False
+
+
+def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
+    settings = load_settings()
+    if os.getenv("DB_MIGRATOR_PASSWORD") or os.getenv("POSTGRES_PASSWORD"):
+        raise ConfigurationError("privileged database credentials in API")
+    if settings.environment != Environment.TEST or "DB_PORT" in os.environ:
+
+        async def install(stack: AsyncExitStack) -> None:
+            database = Database()
+            stack.push_async_callback(database.engine.dispose)
+            runtime.probes["postgres"] = database.ready
+            app.state.database = database
+
+        runtime.startup.append(install)
+    try:
+        host = HttpSettings().http_host
+    except ValidationError:
+        raise ConfigurationError("invalid RISECIRCLE_HTTP_HOST") from None
+    app = FastAPI(
+        title="RiseCircle",
+        version="1.0.0",
+        lifespan=runtime.lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        debug=False,
+        redirect_slashes=False,
+    )
+    app.add_middleware(Boundary, host=host, allowed=HEALTH if internal else PUBLIC)
+    app.add_exception_handler(HTTPException, http_error)
+    app.add_exception_handler(RequestValidationError, invalid)
+    if internal:
+
+        @app.get("/internal/live", include_in_schema=False)
+        async def live() -> Health:
+            return Health(status="ok")
+
+        @app.get("/internal/ready", include_in_schema=False)
+        async def ready(response: Response) -> Health:
+            if await runtime.ready():
+                return Health(status="ok")
+            response.status_code = 503
+            return Health(status="unavailable")
+    else:
+        app.include_router(APIRouter(prefix="/v1"))
+        attach_contract(app)
+    return app
+
+
+def create_app() -> FastAPI:
+    return _application(internal=False, runtime=Runtime())
+
+
+def create_internal_app() -> FastAPI:
+    return _application(internal=True, runtime=Runtime())

@@ -23,3 +23,19 @@ Require a single root and one parent per later revision, one head and explicit r
 ## S02 storage boundary
 
 No schema or persistence change. No Room database, backend model, migration ID or SQL rollback applies. The API 37 process-kill check restored a synthetic draft under a new PID. Saved instance state carries no authority over identity, consent or server records.
+
+## S03 HTTP boundary
+
+No domain data, connection, migration ID or schema delta. The health registry has no database probe. Cursor signing and version comparison perform no persistence. Future write deduplication, conflict checks and delivery records must share the owning service transaction. No durable idempotency store exists yet.
+
+## S04 verified disposable baseline
+
+Alembic s04_001 has no parent. PostgreSQL 17 only. Bootstrap provisions cluster roles and privileges in a fresh isolated database. Alembic owns public.alembic_version and creates the empty infra namespace. No domain tables or row data exist. FK, check, index, FORCE RLS and retention policies must accompany applicable table revisions. The metadata table is owner-only. No runtime role gets DDL or BYPASSRLS. Test rollback drops only an empty infra with RESTRICT. Never downgrade live data to recover a binary.
+
+Lock in order by sorted principal IDs, circle, memberships, grant, aggregate, attempt, asset, balance and outbox. READ COMMITTED requires locked recheck or expected version. Never perform external I/O under locks. Expand, deploy compatible binaries, perform resumable backfill, verify, then obtain separate contraction approval. Review every revision and reject multiple heads. No automatic schema creation.
+
+## S05 candidate s05_001 after s04_001
+
+infra.audit_events records UUID event, opaque subject, operation, scope, outcome, optional reference and UTC instant. infra.mutation_keys uses primary key (actor_id, operation, scope, key), 32-byte HMAC, resource UUID, creation and expiry at least 72 hours apart. A deferred composite FK binds the receipt to the same event, subject, operation, scope and resource. There is no client identity FK. Indexes cover scoped audits, event references, expiry and retention.
+
+Owner integration run verified one Alembic head, RLS catalog state, forced RLS, missing and cross actor isolation, concurrent duplicate serialization, changed payload conflict, revoked access denial, write failure rollback, role denials and purge restrictions. Both tables require enabled and forced RLS. Permanent review must compare policy grants, USING and WITH CHECK, role attributes and catalog flags against real access tests. No definer functions. Purge expired keys first, then unreferenced events older than both 72 hours and an explicitly authorized rise.purge_before cutoff. No purge schedule is approved. Only disposable test databases may downgrade. Preserve live receipts and use forward fixes.

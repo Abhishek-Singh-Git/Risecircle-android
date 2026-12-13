@@ -1,0 +1,106 @@
+{
+  "400": {
+    "error": {
+      "code": "bad_request",
+      "fields": [],
+      "message": "Invalid request.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "401": {
+    "error": {
+      "code": "unauthorized",
+      "fields": [],
+      "message": "Authentication required.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "403": {
+    "error": {
+      "code": "forbidden",
+      "fields": [],
+      "message": "Access denied.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "404": {
+    "error": {
+      "code": "not_found",
+      "fields": [],
+      "message": "Resource not found.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "405": {
+    "error": {
+      "code": "method_not_allowed",
+      "fields": [],
+      "message": "Method not allowed.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "409": {
+    "error": {
+      "code": "conflict",
+      "fields": [],
+      "message": "Resource conflict.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "410": {
+    "error": {
+      "code": "gone",
+      "fields": [],
+      "message": "Resource expired.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "413": {
+    "error": {
+      "code": "too_large",
+      "fields": [],
+      "message": "Request too large.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "415": {
+    "error": {
+      "code": "unsupported_media_type",
+      "fields": [],
+      "message": "Expected JSON.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "422": {
+    "error": {
+      "code": "validation_error",
+      "fields": [],
+      "message": "Invalid input.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "429": {
+    "error": {
+      "code": "rate_limited",
+      "fields": [],
+      "message": "Too many requests.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "500": {
+    "error": {
+      "code": "internal_error",
+      "fields": [],
+      "message": "Internal server error.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  },
+  "503": {
+    "error": {
+      "code": "unavailable",
+      "fields": [],
+      "message": "Service unavailable.",
+      "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+    }
+  }
+}

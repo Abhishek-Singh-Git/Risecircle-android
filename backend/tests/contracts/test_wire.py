@@ -1,0 +1,78 @@
+import json
+import secrets
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+from starlette.exceptions import HTTPException
+
+from app.core.http.boundary import require_current
+from app.core.http.contracts import ROOT, artifacts
+from app.core.http.wire import Cursors, Envelope, Page, PageRequest, Position, Resource
+from app.main import create_app
+
+
+def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "test")
+    app = create_app()
+    assert app.openapi()["paths"] == {}
+    generated = artifacts(app)
+    assert generated == artifacts(create_app())
+    for name, content in generated.items():
+        assert (ROOT / name).read_bytes() == content
+    examples = json.loads(generated["errors.json"])
+    assert {400, 401, 403, 404, 409, 410, 413, 415, 422, 429, 500, 503} <= set(map(int, examples))
+    for body in examples.values():
+        assert Envelope.model_validate_json(json.dumps(body)).error.fields == []
+    page = Page[Resource].model_validate_json(generated["page.json"])
+    assert page.next_cursor is None and page.items[0].version == 1
+    assert page.server_time.utcoffset() == timedelta(0)
+
+
+def test_versions() -> None:
+    row = Resource(id=uuid4(), version=2)
+    require_current(row, row)
+    for other in (Resource(id=uuid4(), version=2), Resource(id=row.id, version=1)):
+        with pytest.raises(HTTPException) as failure:
+            require_current(row, other)
+        assert failure.value.status_code == 409
+    for version in [True, 0, 1.5, "1", 2**63]:
+        with pytest.raises(ValidationError):
+            Resource.model_validate({"id": row.id, "version": version})
+
+
+def test_instant_and_page_bounds() -> None:
+    instant = datetime.fromisoformat("2026-12-13T05:30:00+05:30")
+    assert (
+        Position(time=instant, id=uuid4()).model_dump(mode="json")["time"] == "2026-12-13T00:00:00Z"
+    )
+    with pytest.raises(ValidationError):
+        Position(time=instant.replace(tzinfo=None), id=uuid4())
+    assert PageRequest().limit == 20 and PageRequest(limit=50).limit == 50
+    with pytest.raises(ValidationError):
+        PageRequest(cursor="x" * 513)
+    with pytest.raises(ValidationError):
+        Page[Resource](
+            items=[Resource(id=uuid4(), version=1)] * 51, next_cursor=None, server_time=instant
+        )
+
+
+def test_actor_filter_expiry_and_tampering() -> None:
+    signer = Cursors(secrets.token_bytes(32))
+    actor = uuid4()
+    now = datetime(2026, 12, 13, tzinfo=UTC)
+    filters = {"route": "probe", "scope": "a"}
+    position = Position(time=now, id=uuid4())
+    token = signer.issue(position, actor, filters, now)
+    assert signer.read(token, actor, {"scope": "a", "route": "probe"}, now) == position
+    assert signer.read(token, actor, filters, now) == position
+    with pytest.raises(ValueError):
+        signer.read(token, uuid4(), filters, now)
+    with pytest.raises(ValueError):
+        signer.read(token, actor, {"route": "other"}, now)
+    with pytest.raises(ValueError):
+        signer.read(token, actor, filters, now + timedelta(minutes=15))
+    for bad in ("", token + "=", token[:-4], ("B" if token[0] == "A" else "A") + token[1:]):
+        with pytest.raises(ValueError, match="invalid cursor"):
+            signer.read(bad, actor, filters, now)

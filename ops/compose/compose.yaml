@@ -1,0 +1,23 @@
+name: rise-local
+services:
+  db:
+    image: postgres:17.6-bookworm
+    ports: ["127.0.0.1:55432:5432"]
+    environment:
+      POSTGRES_DB: rise_local
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?required}
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?required}
+      DB_RESTRICTED_ADMIN_PASSWORD: ${DB_RESTRICTED_ADMIN_PASSWORD:?required}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?required}
+    volumes:
+      - localdata:/var/lib/postgresql/data
+      - ./bootstrap.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ./passwords.sql:/docker-entrypoint-initdb.d/02.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "rise_local"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  localdata: {}

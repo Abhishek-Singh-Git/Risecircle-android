@@ -48,3 +48,21 @@ Signed out leads to identity and only after validation to Today. Signed-in desti
 The version catalog is `android/gradle/libs.versions.toml`. Gradle 9.3.1 and its wrapper have verified SHA-256 values. The local launcher is Temurin 17.0.20.1+1. Compile/target 37, min 29 and Build Tools 36.0.0 match the [AGP 9.1.1 compatibility table](https://developer.android.com/build/releases/agp-9-1-0-release-notes) and [Android 17 setup](https://developer.android.com/about/versions/17/setup-sdk). AGP uses built-in Kotlin with Compose and serialization plugins 2.3.20, KSP 2.3.6, Hilt 2.59.2 and AndroidX Hilt 1.3.0.
 
 The catalog also pins Compose BOM 2026.03.00 including Material 3, Activity 1.13.0, Lifecycle 2.10.0, Navigation Compose 2.9.8, coroutines and coroutines-test 1.10.2, serialization core 1.9.0, JUnit 4.13.2, AndroidX test JUnit 1.3.0, runner 1.7.0, Turbine 1.2.1 and debug-only LeakCanary 2.14. The initial Windows debug build produced both APKs. Revision 3 strictly pins Espresso Core 3.7.0 for instrumentation because Compose UI Test 1.10.5 requested 3.5.0, which relies on legacy MessageQueue internals. See [Android 17 guidance](https://developer.android.com/about/versions/17/changes/messagequeue). The revised clean build and all seven emulator tests passed. Independent transitive checksum verification, other Android versions and physical devices remain outside this evidence. SDK repository packages such as emulator and platform-tools can change revision. The local inventory is in [S02 evidence](quality/evidence/S02.txt).
+
+## S03 HTTP boundary
+
+`backend/app/main.py` creates separate FastAPI applications. Each reads the existing environment boundary and an HTTP host setting. Public traffic goes to `create_app`. Only an isolated listener may use `create_internal_app`. They share request checks in `app/core/http/boundary.py`, DTOs and cursors in `wire.py`, and the public export in `contracts.py`. No import starts a server.
+
+Each process starts unready. Its lifespan owns startup, cleanup in reverse order and a registry of installed readiness checks. No external adapters are installed. Startup and cleanup each have a ten-second budget. Readiness tasks share a two-second budget and failures cancel siblings. Caller cancellation propagates. Restart reconstructs state. Future services own one transaction per operation, separate sessions per task and delivery after commit. No database, outbox or remote client is connected here.
+
+The S03 lock adds FastAPI 0.168.0, Uvicorn 0.56.0, Pydantic 2.14.4 and pydantic-settings 2.16.4. Test-only dependencies are HTTPX 0.29.0 and pytest-asyncio 1.5.0. Existing Python, uv and Android pins are unchanged.
+
+## S04 persistence boundary
+
+SQLAlchemy 2.1.10 async, psycopg binary 3.3.10, Alembic 1.20.1 and test-only Testcontainers 4.15.0. Local Docker CLI and Engine 29.7.2, Compose 5.3.1. Both database paths select postgres:17.6-bookworm. Testcontainers passed on the owner machine. Persistent Compose startup remains unverified. Per process pool 5 plus zero overflow, three-second acquisition, pre-ping. Budget total process count times five plus other concurrent consumers at no more than 75% of server capacity. Confirm before provisioning.
+
+Services open Database.transaction() per request or task. Repositories take AsyncSession and never commit. Return connections on exception or cancellation. Database.run retries only explicitly idempotent whole commands for 40001 or 40P01, three attempts maximum. Deliver after commit. Read Database.metrics() for capacity, in_use and idle counts. The lifespan closes the pool. No Android changes.
+
+## S05 transaction scope
+
+Verified server context supplies an opaque subject, fixed operation and authorized UUID scope. A fresh service transaction sets all three locally. The guard takes a transaction advisory lock on the mutation identity and reads committed state in a subsequent statement. The policy must lock and recheck current authority without side effects on both paths. Effects use the same session, never commit or call external services. A successful commit publishes only a resource UUID to the caller. Cancellation, lock timeout or failed commit must release the lock and roll back all changes. No new dependencies.

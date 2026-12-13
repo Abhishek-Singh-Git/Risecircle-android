@@ -20,7 +20,7 @@ No public endpoints, event stream, OpenAPI artifact or consumer exist. There is 
 - Emit hints only for committed changes. Recheck authorization at delivery and repair gaps through REST.
 - Treat Android values, identifiers, scores, clocks and totals as untrusted. The server decides identity, authority and outcomes.
 
-No versioned payload, migration, hint or HTTP behavior is introduced here.
+S01 and S02 added no HTTP behavior. The first implemented boundary is recorded below.
 
 ## S02 developer interfaces - exercised in the debug shell
 
@@ -31,3 +31,32 @@ No versioned payload, migration, hint or HTTP behavior is introduced here.
 | `core.concurrency.Clock.now()` | Return a java.time.Instant for diagnostics. Never determine authorization, deadlines or scores. |
 
 The shared verifier now also requires Android. Its wheelhouse applies to Python only. A backend-only green result cannot close S02. No new REST operation, event, OpenAPI artifact or wire change.
+
+## S03 implemented HTTP contract
+
+| Listener and request | Response |
+| --- | --- |
+| Internal GET `/internal/live` | 200 with `{"status":"ok"}` |
+| Internal GET `/internal/ready` | 200 with `{"status":"ok"}` while started and healthy, otherwise 503 with `{"status":"unavailable"}` |
+| Public health, docs and unknown paths | 404, no redirect or disclosure |
+| Both listeners at `/v1` and subpaths | 401 pending identity, including requests with credentials |
+
+The public allowlist is empty. [OpenAPI](contracts/openapi.json) has shared components and no operations. Internal and test-only routes are excluded. No prior v1 operation changed. Add domain operations under `/v1` only. Preserve existing fields and evolve outputs additively.
+
+Errors use `{"error":{"code":"...","message":"...","request_id":"...","fields":[]}}`. The server generates a new UUID per request and returns it in `X-Request-ID`. Fields remain empty to avoid reflecting inputs. Readiness has the status-only response above. [Error examples](contracts/errors.json) cover 400, 401, 403, 404, 405, 409, 410, 413, 415, 422, 429, 500 and 503. Examples do not imply a live business route.
+
+Requests use strict DTOs, bounded strings, explicit nullability and finite numbers. Reject unknown keys, coercion, duplicate JSON keys and unsupported media. JSON bodies are UTF-8, at most 65,536 bytes. Responses use allowlisted fields, UUID identifiers, positive integer versions, UTC RFC3339 instants, ISO calendar dates and unit suffixes such as `duration_ms`. See [scalars](contracts/scalars.json) and [page](contracts/page.json).
+
+List input defaults to 20 and permits 1 through 50. Return `{items,next_cursor,server_time}` with null at the end. Order by the same time and UUID tuple as the continuation position or use a stable sequence. Clients must treat cursors as opaque. HMAC-SHA256 binds the position and 15-minute expiry to the authenticated actor and canonical filters including route. Supply a server key of at least 32 bytes. Never put secrets in the signed position. Reauthorize every page.
+
+### Conventions for future domain handlers
+
+Use 200 for reads and updates, 201 for creation, 202 for asynchronous acceptance and 204 for empty success. Require a single `Idempotency-Key` in canonical hyphenated UUID form on business writes. The `write_key` dependency validates syntax only. Persist actor, operation, key, request binding and outcome atomically before supporting replay. Compare the authorized current ID and version with `require_current` and enforce the version in the write transaction. A mismatch is 409. Never retry sensitive requests blindly. No mutation or retry mechanism is enabled.
+
+## S04 readiness registration
+
+The internal readiness registry adds a 1.5 second PostgreSQL schema usage probe. A failed check returns 503 with status unavailable. Liveness stays independent. Test mode without DB_PORT keeps the isolated S03 HTTP harness. The live database test confirmed readiness changed from 200 to 503 after the container stopped. No new public routes, DTO or fixture changes.
+
+## S05 guarded operations
+
+No new endpoint or fixture change. UUID keys supersede the unused S03 free-form test input. Invalid or missing keys return 422, duplicate headers 400. Missing verified identity is 401. A hidden or revoked target returns 404 even on replay. Only after fresh authorization does a changed payload return 409 or a matching replay return the existing reference. Same key under another subject is independent. No response body is retained.

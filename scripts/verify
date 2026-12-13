@@ -17,6 +17,10 @@ SUITES = (
     "tests/smoke/test_configuration.py",
     "tests/unit/test_environment.py",
     "tests/security/test_denials.py",
+    "tests/security/test_actor.py",
+    "tests/contracts/test_http.py",
+    "tests/contracts/test_wire.py",
+    "tests/integration/db/test_database.py",
 )
 
 
@@ -59,6 +63,7 @@ def main() -> None:
         default=os.environ.get("VERIFY_WHEELHOUSE"),
         help="Use only this directory of locked wheels (default from VERIFY_WHEELHOUSE)",
     )
+    parser.add_argument("--backend-only", action="store_true", help="Exclude Android build")
     args = parser.parse_args()
     if platform.python_version() != (ROOT / ".python-version").read_text().strip():
         raise SystemExit("FAIL Python version differs from .python-version")
@@ -115,6 +120,7 @@ def main() -> None:
         parser_suite = "../quality/test_instrumentation.py"
         targets = (
             "app",
+            "migrations",
             "tests",
             "../scripts/verify",
             "../scripts/android_verify.py",
@@ -142,6 +148,8 @@ def main() -> None:
                 "-q",
                 "-p",
                 "no:cacheprovider",
+                "-p",
+                "pytest_asyncio.plugin",
                 "--tb=no",
                 "--show-capture=no",
                 suite,
@@ -166,6 +174,10 @@ def main() -> None:
         if not re.search(rb"(?m)^3 passed(?:, [0-9]+ subtests passed)? in ", parser_result):
             raise SystemExit("FAIL incomplete instrumentation parser checks")
         print("PASS 3 instrumentation parser tests", flush=True)
+
+    if args.backend_only:
+        print("PASS backend verification only")
+        return
 
     # Do not forward application secrets, test overrides or CI credentials to the build.
     names = (

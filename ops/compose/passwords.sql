@@ -1,0 +1,8 @@
+\getenv a DB_API_PASSWORD
+\getenv w DB_WORKER_PASSWORD
+\getenv r DB_RESTRICTED_ADMIN_PASSWORD
+\getenv m DB_MIGRATOR_PASSWORD
+ALTER ROLE api PASSWORD :'a';
+ALTER ROLE worker PASSWORD :'w';
+ALTER ROLE restricted_admin PASSWORD :'r';
+ALTER ROLE migrator PASSWORD :'m';

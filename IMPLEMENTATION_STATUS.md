@@ -79,4 +79,45 @@ The Android app owns UI, diagnostic state and lifecycle effects. Actor and visib
 
 ### Handoff after local acceptance
 
-S08 must use the injected dispatcher and clock boundaries. S09 must keep the required suites and real device evidence distinct. S35 must not infer consent, usage or authority from restored UI state. S69 must preserve debug isolation, redaction and device verification. P1 and P2 remain unresolved launch gates. P3 is deferred. S03 is the next eligible action. Record the hosted result separately. No later step has started.
+S08 must use the injected dispatcher and clock boundaries. S09 must keep the required suites and real device evidence distinct. S35 must not infer consent, usage or authority from restored UI state. S69 must preserve debug isolation, redaction and device verification. P1 and P2 remain unresolved launch gates. P3 is deferred. S03 was the next eligible action. Hosted evidence is tracked separately.
+
+## S03 - revision 1 - PASS
+
+13 December 2026. Clean baseline main at `48b54a5` matching origin/main. Verified S01 PASS at `8f7ce96` and owner-accepted S02 PASS from the ledger and evidence. The owner authorized S03 only, including the six pinned dependencies. No decision under D01-D22 or C1-C5 was used. No rollout or new product behavior was approved.
+
+### Before edits
+
+The backend owns ASGI, request validation and public contracts. Only internal probes have anonymous visibility. Public access fails closed. Process loss rebuilds the readiness registry. Android recreation is inapplicable. No business write, session, storage transaction or offline queue exists. Repeat probes are safe, cursors bind the actor and filters, and future mutations need transactional deduplication. Clean up partial startup, cancel failed sibling tasks and sanitize errors. Verify those properties through HTTPX, live listeners, negative inputs, captured logs and byte comparison.
+
+### Implementation and evidence
+
+- `backend/app/main.py` and `backend/app/core/http/{boundary,wire,contracts}.py` add the factories, health registry, input and log controls, version and idempotency helpers and contract exporter. The S01 parser and S02 Android code are unchanged. See [interfaces](API_CONTRACTS.md), [dependencies](ARCHITECTURE.md) and [review](SECURITY_REQUIREMENTS.md).
+- `backend/pyproject.toml`, `backend/uv.lock`, `backend/tests/contracts/`, `scripts/verify`, five JSON files in `contracts/`, the eight root records and [S03 evidence](quality/evidence/S03.txt) cover pins, fixtures, checks, commands and results.
+- **PASS** - locked clean Python install, consistency, Ruff lint and format, strict mypy, 53 backend tests and 3 parser tests. Both live ingress tests, failure cleanup, sanitized denials and deterministic export passed. A deliberately modified spec failed as expected.
+- **Historical sandbox failure** - Gradle catalog generation stopped at AccessDeniedException on gradle-classloaders-9.3.1.jar. The offline Python retry resolved a separate registry access failure.
+- **PASS** - the owner confirmed S03 after the full Windows rerun. The saved log confirms clean lint, APK assembly, permission checks, 4 JVM and 7 API 37 emulator tests. All 67 tests passed, along with a separate background kill, PID change and draft restoration check. No hosted S03 result. No public operation, schema delta, migration ID or deployment. Database upgrade, drift, rollback, restore and external service checks do not apply.
+- **Rollback** - revert only S03 factories, helpers, artifacts, suites, runner registrations, dependency files and related records together. Preserve the S01 parser and S02 acceptance. No data rollback.
+
+### S03 handoff
+
+S04 and S05 must retain service-owned transactions, per-task sessions, bounded checks and after-commit delivery. S07 must preserve deny-by-default authorization and trusted actor binding. S08 consumes the JSON fixtures with additive response handling. S09 must keep the suites mandatory and reject contract drift. S68 must preserve private ingress, redaction and bounded failure handling. P1 and P2 remain launch gates and P3 requires separate approval. S04 is eligible next. Install PostgreSQL and a safe migration pipeline. No later step started.
+
+## S04 - revision 1 - PASS
+
+S01 through S03 PASS confirmed including the local S03 transcript. Baseline 48b54a5 plus uncommitted S03. Owner authorized S04 only and confirmed Docker Engine 29.7.2 linux. No stored decision required. No deployment.
+
+Before edits the server owned request lifecycle and readiness. S04 separates database operators from runtime actors. Recreate pools on restart. No Android or offline state. Roll back partial transactions and release locks on disconnect. Retry only idempotent commands. Check actual roles, migration serialization, upgrade paths, drift, cancellation, exhaustion and readiness.
+
+Changed files include ops/compose, backend/app/core/db, main registration, Alembic configuration and migrations, pins and lock, database integration and HTTP contract tests, scripts/verify and records. See [evidence](quality/evidence/S04.txt). One head s04_001. No public API changes. The 13 December 2026 owner run passed all 68 registered tests and separate process restoration. The saved transcript supersedes the sandbox Docker permission failure. The Testcontainers suite verified blank upgrade, drift checks, lock contention, disposable downgrade, populated re-upgrade preserving a sentinel row, runtime DDL denial, retry eligibility, pool exhaustion, rollback on cancellation and exception, connection return and readiness 503 on outage. Compose configuration passed separately. Persistent local startup and hosted CI were not demonstrated. Roll back S04 source changes separately from S03. Preserve local data and use forward repair outside disposable tests.
+
+S05 must enforce actor isolation and row policies. S06 must retain transaction ownership and after-commit delivery. S09 requires real role and migration checks. S67 must budget connections and isolate credentials. S71 must rehearse recovery. S05 became eligible after S04 acceptance.
+
+## S05 - revision 1 - PASS
+
+13 December 2026. Recorded S01-S04 PASS including S03 and S04 local evidence. Base 48b54a5 plus preserved uncommitted S03/S04. Owner authorized S05 only. No product decisions, releases or new packages.
+
+Before edits the backend owns verified actor context, service transaction and private receipts. No Android recreation or offline storage change. Process loss must roll back unfinished work. A duplicate after commit rechecks permission and resolves by unique identity. Test the database boundary with real roles, contention, forced errors and pool reuse.
+
+Changed core/security, core/idempotency, core/audit, HTTP key validation, Alembic metadata and s05_001, bootstrap role, security and integration tests, contract test, runner and records. No public operation or Android fixture changes. [Commands and results](quality/evidence/S05.txt) record 70 passing tests in the owner run. These include 56 backend tests, including the real PostgreSQL/Testcontainers suite, 3 instrumentation parser tests, 4 JVM tests and 7 emulator tests. Background process restoration passed. Roll back only S05 source changes on an unmigrated checkout. Test rollback drops keys before events. Never discard live audit history.
+
+S06 must bind committed events. S07 and S10-S11 must supply verified identities and revoke first. S08 preserves UUID keys across safe retries. S09 retains real role and drift checks. S16, S18, S27, S36 and S46 must reauthorize every scoped operation and replay. S06 is eligible next and has not started.

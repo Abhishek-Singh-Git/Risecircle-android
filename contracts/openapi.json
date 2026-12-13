@@ -1,0 +1,388 @@
+{
+  "components": {
+    "responses": {
+      "bad_request": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "bad_request",
+                "fields": [],
+                "message": "Invalid request.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Invalid request."
+      },
+      "conflict": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "conflict",
+                "fields": [],
+                "message": "Resource conflict.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Resource conflict."
+      },
+      "forbidden": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "forbidden",
+                "fields": [],
+                "message": "Access denied.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Access denied."
+      },
+      "gone": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "gone",
+                "fields": [],
+                "message": "Resource expired.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Resource expired."
+      },
+      "internal_error": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "internal_error",
+                "fields": [],
+                "message": "Internal server error.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Internal server error."
+      },
+      "method_not_allowed": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "method_not_allowed",
+                "fields": [],
+                "message": "Method not allowed.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Method not allowed."
+      },
+      "not_found": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "not_found",
+                "fields": [],
+                "message": "Resource not found.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Resource not found."
+      },
+      "rate_limited": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "rate_limited",
+                "fields": [],
+                "message": "Too many requests.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Too many requests."
+      },
+      "too_large": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "too_large",
+                "fields": [],
+                "message": "Request too large.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Request too large."
+      },
+      "unauthorized": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "unauthorized",
+                "fields": [],
+                "message": "Authentication required.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Authentication required."
+      },
+      "unavailable": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "unavailable",
+                "fields": [],
+                "message": "Service unavailable.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Service unavailable."
+      },
+      "unsupported_media_type": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "unsupported_media_type",
+                "fields": [],
+                "message": "Expected JSON.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Expected JSON."
+      },
+      "validation_error": {
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "validation_error",
+                "fields": [],
+                "message": "Invalid input.",
+                "request_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a"
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        },
+        "description": "Invalid input."
+      }
+    },
+    "schemas": {
+      "Envelope": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 512,
+            "title": "Code",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "maxLength": 512,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Fields",
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 512,
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "fields"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "PageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "PageRequest",
+        "type": "object"
+      },
+      "Resource": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "Resource",
+        "type": "object"
+      },
+      "ResourcePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Resource"
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "server_time"
+        ],
+        "title": "Page[Resource]",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "RiseCircle",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {}
+}

@@ -1,0 +1,97 @@
+S03 revision 1 | 13 December 2026 | Windows AMD64 | base 48b54a5 | PASS
+S01 PASS (8f7ce96) and S02 PASS (owner-accepted Windows run). S02 push confirmed.
+No hosted S02 result inferred. Clean working tree at intake.
+
+PASS CPython 3.12.16, uv 0.13.15. From backend with isolated tool cache
+uv lock --python <tools Python>
+uv sync --locked --python <tools Python> --no-build
+uv lock --check --offline --python <tools Python>
+32 compatible Windows wheels verified against uv.lock SHA-256 in the temporary
+rise-s03-wheels directory. No secrets or machine-specific paths in the lock.
+
+PASS targeted commands from backend with the locked test environment
+python -m ruff check app tests
+python -m mypy --no-incremental app tests ../scripts/verify ../scripts/android_verify.py ../quality/test_instrumentation.py
+python -m pytest -q tests ../quality/test_instrumentation.py --tb=short
+56 passed, 14 parser subtests. 13 files checked by strict mypy.
+APP_ENV=test python -m app.core.http.contracts
+python -m pytest -p pytest_asyncio.plugin -q tests/contracts/test_wire.py -k openapi --tb=no
+Injected one byte into the OpenAPI file of a disposable checkout. Expected diff
+failure observed. Restored bytes. Original checkout 1 passed, 3 deselected.
+HTTPX live loopback GET live and ready returned 404 on public and 200 on internal.
+Both Uvicorn lifespans stopped cleanly. Registered tests repeat this check.
+No cloud, production ingress, business data, external provider or database involved.
+
+Historical sandbox attempt, superseded by the owner run below
+Shared runner, clean local clone with the S03 backend, contracts and verifier overlaid
+Initial network install denied by isolated child environment (socket error 10013).
+Retried with VERIFY_WHEELHOUSE set to the verified temporary directory.
+python scripts/verify
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS tests/contracts/test_http.py (24 passed)
+PASS tests/contracts/test_wire.py (4 passed)
+PASS 53 backend tests in 5 required suites
+PASS 3 instrumentation parser tests
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+Gradle diagnostic: AccessDeniedException
+FAIL gradlew.bat (exit 1)
+
+Gradle catalog generation denied access to gradle-classloaders-9.3.1.jar.
+Android lint, APK checks, JVM, emulator and process restoration were not completed
+in this run. No Android changes. No hosted S03 run. Do not substitute S02 evidence.
+Rerun from the repository root in the owner's PowerShell
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "$env:TEMP\rise-s03-wheels"
+
+Accepted Windows run, 13 December 2026. Owner confirmed S03 PASS.
+Source android/build/s02-verification.log using the PowerShell command above.
+67 tests plus a separate process restoration check. Hosted CI unverified.
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS tests/contracts/test_http.py (24 passed)
+PASS tests/contracts/test_wire.py (4 passed)
+PASS 53 backend tests in 5 required suites
+PASS 3 instrumentation parser tests
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+PASS Android lint, debug APKs, permission checks, 4 JVM tests
+Starting disposable Pixel 8 API 37
+PASS Pixel 8 API 37 boot and identity
+PASS debug and test APK installation
+PASS device destroyedActivityIsReleased
+PASS device interactionDoesNotBlockMainThread
+PASS device rotationRetainsDraft
+PASS device keyedObserverCleansUp
+PASS device recreationSeparatesAllThreeStateLifetimes
+PASS device backStackAndKeyedRetry
+PASS device largeTextAndAccessibleRecovery
+PASS 7 emulator tests including retention and StrictMode
+PASS background process kill, new PID and restored synthetic draft
+PASS all registered checks
+
+SHA-256
+5ef07ecdcac29250026ebdd5e20b11f2916b6ae7790a755d45234271a0e37e8b  backend/uv.lock
+144d09dd6ccd1eae8b17e62f3b65f907524fc74f6f3de3e7437484d834cdffcc  contracts/errors.json
+ba7581c7966b0ba2208396212f27f9a98515bc2edb3b4f121dfcaf023db69eff  contracts/malformed.json
+1ce382939d454173bc9f95626e974094a3af48cec3b3d138348df780fdd713d6  contracts/openapi.json
+39cee889a00fa6ef1d8e6683c228d311057aebafd32a8a28966e313408fb2c90  contracts/page.json
+436f36eb55185b3c08c6eeef1c01e7bd703b25088f6a53db58816cb4bedc3d4e  contracts/scalars.json

@@ -2,13 +2,24 @@
 name = "risecircle-backend"
 version = "0.0.0"
 requires-python = "==3.12.16"
-dependencies = []
+dependencies = [
+    "fastapi==0.168.0",
+    "uvicorn==0.56.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy[asyncio]==2.1.10",
+    "psycopg[binary]==3.3.10",
+    "alembic==1.20.1",
+]
 
 [dependency-groups]
 dev = [
+    "httpx==0.29.0",
+    "pytest-asyncio==1.5.0",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "ruff==0.17.7",
+    "testcontainers==4.15.0",
 ]
 
 [tool.uv]
@@ -20,6 +31,7 @@ environments = [
 ]
 
 [tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "--strict-config --strict-markers"

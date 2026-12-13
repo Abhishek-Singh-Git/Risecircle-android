@@ -43,4 +43,16 @@ The supplied GitHub repository was empty at inspection. The two input documents 
 
 ## S02 development boundary
 
-S01 passed with owner-confirmed hosted evidence. The owner accepted S02 after the full Windows and API 37 emulator run passed. Hosted S02 CI is unverified. S03 is next and has not started. The diagnostic lab is for developers with synthetic input only. It adds no product rules or user journeys. API 29 is the minimum. Compile and target API 37 for Android 17. Compatibility with the minimum and intervening releases is not certified by an API 37 run.
+S01 passed with owner-confirmed hosted evidence. The owner accepted S02 after the full Windows and API 37 emulator run passed. Hosted S02 CI is unverified. S03 began from the accepted S02 baseline at `48b54a5`. The diagnostic lab is for developers with synthetic input only. It adds no product rules or user journeys. API 29 is the minimum. Compile and target API 37 for Android 17. Compatibility with the minimum and intervening releases is not certified by an API 37 run.
+
+## S03 server boundary
+
+The service has private health checks and a public listener with no anonymous routes. No identity, user data or business action is available. The owner accepted S03 after the full Windows run passed. S04 is next. No D01-D22 or C1-C5 decision was required or stored. Release gates and elective selections are unchanged.
+
+## S04 database foundation
+
+S04 passed the full local verification run using disposable PostgreSQL 17. No domain data, Android storage or new product decision. S05 has not started.
+
+## S05 internal security boundary
+
+S05 passed the owner run including real PostgreSQL checks. No public identity, feature or user rule. No D01-D22 or C1-C5 decision used. S06 has not started.

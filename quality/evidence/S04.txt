@@ -1,0 +1,58 @@
+S04 revision 1 PASS | 13 December 2026 | owner Windows verification
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "$env:TEMP\rise-s04-wheels"
+Source android/build/s02-verification.log
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS tests/contracts/test_http.py (24 passed)
+PASS tests/contracts/test_wire.py (4 passed)
+PASS tests/integration/db/test_database.py (1 passed)
+PASS 54 backend tests in 6 required suites
+PASS 3 instrumentation parser tests
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+PASS Android lint, debug APKs, permission checks, 4 JVM tests
+Starting disposable Pixel 8 API 37
+PASS Pixel 8 API 37 boot and identity
+PASS debug and test APK installation
+PASS device destroyedActivityIsReleased
+PASS device interactionDoesNotBlockMainThread
+PASS device rotationRetainsDraft
+PASS device keyedObserverCleansUp
+PASS device recreationSeparatesAllThreeStateLifetimes
+PASS device backStackAndKeyedRetry
+PASS device largeTextAndAccessibleRecovery
+PASS 7 emulator tests including retention and StrictMode
+PASS background process kill, new PID and restored synthetic draft
+PASS all registered checks
+
+68 tests plus separate background process restoration. The real PostgreSQL test
+used Testcontainers. The persistent Compose service was config-checked only.
+No hosted run or production deployment is claimed.
+
+Earlier sandbox attempt superseded by the owner run above
+S04 revision 1 BLOCKED | Windows | no Gradle invocation
+PASS uv lock, locked sync and 47 Windows wheel hashes verified.
+PASS docker compose -f ops/compose/compose.yaml config -q with validation inputs.
+PASS python -m alembic heads from backend: s04_001 (head).
+PASS python -m pytest -q tests --ignore=tests/integration ../quality/test_instrumentation.py
+56 passed, 14 parser subtests. Production denial fixture updated for required DB settings.
+PASS git diff --check.
+Shared runner from root
+.\.venv\Scripts\python.exe scripts/verify --backend-only --wheelhouse "$env:TEMP\rise-s04-wheels"
+PASS clean hashed install, dependency check, Ruff lint/format, strict mypy.
+PASS 1 smoke, 6 environment, 18 security, 24 HTTP and 4 wire tests.
+FAIL tests/integration/db/test_database.py exit 1.
+Direct python -m pytest -q tests/integration/db --tb=short
+DockerException fetching server API version, Windows CreateFile error 5, access denied.
+No database started. Image pull, role and DDL denials, advisory lock, upgrade,
+drift, populated re-upgrade, disposable downgrade, transaction retries, rollback,
+pool return, exhaustion, outage and local Compose startup remain unverified.
