@@ -47,6 +47,19 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
         "safety.block.delete", seconds=60, actor=60, ip=60
     ),
     ("GET", "/v1/blocks"): Action("safety.block.list", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/circles"): Action("circles.create", seconds=3600, actor=10, ip=20),
+    ("GET", "/v1/circles"): Action("circles.list", seconds=60, actor=120, ip=60),
+    ("GET", "/v1/circles/{circle_id}"): Action("circles.read", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/join-requests"): Action("circles.join_request", seconds=900, actor=5, ip=20),
+    ("GET", "/v1/me/join-requests"): Action(
+        "circles.join_request.list", seconds=60, actor=120, ip=60
+    ),
+    ("DELETE", "/v1/join-requests/{request_id}"): Action(
+        "circles.join_request.withdraw", seconds=60, actor=60, ip=60
+    ),
+    ("POST", "/v1/circles/{circle_id}/rotate-secret"): Action(
+        "circles.rotate_secret", seconds=3600, actor=10, ip=20
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -59,6 +72,18 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
         tail = path.removeprefix("/v1/blocks/")
         if _UUID_RE.fullmatch(tail):
             return (method, "/v1/blocks/{principal}")
+    elif path.startswith("/v1/circles/"):
+        tail = path.removeprefix("/v1/circles/")
+        if tail.endswith("/rotate-secret"):
+            cid = tail.removesuffix("/rotate-secret")
+            if _UUID_RE.fullmatch(cid):
+                return (method, "/v1/circles/{circle_id}/rotate-secret")
+        elif _UUID_RE.fullmatch(tail):
+            return (method, "/v1/circles/{circle_id}")
+    elif path.startswith("/v1/join-requests/"):
+        tail = path.removeprefix("/v1/join-requests/")
+        if _UUID_RE.fullmatch(tail):
+            return (method, "/v1/join-requests/{request_id}")
     return (method, path)
 
 

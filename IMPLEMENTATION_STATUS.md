@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S17. [S17 backend verification evidence](quality/evidence/S17.txt). S18 (Create circles and pending requests) is next in sequence, gated on owner approval of `D02`.
+**Latest verified step** is S18. [S18 backend verification evidence](quality/evidence/S18.txt). S19 (Serialize admission, transfer and exit) is next in sequence.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -33,7 +33,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S15 | Define civil time, profile and daily boundaries | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S15.txt | Yes (S06, S11, S14) | none (D03 approved) | PASS (backend verification). Android UI deferred per PO-13. |
 | S16 | Isolate workforce administration | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S16.txt | Yes (S05, S11, S14) | none | PASS (backend verification). No consumer Android admin switch. |
 | S17 | Enforce contact safety and moderation | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S17.txt | Yes (S06, S11, S16) | none (D06 approved) | PASS (backend verification). Android UI deferred per PO-13. |
-| S18 | Create circles and pending requests | BLOCKED_BY_OPEN_DECISION | none | No (S05, S07, S15, S17) | D02 | No corresponding delivery identified. |
+| S18 | Create circles and pending requests | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S18.txt | Yes (S05, S07, S15, S17) | none (D02 approved) | PASS (backend verification). No Android changes in S18. |
 | S19 | Serialize admission, transfer and exit | NOT_STARTED | none | No (S06, S17, S18) | none | No corresponding delivery identified. |
 | S20 | Complete circle management on Android | NOT_STARTED | none | No (S13, S17, S18, S19) | none | No corresponding delivery identified. |
 | S21 | Checkpoint · role isolation and capacity | NOT_STARTED | none | No (S14, S16, S17, S18, S19, S20) | none | No corresponding delivery identified. |

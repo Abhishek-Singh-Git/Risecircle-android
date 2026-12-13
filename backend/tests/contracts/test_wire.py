@@ -36,6 +36,13 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("PUT", "/v1/blocks/{principal}"),
         ("DELETE", "/v1/blocks/{principal}"),
         ("GET", "/v1/blocks"),
+        ("POST", "/v1/circles"),
+        ("GET", "/v1/circles"),
+        ("GET", "/v1/circles/{circle_id}"),
+        ("POST", "/v1/join-requests"),
+        ("GET", "/v1/me/join-requests"),
+        ("DELETE", "/v1/join-requests/{request_id}"),
+        ("POST", "/v1/circles/{circle_id}/rotate-secret"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

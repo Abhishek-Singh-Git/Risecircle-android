@@ -58,6 +58,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="safety.moderation",
         jobs=("safety.block.cleanup", "safety.report.route"),
     ),
+    "circles": Domain(
+        deletion="circles.deletion",
+        retention="circles.retention",
+        authorization="circles.authz",
+        moderation="circles.moderation",
+        jobs=("circles.membership.cleanup",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),

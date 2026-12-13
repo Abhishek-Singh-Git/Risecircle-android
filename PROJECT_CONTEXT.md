@@ -21,7 +21,7 @@ S01–S08 PRESENT_WITH_RECORDED_EVIDENCE are documented in `IMPLEMENTATION_STATU
 | ID | Topic | Status | Approval path | Dependent code and first use |
 | --- | --- | --- | --- | --- |
 | D01 | Audience and account entry | APPROVED | [docs/decisions/D01.md](docs/decisions/D01.md) | S10+ |
-| D02 | Membership | OPEN | None | None identified. First use S18 |
+| D02 | Membership | APPROVED | [docs/decisions/D02.md](docs/decisions/D02.md) | S18+ |
 | D03 | Time and edits | APPROVED | [docs/decisions/D03.md](docs/decisions/D03.md) | S15+ |
 | D04 | Personal growth | OPEN | None | None identified. First use S27 |
 | D05 | Notifications | OPEN | None | None identified. First use S22 |

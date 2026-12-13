@@ -7,7 +7,7 @@ Source: `01_PRD_NOTES.md` Part 3 and `02_STEP_DIGESTS.md` DATABASE entries. Use 
 | Family and intended records | Step and roadmap status | Schema coverage |
 | --- | --- | --- |
 | Principals, users, sessions, refresh tokens, zone periods | S10–12, S15 PRESENT_WITH_RECORDED_EVIDENCE (`s10_001`–`s12_001`, `s15_001`) | INSTALLED (`identity.*`, `sessions.*`, `profile.{zone_periods,day_boundaries,week_zone_snapshots}`) |
-| Circles, membership periods, requests, ownership offers | S18 BLOCKED_BY_OPEN_DECISION. S19 NOT_STARTED | PLANNED |
+| Circles, membership periods, requests, ownership offers | S18 PRESENT_WITH_RECORDED_EVIDENCE (`s18_001`). S19 NOT_STARTED | PARTIAL, `circles.{circles,membership_periods,join_requests}` |
 | Blocks, reports and admin cases | S16–17 PRESENT_WITH_RECORDED_EVIDENCE (`s16_001`–`s17_001`) | INSTALLED (`admin.*`, `safety.{user_blocks,safety_reports,moderation_actions}`) |
 | Outbox, inbox, device bindings, messages, reactions | S06 PRESENT_WITH_RECORDED_EVIDENCE. S22, S25 BLOCKED_BY_OPEN_DECISION. S23 NOT_STARTED | PARTIAL, outbox only |
 | Goals, revisions, dated instances, activity logs | S27 BLOCKED_BY_OPEN_DECISION. S28 NOT_STARTED | PLANNED |
@@ -37,6 +37,7 @@ All paths below are source evidence. INSTALLED means defined by migrations. The 
 | s15_001.py | s12_001 | S15 PRESENT_WITH_RECORDED_EVIDENCE | Profile `SECURITY DEFINER` routines, `profile.{week_zone_snapshots,day_boundaries,zone_periods}` with `FORCE RLS` and non-overlapping `tstzrange` exclusion constraint, and `profile` schema (`quality/evidence/S15.txt`) |
 | s16_001.py | s15_001 | S16 PRESENT_WITH_RECORDED_EVIDENCE | Workforce admin `SECURITY DEFINER` routines (`restricted_admin` only), `admin.{admin_principals,role_bindings,admin_sessions,oidc_auth_states,case_assignments,case_access_audits}` with `FORCE RLS`, append-only audit trigger, and `admin` schema (`quality/evidence/S16.txt`) |
 | s17_001.py | s16_001 | S17 PRESENT_WITH_RECORDED_EVIDENCE | Safety `SECURITY DEFINER` routines (`api`/`worker`/`restricted_admin`), `safety.{user_blocks,safety_reports,moderation_actions}` with `FORCE RLS`, unique active directed block index, bidirectional block indexes, and `safety` schema (`quality/evidence/S17.txt`) |
+| s18_001.py | s17_001 | S18 PRESENT_WITH_RECORDED_EVIDENCE | Circles `SECURITY DEFINER` routines (`api`), `circles.{circles,membership_periods,join_requests}` with `FORCE RLS`, deferred leader-membership constraint trigger, and `circles` schema (`quality/evidence/S18.txt`) |
 
 Each row inherits its revision status and migration path above. S05 columns come from `backend/app/core/security/schema_v1.py`, S06 from `backend/app/core/outbox/schema_v1.py`, S07 from `backend/app/core/limits/schema_v1.py`. All six infra tables enable and force RLS. No soft-delete columns or circle references apply. All fields required unless marked ?. U denotes UUID, T timestamptz, V(n) varchar. Both S05 tables share actor_id U, operation V(64), scope U, created_at T and operation pattern `^[a-z][a-z0-9_.]{0,63}$`.
 
