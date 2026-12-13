@@ -1,3 +1,43 @@
+S06 PASS | owner local Windows run | 13 December 2026
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "$env:TEMP\rise-s04-wheels"
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS tests/security/test_actor.py (2 passed)
+PASS tests/contracts/test_http.py (24 passed)
+PASS tests/contracts/test_wire.py (4 passed)
+PASS tests/jobs/test_registry.py (2 passed)
+PASS tests/integration/db/test_database.py (1 passed)
+PASS 58 backend tests in 8 required suites
+PASS 3 instrumentation parser tests
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+PASS Android lint, debug APKs, permission checks, 4 JVM tests
+Starting disposable Pixel 8 API 37
+PASS Pixel 8 API 37 boot and identity
+PASS debug and test APK installation
+PASS device destroyedActivityIsReleased
+PASS device interactionDoesNotBlockMainThread
+PASS device rotationRetainsDraft
+PASS device keyedObserverCleansUp
+PASS device recreationSeparatesAllThreeStateLifetimes
+PASS device backStackAndKeyedRetry
+PASS device largeTextAndAccessibleRecovery
+PASS 7 emulator tests including retention and StrictMode
+PASS background process kill, new PID and restored synthetic draft
+PASS all registered checks
+
+72 tests plus process restoration. The duplicate uq_jobs_kind collision was resolved by naming the event pair uq_jobs_kind_event_id. Hosted Android plugin failure reported by owner. Hosted checks deferred by owner choice.
+
+Historical sandbox attempt superseded by local verification
 S06 revision 1 BLOCKED | 414b9d1 | Windows
 PASS python -m alembic heads | s06_001 only, parent s05_001
 PASS SQLAlchemy PostgreSQL compilation for three tables and indexes, offline only.

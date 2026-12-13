@@ -1,5 +1,7 @@
 # RiseCircle project charter
 
+For UI work read [DESIGN.md](DESIGN.md) first. Follow [AGENTS.md](AGENTS.md) for design review and local Android verification. Skip design review for backend, database and logic-only work.
+
 S01 · 12 December 2026 · Launch blocked
 
 ## Owner-confirmed scope
@@ -59,4 +61,4 @@ S05 passed the owner run including real PostgreSQL checks. No public identity, f
 
 ## S06 durable work
 
-S06 is BLOCKED on PostgreSQL verification. No new product decisions or public features. The named obligations lifecycle.deletion, lifecycle.retention, projection.repair and event.delivery remain unresolved. Stage and production gates are closed.
+S06 passed local PostgreSQL and Android verification. S07 is next. Owner direction from 13 December 2026: work locally only. Use scripts/verify locally. GitHub Actions and hosted checks are deferred by owner choice. Do not use remotes, branches, pushes or pull requests. No new product decisions or public features. The named obligations lifecycle.deletion, lifecycle.retention, projection.repair and event.delivery remain unresolved. Stage and production gates are closed.

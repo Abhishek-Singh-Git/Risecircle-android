@@ -2,7 +2,7 @@
 
 ## Owner execution rule from S03 onward
 
-Do not invoke Gradle, Android builds or the full Android-inclusive verifier in the assistant sandbox. Gradle encounters AccessDeniedException there. Run applicable backend and contract checks independently. Supply the owner with the exact local PowerShell command for each full run, including the current JDK and wheelhouse. Check the returned results before acceptance. CI keeps the full shared verifier. The [S03 evidence](quality/evidence/S03.txt) records the successful owner run and command.
+Do not invoke Gradle, Android builds or the full Android-inclusive verifier in the assistant sandbox. Gradle encounters AccessDeniedException there. Run applicable backend and contract checks independently. Supply the owner with the exact local PowerShell command for each full run, including the current JDK and wheelhouse. Check the returned results before acceptance. Owner direction from 13 December 2026: work locally only. Use scripts/verify locally. GitHub Actions and hosted checks are deferred by owner choice. Do not use remotes, branches, pushes or pull requests. The [S03 evidence](quality/evidence/S03.txt) records the successful owner run and command.
 
 ## S01 tools bootstrap
 
@@ -28,7 +28,7 @@ For offline Python installation, add `--no-index --find-links DIR` to the pip co
 
 ## Required checks
 
-CI installs the same uv bootstrap and runs `python scripts/verify` on push and pull request. The command validates the Python and uv pins, rejects missing and unregistered suite files, exports with `uv export --locked --offline`, creates a fresh environment, runs binary-only `uv pip sync --require-hashes --strict`, then `uv pip check`, Ruff lint and format, strict mypy and each registered pytest suite. Tool output is private. Only stage labels, exit codes and counts are printed. Backend test environments are discarded. Android build outputs and the local summary are ignored by Git.
+Run `python scripts/verify` locally with the pinned uv bootstrap. The command validates the Python and uv pins, rejects missing and unregistered suite files, exports with `uv export --locked --offline`, creates a fresh environment, runs binary-only `uv pip sync --require-hashes --strict`, then `uv pip check`, Ruff lint and format, strict mypy and each registered pytest suite. Tool output is private. Only stage labels, exit codes and counts are printed. Backend test environments are discarded. Android build outputs and the local summary are ignored by Git.
 
 | Required suite under `backend/tests/` | Cases | Evidence |
 | --- | ---: | --- |

@@ -1,8 +1,8 @@
 # Changelog
 
-## S06 - BLOCKED
+## S06 - PASS (local)
 
-Prepared PostgreSQL scheduling, durable outbox, receipts, registry checks and fenced worker delivery. Revision s06_001 awaits live verification. No new package or public wire change. Preserve durable work across rollback. See [S06 evidence](quality/evidence/S06.txt).
+Prepared PostgreSQL scheduling, durable outbox, receipts, registry checks and fenced worker delivery. Revision s06_001 passed local verification after naming the second unique constraint uq_jobs_kind_event_id. The UI draft is parked outside the Android build. No new package or public wire change. Preserve durable work across rollback. See [S06 evidence](quality/evidence/S06.txt).
 
 ## S05 - 13 December 2026 - PASS
 

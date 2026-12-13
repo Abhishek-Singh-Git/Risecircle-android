@@ -122,12 +122,16 @@ Changed core/security, core/idempotency, core/audit, HTTP key validation, Alembi
 
 S06 must bind committed events. S07 and S10-S11 must supply verified identities and revoke first. S08 preserves UUID keys across safe retries. S09 retains real role and drift checks. S16, S18, S27, S36 and S46 must reauthorize every scoped operation and replay. S06 became eligible after S05 acceptance.
 
-## S06 - revision 1 - BLOCKED
+## S06 - revision 1 - PASS (local)
 
 13 December 2026. Verified S01 through S05 PASS including S04 and S05 owner transcripts on baseline 414b9d1. Owner scope S06 only. No D01-D22 or C1-C5 decisions, new packages or deployment.
 
 Before edits the server owns scheduling, source transactions and visibility. No mobile recreation or offline storage work applies. Duplicate enqueue must preserve a single obligation. Recover process loss through leases, atomic receipts and fenced acknowledgments. External effects require their own deduplication. Test crash, rollback, contention and authorization with actual roles.
 
-Changed backend/app/jobs, app/core/outbox, migration metadata and s06_001, job, security and integration tests, scripts/verify, the job fixture and root records. Public v1 unchanged. [Evidence and commands](quality/evidence/S06.txt) record 60 non-DB passes and Windows Docker access denial. The live migration, role, crash, lease and replay assertions and full owner verification are outstanding. No hosted result. Roll back unmigrated S06 changes together. Preserve outstanding jobs and receipts after migration and repair forward.
+Changed backend/app/jobs, app/core/outbox, migration metadata and s06_001, job, security and integration tests, scripts/verify, the job fixture and root records. Public v1 unchanged. [Evidence and commands](quality/evidence/S06.txt) record the successful local run after the duplicate jobs constraint name was fixed. All 72 tests passed, including live PostgreSQL migration, lease, crash and replay checks. Background process restoration passed separately. The owner reported a hosted Android plugin failure. Hosted verification is deferred by choice. Roll back unmigrated S06 changes together. Preserve outstanding jobs and receipts after migration and repair forward.
 
-S07 owns authorization. S09 requires real worker evidence. S10, S15, S17, S19, S22, S24, S28, S30, S34, S40, S47, S49, S51 and S56 must register ownership and use stable delivery identities. S63 must implement lifecycle obligations. S67 and S68 must retain drain, admission and release gates. S71 must rehearse recovery and retention. S07 requires S06 PASS and has not started.
+S07 owns authorization. S09 requires real worker evidence. S10, S15, S17, S19, S22, S24, S28, S30, S34, S40, S47, S49, S51 and S56 must register ownership and use stable delivery identities. S63 must implement lifecycle obligations. S67 and S68 must retain drain, admission and release gates. S71 must rehearse recovery and retention. S07 is next and has not started.
+
+UI draft set aside in ui-draft/. Review it when a step includes UI.
+
+Owner direction from 13 December 2026: work locally only. Use scripts/verify locally. GitHub Actions and hosted checks are deferred by owner choice. Do not use remotes, branches, pushes or pull requests.

@@ -1,6 +1,7 @@
 name: Checks
 
-on: [push, pull_request]
+# Owner uses local verification. No automatic hosted runs.
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -26,11 +27,22 @@ jobs:
           java-version: '17.0.20.1+1'
       - name: Install Android 17 platform and emulator image
         run: |
+          set -euo pipefail
+          "$JAVA_HOME/bin/javac" -version | grep -E '^javac 17[.]'
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          test -x "$sdk/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" \
             'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'emulator' \
             'system-images;android-37.0;google_apis_playstore;x86_64'
+          test -f "$sdk/platforms/android-37.0/android.jar" || test -f "$sdk/platforms/android-37/android.jar"
+          test -x "$sdk/build-tools/36.0.0/aapt2"
+          test -x "$sdk/platform-tools/adb"
+          test -x "$sdk/emulator/emulator"
           chmod +x android/gradlew
       - name: Verify
         run: python scripts/verify

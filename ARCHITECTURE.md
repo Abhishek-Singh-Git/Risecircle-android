@@ -29,7 +29,7 @@ Durable jobs and outbox workers use PostgreSQL. Upstash Redis handles admission 
 
 Use `contracts/` for schemas and examples, `backend/tests/` for backend suites, `quality/fixtures/` for synthetic cross-cutting examples, `scripts/` for verification, and `ops/` for operations. Reserve empty roots without service stubs.
 
-Docker Compose is planned for local infrastructure. GitHub Actions runs repository checks. Future P3-approved operations use Terraform, ECS/RDS, CloudWatch, OpenTelemetry and redacted Sentry. No infrastructure exists in S01.
+Docker Compose is planned for local infrastructure. The owner runs repository checks locally. Hosted verification is deferred. Future P3-approved operations use Terraform, ECS/RDS, CloudWatch, OpenTelemetry and redacted Sentry. No infrastructure exists in S01.
 
 ## S02 Android shell - verified on API 37
 

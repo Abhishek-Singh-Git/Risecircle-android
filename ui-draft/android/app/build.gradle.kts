@@ -1,0 +1,64 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+android {
+    namespace = "dev.risecircle.shell"
+    compileSdk = libs.versions.compileSdk.get().toInt()
+    buildToolsVersion = libs.versions.buildTools.get()
+
+    defaultConfig {
+        applicationId = "dev.risecircle.shell"
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = 1
+        versionName = "0.0.1-dev"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildFeatures { compose = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.toVersion(libs.versions.java.get())
+        targetCompatibility = JavaVersion.toVersion(libs.versions.java.get())
+    }
+    lint { abortOnError = true }
+}
+
+// A diagnostic APK must never be eligible for distribution.
+androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
+    it.enable = false
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material)
+    implementation(libs.compose.foundation)
+    implementation(libs.activity)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.lifecycle.model)
+    implementation(libs.lifecycle.state)
+    implementation(libs.navigation)
+    implementation(libs.serialization)
+    implementation(libs.coroutines.android)
+    implementation(libs.hilt.runtime)
+    implementation(libs.hilt.compose)
+    ksp(libs.hilt.compiler)
+    debugImplementation(libs.leakcanary)
+    debugImplementation(libs.compose.tooling)
+    debugImplementation(libs.compose.preview)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.turbine)
+    testImplementation(libs.coroutines.test)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.tests)
+    // API 37's lock-free MessageQueue requires Espresso 3.7+ for idle detection.
+    androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(libs.runner)
+    androidTestImplementation(libs.ext.junit)
+}
