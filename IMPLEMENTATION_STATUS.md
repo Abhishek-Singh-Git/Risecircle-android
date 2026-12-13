@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S11. [S11 backend evidence](quality/evidence/S11.txt). S12 (Recover passwords without exposing accounts) is next in sequence.
+**Latest verified step** is S12. [S12 backend evidence](quality/evidence/S12.txt). S13 (Complete Android sign-in and recovery) is next in sequence.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -27,7 +27,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S09 | Checkpoint · device, API, database and workers | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S09.txt | Yes (S02, S03, S04, S05, S06, S07, S08) | none | PASS (owner-confirmed Windows verification). |
 | S10 | Register and verify an email identity | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S10.txt | Yes (S05, S06, S07, S09) | none (D01, D21 approved) | PASS (backend verification). No Android client screen in S10. |
 | S11 | Issue, rotate and revoke sessions | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S11.txt | Yes (S05, S07, S10) | none | PASS (backend verification). Anonymous Android transport preserved per PO-13. |
-| S12 | Recover passwords without exposing accounts | NOT_STARTED | none | No (S10, S11) | none | No corresponding delivery identified. |
+| S12 | Recover passwords without exposing accounts | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S12.txt | Yes (S10, S11) | none | PASS (backend verification). Generic responses preserved; no Android UI changes per PO-13. |
 | S13 | Complete Android sign-in and recovery | NOT_STARTED | none | No (S08, S10, S11, S12) | none | No corresponding delivery identified. |
 | S14 | Checkpoint · authentication and revocation | NOT_STARTED | none | No (S10, S11, S12, S13) | none | No corresponding delivery identified. |
 | S15 | Define civil time, profile and daily boundaries | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S14) | D03 | No corresponding delivery identified. |
@@ -384,3 +384,24 @@ S11 (Issue, rotate and revoke sessions) is next in sequence.
 ### Next eligible action
 
 S12 (Recover passwords without exposing accounts) is next in sequence.
+
+## S12 - revision 1 - PASS (backend verification)
+
+13 December 2026. Prerequisites S01 through S11 recorded in `quality/evidence/S01.txt` through `S11.txt`. Applied `PROMPT_OVERRIDES.md` items `PO-05`, `PO-08`, `PO-09`, `PO-11`, `PO-12`, and `PO-13` (no Android UI/Compose changes during backend steps; generic responses preserved). No new dependencies; P1–P3 remain closed.
+
+### Changes implemented
+
+- Schema & migration (`s12_001`): created `backend/app/domains/identity/recovery/schema_v1.py` (`identity.reset_grants`), registered in `backend/migrations/env.py`, and created `backend/migrations/versions/s12_001.py` (`down_revision = "s11_001"`) expanding `ck_otp_challenges_purpose` to `('register_verify', 'password_reset')`, enforcing `FORCE RLS`, `expires_at <= created_at + 5 minutes`, and adding `SECURITY DEFINER` routines (`request_password_reset`, `stamp_reset_otp_digest`, `reset_challenge_context`, `verify_password_reset_otp`, `confirm_password_reset`, `purge_expired_reset_grants`).
+- Recovery domain & worker: created `backend/app/domains/identity/recovery/{__init__,wire,service,router}.py`; added `make_reset_otp_deliver` in `backend/app/jobs/email/otp.py`; registered `"identity.reset_otp.requested"` / `"email.reset_otp.send"` and `purge_expired_reset_grants` in `backend/app/jobs/{registry,__main__}.py`.
+- Boundary & OpenAPI: added `PUBLIC` `/v1/auth/password/{request,verify,confirm}` routes in `backend/app/core/http/boundary.py` and `backend/app/main.py`; regenerated `contracts/openapi.json`.
+- Tests: added `backend/tests/domains/test_recovery.py` and `backend/tests/integration/recovery/test_recovery_live.py`; updated `test_wire.py`, `test_database.py`, `test_foundation.py`, `stack.py`, and `scripts/verify`.
+
+### Verification results
+
+- **PASS**: `.\.venv\Scripts\python.exe scripts/verify --backend-only` exited 0 (`80 backend tests in 16 required suites`, `3 foundation e2e tests`, `3 instrumentation parser tests`, Ruff lint/format, strict mypy). See [S12 evidence](quality/evidence/S12.txt).
+- **Android**: Generic responses preserved; no Android files modified (`PO-13`, `PO-08`).
+- **Rollback**: Revert S12 code/test/doc additions and run test-only Alembic `downgrade s11_001` on disposable DBs.
+
+### Next eligible action
+
+S13 (Complete Android sign-in and recovery) is next in sequence.

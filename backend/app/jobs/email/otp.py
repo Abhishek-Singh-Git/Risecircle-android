@@ -52,3 +52,36 @@ def make_otp_deliver(
         await mail.send_otp(str(row.email_normalized), code, "register_verify")
 
     return _deliver
+
+
+def make_reset_otp_deliver(
+    mail_factory: Callable[[], MailPort] = build_mail_adapter,
+    db_factory: Callable[[], Database] = lambda: Database("worker"),
+) -> Callable[[Event], Coroutine[Any, Any, None]]:
+    async def _deliver(event: Event) -> None:
+        code = generate_otp()
+        digest = otp_digest(otp_key(), "password_reset", event.resource_id, event.version, code)
+        db = db_factory()
+        try:
+            async with db.transaction() as session:
+                row = (
+                    await session.execute(
+                        text(
+                            "SELECT accepted, email_normalized FROM "
+                            "identity.stamp_reset_otp_digest(:principal,:generation,:digest)"
+                        ),
+                        {
+                            "principal": event.resource_id,
+                            "generation": event.version,
+                            "digest": digest,
+                        },
+                    )
+                ).one()
+        finally:
+            await db.engine.dispose()
+        if not row.accepted or not row.email_normalized:
+            return
+        mail = mail_factory()
+        await mail.send_otp(str(row.email_normalized), code, "password_reset")
+
+    return _deliver

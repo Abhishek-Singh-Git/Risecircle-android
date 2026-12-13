@@ -1,5 +1,9 @@
 # Changelog
 
+## S12 - 13 December 2026 - PASS (backend verification)
+
+Implemented password recovery without account exposure (`backend/app/domains/identity/recovery/`): generic `POST /v1/auth/password/request` (`202`), separate `password_reset` OTP purpose (`make_reset_otp_deliver` via Mailpit/SES), atomic `POST /v1/auth/password/verify` (`200` → single-use `reset_grant` `<= 5 min`), and `POST /v1/auth/password/confirm` (`204` consuming grant, updating Argon2id hash + incrementing `identity.users.version`, clearing `login_failures`, revoking all sessions, and enqueuing `session.invalidated` outbox events). Added Alembic migration `s12_001` (`identity.reset_grants` + routines), updated `contracts/openapi.json`, and added unit + live integration tests (`test_recovery.py`, `test_recovery_live.py`). `scripts/verify --backend-only` passed all 80 backend tests, 3 foundation E2E tests, 3 parser tests, Ruff, and strict mypy. See [S12 evidence](quality/evidence/S12.txt).
+
 ## S11 - 13 December 2026 - PASS (backend verification)
 
 Added `PO-13` to `PROMPT_OVERRIDES.md`. Implemented session issuance, RS256 access tokens with `kid` overlap (`pyjwt==2.15.1`, `cryptography==51.0.1`), 256-bit opaque refresh rotation with single-live-successor and reuse family revocation, login throttling (`5 failures/account` and `30/IP/15 min`), live-session verification at the ASGI boundary (`PROTECTED` routes), `POST /v1/auth/{login,refresh,logout,logout-all}`, `GET /v1/me`, `session.invalidated` outbox fanout + registered channel invalidation handlers, Alembic migration `s11_001`, updated `contracts/openapi.json`, and unit + live integration tests (`test_sessions.py`, `test_sessions_live.py`). `scripts/verify --backend-only` passed all 77 backend tests, 3 foundation E2E tests, 3 parser tests, Ruff, and strict mypy. See [S11 evidence](quality/evidence/S11.txt).

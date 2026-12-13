@@ -72,6 +72,9 @@ def test_shipping_apps_have_no_fixture_or_unclassified_routes(
         ("POST", "/v1/auth/verify"),
         ("POST", "/v1/auth/login"),
         ("POST", "/v1/auth/refresh"),
+        ("POST", "/v1/auth/password/request"),
+        ("POST", "/v1/auth/password/verify"),
+        ("POST", "/v1/auth/password/confirm"),
     }
     expected_protected = {
         ("POST", "/v1/auth/logout"),

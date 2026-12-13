@@ -23,6 +23,9 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/auth/verify"),
         ("POST", "/v1/auth/login"),
         ("POST", "/v1/auth/refresh"),
+        ("POST", "/v1/auth/password/request"),
+        ("POST", "/v1/auth/password/verify"),
+        ("POST", "/v1/auth/password/confirm"),
     }
     expected_protected = {
         ("POST", "/v1/auth/logout"),

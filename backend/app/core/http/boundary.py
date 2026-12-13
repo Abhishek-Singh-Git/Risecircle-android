@@ -32,6 +32,9 @@ PUBLIC: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/verify"): Action("auth.verify", seconds=900, ip=20),
     ("POST", "/v1/auth/login"): Action("auth.login", seconds=900, ip=30),
     ("POST", "/v1/auth/refresh"): Action("auth.refresh", seconds=900, ip=30),
+    ("POST", "/v1/auth/password/request"): Action("auth.password.request", seconds=3600, ip=10),
+    ("POST", "/v1/auth/password/verify"): Action("auth.password.verify", seconds=900, ip=20),
+    ("POST", "/v1/auth/password/confirm"): Action("auth.password.confirm", seconds=900, ip=20),
 }
 PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/logout"): Withdrawal.REVOKE,

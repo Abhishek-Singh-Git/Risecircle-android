@@ -19,7 +19,7 @@ The following API entries are reference requirements from `02_STEP_DIGESTS.md`. 
 | --- | --- | --- |
 | S10 | POST /auth/register(email,password,display_name,zone,terms_version,adult_confirmed) → 202 generic. POST /auth/otp/send(email,purpose) → 202. POST /auth/verify(email,code) → 204. | PRESENT_WITH_RECORDED_EVIDENCE |
 | S11 | POST /auth/login(email,password) and /auth/refresh(refresh_token) → {access_token,refresh_token,expires_in,session_id}. POST /auth/logout and /auth/logout-all → 204. GET /me → own safe profile. | PRESENT_WITH_RECORDED_EVIDENCE |
-| S12 | POST /auth/password/request(email) → 202. POST /auth/password/verify(email,code) → reset_grant. POST /auth/password/confirm(grant,new_password) → 204. | NOT_STARTED |
+| S12 | POST /auth/password/request(email) → 202. POST /auth/password/verify(email,code) → reset_grant. POST /auth/password/confirm(grant,new_password) → 204. | PRESENT_WITH_RECORDED_EVIDENCE |
 | S15 | PATCH /me(display_name?,zone?) with version → profile, effective_at, server_time, local_date. Reject invalid IANA names. | BLOCKED_BY_OPEN_DECISION |
 | S16 | Private /admin/login, /admin/callback, /admin/logout and /admin/cases. Public ingress returns 404. CSRF on mutations. | NOT_STARTED |
 | S17 | POST /reports(kind,target_id,reason), PUT/DELETE /blocks/{principal}, GET /blocks and private /admin/cases/safety routes. Unknown target denied. | BLOCKED_BY_OPEN_DECISION |
@@ -76,6 +76,9 @@ Source for both probes and `/v1/auth/*` + `/v1/me` endpoints is `backend/app/mai
 | POST /v1/auth/logout | `PROTECTED` Bearer RS256 + live session (`Withdrawal.REVOKE`) | Empty body → 204 empty | 400, 401, 429 (integer Retry-After), 503 | Safe repeat | S11 PRESENT_WITH_RECORDED_EVIDENCE |
 | POST /v1/auth/logout-all | `PROTECTED` Bearer RS256 + live session (`Withdrawal.REVOKE`) | Empty body → 204 empty | 400, 401, 429 (integer Retry-After), 503 | Safe repeat | S11 PRESENT_WITH_RECORDED_EVIDENCE |
 | GET /v1/me | `PROTECTED` Bearer RS256 + live session (`me.read`) | Empty body → 200 `MeProfileResponse(id,email,display_name,zone,state,created_at)` | 400, 401, 429 (integer Retry-After), 503 | Safe read | S11 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/password/request | `PUBLIC` (10/IP/h + 3/address/h) | `PasswordResetRequest(email)` → 202 `AcceptedResponse(status="accepted")` | 400, 422, 429 (integer Retry-After), 503 | No key | S12 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/password/verify | `PUBLIC` (20/IP/15 min + 5 failures/challenge) | `PasswordResetVerifyRequest(email,code)` → 200 `ResetGrantResponse(reset_grant,expires_in)` | 400, 401, 422, 429 (integer Retry-After), 503 | Single-use OTP | S12 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/password/confirm | `PUBLIC` (20/IP/15 min) | `PasswordResetConfirmRequest(reset_grant,new_password)` → 204 empty | 400, 401, 422, 429 (integer Retry-After), 503 | Single-use grant | S12 PRESENT_WITH_RECORDED_EVIDENCE |
 
 | Present endpoint outside PRD | Classification and evidence |
 | --- | --- |

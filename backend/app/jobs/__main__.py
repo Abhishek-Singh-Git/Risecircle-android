@@ -17,6 +17,7 @@ from app.jobs.registry import installed, missing
 async def _purge_expired_identity(db: Database) -> None:
     async with asyncio.timeout(5), db.transaction() as session:
         await session.execute(text("SELECT identity.purge_expired_pending(100)"))
+        await session.execute(text("SELECT identity.purge_expired_reset_grants(100)"))
 
 
 async def _purge_expired_sessions(db: Database) -> None:

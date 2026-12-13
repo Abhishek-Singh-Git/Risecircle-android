@@ -8,6 +8,7 @@ from app.core.db.runtime import database_url, metadata
 from app.core.limits.schema_v1 import buckets
 from app.core.outbox.schema_v1 import tables as queue_tables
 from app.core.security.schema_v1 import tables
+from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
 from app.domains.identity.schema_v1 import tables as identity_tables
 from app.domains.sessions.schema_v1 import tables as session_tables
 
@@ -19,6 +20,8 @@ if "infra.safety_limit_buckets" not in metadata.tables:
     buckets(metadata)
 if "identity.principals" not in metadata.tables:
     identity_tables(metadata)
+if "identity.reset_grants" not in metadata.tables:
+    recovery_tables(metadata)
 if "sessions.sessions" not in metadata.tables:
     session_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
