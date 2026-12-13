@@ -55,4 +55,8 @@ S04 passed the full local verification run using disposable PostgreSQL 17. No do
 
 ## S05 internal security boundary
 
-S05 passed the owner run including real PostgreSQL checks. No public identity, feature or user rule. No D01-D22 or C1-C5 decision used. S06 has not started.
+S05 passed the owner run including real PostgreSQL checks. No public identity, feature or user rule. No D01-D22 or C1-C5 decision used. S06 implementation is pending live verification.
+
+## S06 durable work
+
+S06 is BLOCKED on PostgreSQL verification. No new product decisions or public features. The named obligations lifecycle.deletion, lifecycle.retention, projection.repair and event.delivery remain unresolved. Stage and production gates are closed.

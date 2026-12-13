@@ -60,3 +60,9 @@ The internal readiness registry adds a 1.5 second PostgreSQL schema usage probe.
 ## S05 guarded operations
 
 No new endpoint or fixture change. UUID keys supersede the unused S03 free-form test input. Invalid or missing keys return 422, duplicate headers 400. Missing verified identity is 401. A hidden or revoked target returns 404 even on replay. Only after fresh authorization does a changed payload return 409 or a matching replay return the existing reference. Same key under another subject is independent. No response body is retained.
+
+## S06 internal delivery contract
+
+See [event fixture](quality/fixtures/jobs/event.json). event_id, stream and resource_id are UUIDs. seq and version are positive integers. kind is a registered identifier and occurred_at is a UTC instant. Unknown fields are rejected. No HTTP, Android, OpenAPI or socket changes.
+
+Call enqueue with the source session, exact declared handlers and stable IDs. An identical event returns false on re-enqueue. Conflicting identities fail. schedule promotes due work, claim returns an optional lease, finish commits the guarded effect once, and manage supports scoped redrive of dead work and revocation of open work. Revocation fences late database completion and cannot recall an external call. Redrive and revoke record the operator in the same transaction. No public management path.

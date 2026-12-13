@@ -52,3 +52,9 @@ Separate NOLOGIN rise_owner, NOINHERIT migrator, api, worker and restricted_admi
 Only trusted middleware may populate verified_actor in ASGI scope. No headers or raw request values become SQL context. Transaction settings assume trusted service SQL and cannot protect against compromised database credentials. Use bound values and fixed identifiers. Keep the separate HMAC-SHA256 key server-only, at least 32 random bytes, stable across processes and throughout replay retention. Never log payloads, signatures or keys.
 
 API and worker may insert selected columns and read matching actor, operation and scope. No updates or deletes. Restricted admin has audit read only with actor, audit.read operation and matching scope. The isolated NOLOGIN rise_purge role has retention-limited DELETE only. No runtime membership. Review every sensitive table for FORCE RLS, missing-context denials, connection reuse, recursion, grants and forged inserts. Keep these checks mandatory alongside Alembic drift checks.
+
+## S06 queue review
+
+The API has enqueue execution only. Workers use fixed queue functions and cannot directly modify queue rows. Definer functions run as the non-login owner with pg_catalog search path, fully qualified relations and PUBLIC execution revoked. The owner has an insert-only audit policy limited to scoped queue management outcomes. Workers and restricted admins can inspect queue_status. Review these grants and policies with every revision.
+
+Use server-chosen event names and opaque identifiers only. Keep proof, credentials, observations, transport payloads and exception contents out of events and logs. Before adding any handler require current authorization and revocation checks plus provider deduplication where applicable. The registry records missing consumers explicitly. A missing handler fails delivery and cannot produce a successful receipt.

@@ -1,0 +1,18 @@
+S06 revision 1 BLOCKED | 414b9d1 | Windows
+PASS python -m alembic heads | s06_001 only, parent s05_001
+PASS SQLAlchemy PostgreSQL compilation for three tables and indexes, offline only.
+PASS python -m pytest -q tests --ignore=tests/integration ../quality/test_instrumentation.py
+60 passed and 14 parser subtests. Includes contract diff, security and registry checks.
+PASS strict mypy on 30 files, Ruff lint and formatting.
+From repository root
+.\.venv\Scripts\python.exe scripts/verify --backend-only --wheelhouse "$env:TEMP\rise-s04-wheels"
+PASS locked export, clean install, dependency consistency, lint, format, types.
+PASS smoke 1, unit 6, denials 18, actor 2, HTTP 24, wire 4, jobs 2.
+FAIL tests/integration/db/test_database.py exit 1.
+python -m pytest -q tests/integration/db --tb=short
+DockerException fetching server API version. Windows CreateFile error 5 access denied.
+No disposable database started. Fresh and populated migration, downgrade/re-upgrade,
+drift, runtime denials and live queue and crash checks remain unverified.
+Android and hosted CI unverified. No provider or deployment.
+Owner PowerShell rerun with Docker Desktop running
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "$env:TEMP\rise-s04-wheels"

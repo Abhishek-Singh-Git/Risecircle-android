@@ -31,6 +31,7 @@ def catalog(admin: psycopg.Connection[tuple[object, ...]]) -> None:
       WHERE schemaname='infra' AND tablename IN ('audit_events','mutation_keys')
     """).fetchall()
     assert {p[0] for p in policies} == {
+        "queue_audit",
         "keys_scope",
         "events_scope",
         "reader",

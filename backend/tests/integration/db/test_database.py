@@ -61,7 +61,7 @@ async def exercise_database(monkeypatch: pytest.MonkeyPatch) -> None:
                     )
                 )
             cfg = Config("alembic.ini")
-            assert ScriptDirectory.from_config(cfg).get_heads() == ["s05_001"]
+            assert ScriptDirectory.from_config(cfg).get_heads() == ["s06_001"]
             command.upgrade(cfg, "head")
             command.check(cfg)
             with admin.transaction():
@@ -69,7 +69,7 @@ async def exercise_database(monkeypatch: pytest.MonkeyPatch) -> None:
                 with pytest.raises(RuntimeError, match="migration busy"):
                     command.upgrade(cfg, "head")
             command.downgrade(cfg, "base")
-            command.upgrade(cfg, "s04_001")
+            command.upgrade(cfg, "s05_001")
             admin.execute("CREATE TABLE public.sentinel(id integer PRIMARY KEY)")
             admin.execute("INSERT INTO public.sentinel VALUES(1)")
             command.upgrade(cfg, "head")
@@ -95,6 +95,9 @@ async def exercise_database(monkeypatch: pytest.MonkeyPatch) -> None:
             admin.execute("CREATE TABLE public.scratch(i int)")
             admin.execute("GRANT INSERT ON public.scratch TO api")
             monkeypatch.delenv("DB_MIGRATOR_PASSWORD")
+            from tests.jobs.delivery import exercise_queue
+
+            await exercise_queue(admin)
             await exercise_pool()
             assert admin.execute("SELECT count(*) FROM public.scratch").fetchone() == (0,)
         app = create_internal_app()

@@ -1,5 +1,9 @@
 # Changelog
 
+## S06 - BLOCKED
+
+Prepared PostgreSQL scheduling, durable outbox, receipts, registry checks and fenced worker delivery. Revision s06_001 awaits live verification. No new package or public wire change. Preserve durable work across rollback. See [S06 evidence](quality/evidence/S06.txt).
+
 ## S05 - 13 December 2026 - PASS
 
 Prepared server-scoped actor checks, append-only audit and UUID replay guards, migration s05_001 and PostgreSQL denial tests. No public route or dependency changes. Owner verification passed all 56 backend tests, 4 JVM tests and 7 emulator tests. PostgreSQL runtime roles, RLS, concurrent duplicate handling, rollback and outage tests passed. See evidence. Preserve prior records and use forward repair after live migration.

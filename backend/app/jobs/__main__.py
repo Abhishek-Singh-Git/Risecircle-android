@@ -1,0 +1,54 @@
+import argparse
+import asyncio
+import logging
+import os
+import signal
+import sys
+
+from app.core.config import Environment, load_settings
+from app.core.db.runtime import Database
+from app.jobs.queue import claim, dispatch, schedule
+from app.jobs.registry import installed, missing
+
+
+async def serve(mode: str) -> None:
+    if load_settings().environment not in {Environment.LOCAL, Environment.TEST}:
+        raise RuntimeError("release gates closed")
+    if any(
+        os.getenv(key) for key in ("DB_MIGRATOR_PASSWORD", "POSTGRES_PASSWORD", "DB_API_PASSWORD")
+    ):
+        raise RuntimeError("worker credentials must be isolated")
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
+    for name in sorted(missing()):
+        logging.warning("Pending obligation %s", name)
+    handlers = installed()
+    db = Database("worker")
+    try:
+        while not stop.is_set():
+            try:
+                if mode == "scheduler":
+                    if await schedule(db):
+                        continue
+                elif item := await claim(db):
+                    await dispatch(db, item, handlers)
+                    continue
+            except Exception:
+                logging.error("Queue iteration failed")
+            try:
+                await asyncio.wait_for(stop.wait(), 1)
+            except TimeoutError:
+                pass
+    finally:
+        await db.engine.dispose()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("scheduler", "worker"))
+    with asyncio.Runner(
+        loop_factory=asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    ) as runner:
+        runner.run(serve(parser.parse_args().mode))

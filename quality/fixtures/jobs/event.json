@@ -1,0 +1,9 @@
+{
+  "event_id": "5f272efb-5123-4db0-9237-1ef9d33f592d",
+  "stream": "532ab854-ac65-4025-8c64-b8d2a770eaf6",
+  "seq": 1,
+  "kind": "test.changed",
+  "resource_id": "a5631504-187b-47b0-9d57-72b40af83aac",
+  "version": 1,
+  "occurred_at": "2026-01-01T00:00:00Z"
+}

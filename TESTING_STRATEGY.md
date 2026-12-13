@@ -129,3 +129,7 @@ For persistent isolated local development supply distinct random POSTGRES_PASSWO
 ## S05 verification
 
 Register tests/security/test_actor.py (two cases). The disposable database suite invokes tests/security/isolation.py before shutdown. Exercise real roles, catalog drift, transaction-local settings on one reused backend, simultaneous replay, changed input, revocation, deferred commit failure and audit restrictions. The S04 wheelhouse remains valid. Fresh Compose and test bootstrap create rise_purge. An existing S04 volume needs an operator to provision the isolated NOLOGIN role before upgrading. Never reset a volume to install roles. See [S05 evidence](quality/evidence/S05.txt).
+
+## S06 verification
+
+The required tests/jobs/test_registry.py suite checks domain coverage, required deletion, retention, authorization, moderation and job declarations, pending obligations, event shape and retry bounds. The registered PostgreSQL suite calls tests/jobs/delivery.py inside the disposable database. It exercises rollback, overdue scheduling, concurrent claims, worker termination after a file write, expiry, stale fencing, effect rollback, receipts, poison retries, audited redrive, revocation and permissions. It requires Docker Linux containers. The file is a real local external effect. No provider delivery is certified. See [evidence](quality/evidence/S06.txt).

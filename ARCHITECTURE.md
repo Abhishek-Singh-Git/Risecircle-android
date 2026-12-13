@@ -66,3 +66,11 @@ Services open Database.transaction() per request or task. Repositories take Asyn
 ## S05 transaction scope
 
 Verified server context supplies an opaque subject, fixed operation and authorized UUID scope. A fresh service transaction sets all three locally. The guard takes a transaction advisory lock on the mutation identity and reads committed state in a subsequent statement. The policy must lock and recheck current authority without side effects on both paths. Effects use the same session, never commit or call external services. A successful commit publishes only a resource UUID to the caller. Cancellation, lock timeout or failed commit must release the lock and roll back all changes. No new dependencies.
+
+## S06 durable work
+
+The source service enqueues typed events and one delivery job per mandatory consumer in its transaction. Scheduled work supplies a stable UUID bucket, event identity and due instant. The scheduler repeatedly promotes up to 100 overdue rows under a transaction advisory lock for the current minute. Uncommitted work remains invisible. Multiple local worker processes can run independently. Each claims one row using SKIP LOCKED. A 30-second lease carries a fresh fencing token. During external delivery the worker renews every eight seconds with separate transactions. Delivery has a 90-second budget and the database effect has ten seconds.
+
+Only the current unexpired holder may finalize. Its guarded database effect, receipt and completion share a transaction. External delivery is at least once. Providers must deduplicate by handler and event UUID and handlers must recheck live rights. Cancellation leaves unfinished work recoverable by lease expiry. SIGTERM requests drain after the current item. Failure delays have jitter from 1 to 300 seconds, with a maximum of eight attempts before dead letter. No broker or new packages.
+
+From backend in an isolated local worker environment with APP_ENV=local and DB_WORKER_PASSWORD, run `uv run --locked python -m app.jobs scheduler` and separately `uv run --locked python -m app.jobs worker`. Only local and test modes are enabled. No domain schedule or external provider is installed.
