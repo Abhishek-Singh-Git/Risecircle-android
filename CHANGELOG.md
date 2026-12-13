@@ -1,5 +1,9 @@
 # Changelog
 
+## S20 - 14 December 2026 - PARTIAL (Android verification pending owner run)
+
+Implemented Android circle management and safety controls (`core/network/Circles{Wire,Transport}.kt`, `core/session/SessionManager.kt` Hilt providers, `feature/circles/{CirclesRepository,CirclesViewModel,CirclesScreens}.kt`, `feature/safety/{SafetyRepository,SafetyViewModel,SafetyScreens}.kt`, `feature/auth/AuthScreens.kt` profile navigation links, `core/navigation/AppGraph.kt` typed routes `CirclesHub`, `CircleDetail`, `SafetyBlocks`). Added `CirclesWireTest.kt` and `CirclesUiTest.kt` and registered them in `scripts/android_verify.py`. Backend/script checks passed (`scripts/verify --backend-only`); Gradle build, lint, JVM, and emulator verification pending owner Windows run per `PO-08`. See [S20 evidence](quality/evidence/S20.txt).
+
 ## S19 - 14 December 2026 - PASS (backend verification)
 
 Implemented serialized circle admission, transfer, exit, and disband (`backend/app/domains/circles/membership/`, `backend/app/core/authorization/circles.py`, `backend/app/jobs/membership/processor.py`, Alembic migration `s19_001` with `circles.ownership_offers`, DB capacity guard trigger `trg_membership_capacity_guard`, and `SECURITY DEFINER` routines, `GET /v1/circles/{circle_id}/{members,requests}`, `POST /v1/join-requests/{request_id}/decision`, `POST /v1/circles/{circle_id}/{leave,remove,transfer,disband}`, `POST /v1/transfers/{offer_id}/accept`, `GET /v1/me/transfers`, registered `circles.membership.cleanup` job, updated `contracts/openapi.json`, and `tests/integration/circles/test_membership_live.py`). `.\.venv\Scripts\python.exe scripts/verify --backend-only` passed all 94 backend tests in 25 suites, 3 foundation E2E tests, 1 auth E2E test, 3 parser tests, Ruff, and strict mypy (131 source files). See [S19 evidence](quality/evidence/S19.txt).

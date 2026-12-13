@@ -10,15 +10,19 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.AuthApi
+import dev.risecircle.shell.core.network.CirclesApi
 import dev.risecircle.shell.core.network.Envelope
 import dev.risecircle.shell.core.network.MeProfileResponse
 import dev.risecircle.shell.core.network.Outcome
 import dev.risecircle.shell.core.network.Problem
 import dev.risecircle.shell.core.network.ProtectedAuthApi
 import dev.risecircle.shell.core.network.RefreshRequest
+import dev.risecircle.shell.core.network.SafetyApi
 import dev.risecircle.shell.core.network.SessionTokensResponse
 import dev.risecircle.shell.core.network.createAuthApi
+import dev.risecircle.shell.core.network.createCirclesApi
 import dev.risecircle.shell.core.network.createProtectedAuthApi
+import dev.risecircle.shell.core.network.createSafetyApi
 import dev.risecircle.shell.core.network.wire
 import dev.risecircle.shell.core.storage.PrivateStore
 import java.io.IOException
@@ -298,6 +302,14 @@ object SessionModule {
     @Singleton
     fun provideProtectedAuthApi(): ProtectedAuthApi =
         createProtectedAuthApi(defaultOrigin, allowTestLoopback = true)
+
+    @Provides
+    @Singleton
+    fun provideCirclesApi(): CirclesApi = createCirclesApi(defaultOrigin, allowTestLoopback = true)
+
+    @Provides
+    @Singleton
+    fun provideSafetyApi(): SafetyApi = createSafetyApi(defaultOrigin, allowTestLoopback = true)
 
     @Provides
     @Singleton

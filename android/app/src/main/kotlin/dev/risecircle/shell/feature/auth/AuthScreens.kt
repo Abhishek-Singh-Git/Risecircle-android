@@ -457,7 +457,9 @@ fun ProfileScreen(
     profile: MeProfileResponse,
     busy: Boolean,
     onLogout: () -> Unit,
-    onLogoutAll: () -> Unit
+    onLogoutAll: () -> Unit,
+    onOpenCircles: () -> Unit = {},
+    onOpenBlocked: () -> Unit = {}
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -491,6 +493,14 @@ fun ProfileScreen(
             ProfileRow("Account status", profile.state)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onOpenCircles,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("Circles") }
+            OutlinedButton(
+                onClick = onOpenBlocked,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("Blocked people") }
             PrimaryAction("Sign out") {
                 if (!busy) onLogout()
             }

@@ -46,6 +46,7 @@ UNIT = {
     "offlineLogoutClearsLocallyAndMarksPendingRemoteLogout",
     "authWireMatchesServerContracts",
     "authWireMatchesEveryStatusContract",
+    "circlesWireMatchesServerContracts",
 }
 DEVICE = {
     "populatedUpgradeAndReopen",
@@ -65,6 +66,7 @@ DEVICE = {
     "authScreensSignInSignUpOtpRecoveryAndBackNavigation",
     "restoreAfterKillRejectsLoggedOutProtectedState",
     "protectedDeepLinkBlockedWhenSignedOut",
+    "circlesHubAndSafetyControlsRenderAndClearTransientSecrets",
 }
 
 

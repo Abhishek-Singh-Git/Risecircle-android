@@ -26,6 +26,12 @@ import dev.risecircle.shell.feature.auth.RecoverVerifyScreen
 import dev.risecircle.shell.feature.auth.SignInScreen
 import dev.risecircle.shell.feature.auth.SignUpScreen
 import dev.risecircle.shell.feature.auth.VerifyOtpScreen
+import androidx.navigation.toRoute
+import dev.risecircle.shell.feature.circles.CircleDetailScreen
+import dev.risecircle.shell.feature.circles.CirclesHubScreen
+import dev.risecircle.shell.feature.circles.CirclesViewModel
+import dev.risecircle.shell.feature.safety.BlockedListScreen
+import dev.risecircle.shell.feature.safety.SafetyViewModel
 import javax.inject.Inject
 import kotlinx.serialization.Serializable
 
@@ -42,6 +48,9 @@ interface AppGraph {
 @Serializable internal data object AuthRecoverVerify
 @Serializable internal data object AuthRecoverConfirm
 @Serializable internal data object AuthProfile
+@Serializable internal data object CirclesHub
+@Serializable internal data class CircleDetail(val circleId: String)
+@Serializable internal data object SafetyBlocks
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -178,7 +187,9 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 profile = currentSession.profile,
                 busy = ui.busy,
                 onLogout = { model.logout(allDevices = false) },
-                onLogoutAll = { model.logout(allDevices = true) }
+                onLogoutAll = { model.logout(allDevices = true) },
+                onOpenCircles = { controller.navigate(CirclesHub) { launchSingleTop = true } },
+                onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } }
             )
             else -> SignInScreen(
                 ui = ui,
@@ -190,6 +201,62 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
             )
         }
+    }
+    composable<CirclesHub> { entry ->
+        val circlesModel: CirclesViewModel = hiltViewModel(entry)
+        val cUi by circlesModel.ui.collectAsStateWithLifecycle()
+        CirclesHubScreen(
+            state = cUi,
+            onRefresh = circlesModel::refreshHub,
+            onCreateName = circlesModel::updateCreateName,
+            onCreateCapacity = circlesModel::updateCreateCapacity,
+            onCreateSecret = circlesModel::updateCreateSecret,
+            onCreateSubmit = circlesModel::createCircle,
+            onJoinName = circlesModel::updateJoinName,
+            onJoinSecret = circlesModel::updateJoinSecret,
+            onJoinSubmit = circlesModel::requestJoin,
+            onWithdrawRequest = circlesModel::withdrawJoinRequest,
+            onAcceptTransfer = circlesModel::acceptTransfer,
+            onOpenCircle = { cid -> controller.navigate(CircleDetail(cid)) { launchSingleTop = true } },
+            onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } },
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<CircleDetail> { entry ->
+        val route = entry.toRoute<CircleDetail>()
+        val circlesModel: CirclesViewModel = hiltViewModel(entry)
+        val safetyModel: SafetyViewModel = hiltViewModel(entry)
+        val cUi by circlesModel.ui.collectAsStateWithLifecycle()
+        val sUi by safetyModel.ui.collectAsStateWithLifecycle()
+        CircleDetailScreen(
+            circleId = route.circleId,
+            state = cUi,
+            safetyState = sUi,
+            onLoad = circlesModel::openCircle,
+            onDecideRequest = circlesModel::decideRequest,
+            onRotateInput = circlesModel::updateRotateSecret,
+            onRotateSubmit = circlesModel::rotateSecret,
+            onRemoveMember = circlesModel::removeMember,
+            onOfferTransfer = circlesModel::offerTransfer,
+            onLeave = circlesModel::leaveCircle,
+            onDisband = circlesModel::disbandCircle,
+            onReport = safetyModel::report,
+            onBlock = safetyModel::block,
+            onBack = {
+                circlesModel.consumeMembershipLost()
+                controller.popBackStack()
+            }
+        )
+    }
+    composable<SafetyBlocks> { entry ->
+        val safetyModel: SafetyViewModel = hiltViewModel(entry)
+        val sUi by safetyModel.ui.collectAsStateWithLifecycle()
+        BlockedListScreen(
+            state = sUi,
+            onRefresh = safetyModel::refreshBlocks,
+            onUnblock = safetyModel::unblock,
+            onBack = { controller.popBackStack() }
+        )
     }
 }
 

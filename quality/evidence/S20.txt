@@ -1,0 +1,10 @@
+S20 — Complete circle management on Android
+Date: 2026-12-14
+Status: PARTIAL (implementation complete; Android/Gradle/emulator verification pending owner Windows run per PO-08)
+
+Backend & script checks (`.\.venv\Scripts\python.exe scripts/verify --backend-only`):
+- PASS Ruff lint, Ruff format, mypy strict (including `scripts/android_verify.py`)
+- PASS 94 backend tests in 25 required suites, 3 foundation e2e tests, 1 auth e2e test, 3 instrumentation parser tests
+
+Pending owner-run Android verification (`.\scripts\verify-s02.ps1`):
+- :app:lintDebug, :app:assembleDebug, JVM unit tests (including `CirclesWireTest.circlesWireMatchesServerContracts`), and API 37 emulator instrumentation tests (including `CirclesUiTest.circlesHubAndSafetyControlsRenderAndClearTransientSecrets`).
