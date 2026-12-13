@@ -1,0 +1,61 @@
+S09 revision 1 | 13 December 2026 | PASS (owner-run Windows verification)
+Owner confirmed all S09 checks passed with no failures on Windows (`android\build\s09-verification.log`, exit code 0), superseding the earlier backend-only partial status.
+
+Executed in assistant environment after final code edit:
+C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android>.\.venv\Scripts\python.exe scripts/verify --backend-only
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS tests/security/test_actor.py (2 passed)
+PASS tests/contracts/test_http.py (24 passed)
+PASS tests/contracts/test_wire.py (4 passed)
+PASS tests/jobs/test_registry.py (2 passed)
+PASS tests/unit/test_limits.py (8 passed)
+PASS tests/integration/db/test_database.py (1 passed)
+PASS tests/integration/limits/test_redis.py (1 passed)
+PASS 67 backend tests in 10 required suites
+PASS 3 foundation e2e tests
+PASS 3 instrumentation parser tests
+PASS backend verification only
+Exit code: 0
+
+Verified in backend/Docker/Schemathesis run:
+- Dependency locking: backend/pyproject.toml pins schemathesis==4.35.3 (MIT) in dev group; backend/uv.lock resolves 63 packages with binary SHA-256 hashes for Windows AMD64 and Linux x86_64.
+- Shipping app isolation & contract checks: create_app() and create_internal_app() expose zero paths across local/test/stage/prod; PUBLIC == {}; AST scan confirms backend/app/ imports nothing from quality/ or tests/; create_foundation_app refuses non-test APP_ENV; tracked contracts/*.json and quality/fixtures/jobs/event.json match deterministically; old S03-era 429/page/event fixtures remain compatible.
+- Schemathesis 4.35.3 property fuzzing (positive and negative modes) against isolated fixture OpenAPI: zero 500s, status/content-type/response schema conformance, Envelope + UUID v4 X-Request-ID + empty fields verified.
+- Full-stack E2E (quality/e2e/foundation/test_foundation.py::test_foundation_e2e_and_edge_cases):
+  - Disposable PostgreSQL 17.6-bookworm Alembic migration matrix (s04_001 -> s05_001 -> populated s06_001 -> head -> downgrade s06_001 -> head -> alembic check).
+  - Disposable Redis 7.4.12-bookworm, ephemeral OpenSSL loopback TLS cert, two independent TLS Uvicorn ASGI instances behind drop-capable TCP proxy.
+  - Untrusted TLS rejected; null/forged token and spoofed X-Actor rejected (401); drop-response-after-commit on ASGI #1 retried with same Idempotency-Key on ASGI #2 (201 replay, 409 on mutated body); Actor B 404 & empty list; FORCE RLS and pooled PID non-carryover verified.
+  - Rollback route returns sanitized 500 with zero canary/traceback leaks and persists 0 rows/events/jobs.
+  - Two concurrent schedulers raced (sum == 1 promoted); crashing worker #1 killed mid-delivery, lease expired, replacement worker #2 delivered 1 foundation_effects row and 1 handler_receipts row.
+  - Burst 429 Retry-After verified; stopped Redis causes 503 unavailable on ordinary routes while PostgreSQL safety withdrawal succeeds (200, capacity 2 -> 429 on 3rd).
+
+Not executed in assistant sandbox (AGENTS.md / PROMPT_OVERRIDES.md PO-08):
+- Gradle build, strict dependency verification, lintDebug, 14 JVM unit tests (including TransportTest additions), API 37 emulator instrumentation (14 tests including FoundationTest), Redis outage emulator pass, separate-PID Room reopen, and background process restoration.
+
+Owner Windows PowerShell rerun required for S09 PASS:
+Prerequisites: Docker Desktop running Linux containers (`docker info --format "{{.OSType}}"` == linux), Temurin JDK 17, Android SDK 37, OpenSSL (via PATH or Git for Windows), and bootstrapped `.venv`.
+From repository root:
+.\scripts\verify-s09.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+
+(Or directly via Python after setting JAVA_HOME and ANDROID_HOME:)
+.\.venv\Scripts\python.exe scripts/verify
+
+Expected summary output at android\build\s09-verification.log:
+- 67 backend tests in 10 required suites + 3 foundation e2e tests + 3 instrumentation parser tests
+- Clean Android lint, debug APKs, 14 JVM unit tests
+- 14 emulator tests (including FoundationTest#emulatorToAsgiPostgresAndWorkerPath & FoundationTest#foundationRedisOutage)
+- Emulator Redis outage fallback + worker restart pass
+- Separate PID Room recovery (StorageTest#queuedIntentAcrossProcesses)
+- Host PostgreSQL single-effect, receipt, audit, and RLS verification
+- Background process kill, new PID and restored synthetic draft
+- PASS all registered checks (exit code 0)

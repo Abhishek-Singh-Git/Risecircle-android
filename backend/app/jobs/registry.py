@@ -5,6 +5,11 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.outbox.events import Event
+from app.jobs.email.otp import make_otp_deliver, otp_effect
+from app.jobs.sessions.invalidation import (
+    session_invalidation_deliver,
+    session_invalidation_effect,
+)
 
 
 @dataclass(frozen=True)
@@ -22,9 +27,33 @@ class Domain:
     jobs: tuple[str, ...]
 
 
-DOMAINS: dict[str, Domain] = {}
-EVENTS: dict[str, tuple[str, ...]] = {}
-JOBS: dict[str, Handler] = {}
+DOMAINS: dict[str, Domain] = {
+    "identity": Domain(
+        deletion="identity.deletion",
+        retention="identity.retention",
+        authorization="identity.authz",
+        moderation="identity.moderation",
+        jobs=("email.otp.send",),
+    ),
+    "sessions": Domain(
+        deletion="sessions.deletion",
+        retention="sessions.retention",
+        authorization="sessions.authz",
+        moderation="sessions.moderation",
+        jobs=("session.invalidate.fanout",),
+    ),
+}
+EVENTS: dict[str, tuple[str, ...]] = {
+    "identity.otp.requested": ("email.otp.send",),
+    "session.invalidated": ("session.invalidate.fanout",),
+}
+JOBS: dict[str, Handler] = {
+    "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
+    "session.invalidate.fanout": Handler(
+        effect=session_invalidation_effect,
+        deliver=session_invalidation_deliver,
+    ),
+}
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}
 PENDING = frozenset(

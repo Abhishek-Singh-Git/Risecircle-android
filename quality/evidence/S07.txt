@@ -1,0 +1,149 @@
+S07 revision 2 | 13 December 2026 | Owner-run Windows verification with Docker Desktop
+Source: owner-supplied console transcript. Summary matches android/build/s02-verification.log.
+This supersedes the earlier partial and blocked attempts preserved below.
+
+C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android>powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\verify-s02.ps1" -JdkHome "%USERPROFILE%\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "%TEMP%\rise-s07-wheels"
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS tests/security/test_actor.py (2 passed)
+PASS tests/contracts/test_http.py (24 passed)
+PASS tests/contracts/test_wire.py (4 passed)
+PASS tests/jobs/test_registry.py (2 passed)
+PASS tests/unit/test_limits.py (8 passed)
+PASS tests/integration/db/test_database.py (1 passed)
+PASS tests/integration/limits/test_redis.py (1 passed)
+PASS 67 backend tests in 10 required suites
+PASS 3 instrumentation parser tests
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+PASS Android lint, debug APKs, permission checks, 4 JVM tests
+Starting disposable Pixel 8 API 37
+PASS Pixel 8 API 37 boot and identity
+PASS debug and test APK installation
+PASS device destroyedActivityIsReleased
+PASS device interactionDoesNotBlockMainThread
+PASS device rotationRetainsDraft
+PASS device keyedObserverCleansUp
+PASS device recreationSeparatesAllThreeStateLifetimes
+PASS device backStackAndKeyedRetry
+PASS device largeTextAndAccessibleRecovery
+PASS 7 emulator tests including retention and StrictMode
+PASS background process kill, new PID and restored synthetic draft
+PASS all registered checks
+Summary saved to C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android\android\build\s02-verification.log
+
+Test coverage traced from the two one-test files in the owner log.
+Paths relative to backend/tests/integration/. Helpers are nested assertions, not extra tests.
+
+01 Fresh migration | db/test_database.py::test_real_database -> exercise_database | disposable PostgreSQL 17 to s07_001.
+02 Populated migration | test_real_database -> exercise_database | sentinel and S06 outbox row survive.
+03 Drift | test_real_database -> exercise_database | Alembic command.check before and after rehearsal.
+04 Downgrade/re-upgrade | test_real_database -> exercise_database | base rebuild and head to s06_001 to head.
+05 Grants | test_real_database -> exercise_database -> limits/safety.py exercise_safety -> role_checks | DDL denial, RLS flags, runtime table/function privileges and missing context.
+06 Lock-wait expiry | test_real_database -> exercise_database -> exercise_safety -> wait_across_expiry | observe blocked API before expiry, release after expiry, verify one hit and a renewed window.
+07 Two-replica quota | limits/test_redis.py::test_shared_windows -> saturate | combined 120 actor and 60 anonymous admissions, 12 excess denials each.
+08 Restart | test_shared_windows -> limits/harness.py replica | replace one ASGI app and pool, confirm continued 429 and delay against Redis PTTL.
+09 TTL | test_shared_windows -> reset_window | fractional second rounds up, key expires, next admission starts at one.
+10 Redis outage and withdrawal | test_shared_windows and test_real_database -> exercise_database -> exercise_safety -> limits/harness.py withdraw | stopped Redis, 503 ordinary write, 401 anonymous, 404 wrong actor, owner withdrawal persisted in disposable PostgreSQL.
+
+Historical attempts
+
+S07 revision 2 | 13 December 2026 | PARTIAL (awaiting owner-run live results)
+From backend in PowerShell, using the existing isolated S07 environment
+$py="$env:TEMP/rise-s07-env/Scripts/python.exe"
+$targets=@("app","migrations","tests","../scripts/verify","../scripts/android_verify.py","../quality/test_instrumentation.py")
+& $py -m ruff check --no-cache @targets
+& $py -m ruff format --check --no-cache @targets
+& $py -m mypy @targets
+& $py -m pytest -q -p no:cacheprovider tests --ignore=tests/integration ../quality/test_instrumentation.py --tb=short
+Lint and formatting clean after import ordering correction. Strict types clean on 41 files.
+68 tests succeeded (65 non-integration backend and 3 parser), 14 subtests.
+No Docker, migration execution or Android invocation in revision 2.
+The lock-wait regression is part of test_real_database. See TESTING_STRATEGY.md for owner run.
+Previous revision follows. Its migration and test counts predate these changes.
+
+S07 revision 1 | 13 December 2026 | Windows AMD64 | BLOCKED
+Initial local HEAD 7d13d2f. Pre-existing UI, workflow and evidence changes became
+3605684 during work. No S07 changes in that commit. No remote or Android actions.
+S01-S06 PASS verified from IMPLEMENTATION_STATUS.md and quality/evidence/S01.txt
+through S06.txt. S03 HTTP, S05 verified actor and S06 outbox are direct prerequisites.
+S06 is the latest local acceptance with 72 tests plus process restoration.
+
+PASS dependency checks
+CPython 3.12.16 and repository uv 0.13.15. The global uv was not used.
+The shell could not fetch PyPI (10013). Retrieved the official binary from
+https://pypi.org/project/redis/8.2.0/#files and compared Get-FileHash SHA256.
+redis-8.2.0-py3-none-any.whl | 732892 bytes
+4ff649f10fae5e7e97798fb2a84e84a0a66e98310d75cad2b5a572ce0f9f15a7
+S07 local wheelhouse contains the 47 S04 wheels plus this wheel. No extra
+requirements on CPython 3.12.16. Redis server tag redis:7.4.12-bookworm listed at
+https://hub.docker.com/_/redis. Actual image pull/version assertion pending.
+From backend in PowerShell
+$env:UV_NO_CACHE='1'
+$py="$env:TEMP/rise-s07-env/Scripts/python.exe"
+../.venv/Scripts/uv.exe lock --check --offline --python ../.venv/Scripts/python.exe
+PASS 49 packages resolved including the virtual project.
+../.venv/Scripts/uv.exe pip check --offline --python $py
+PASS 48 compatible packages. Disabling cache resolved access denial for the
+global uv cache lock. scripts/verify already sets this flag.
+
+From repository root
+.\.venv\Scripts\python.exe scripts/verify --backend-only --wheelhouse "$env:TEMP\rise-s07-wheels"
+PASS Git available, locked export, fresh environment, binary hash install,
+dependency consistency, Ruff lint, Ruff format and strict mypy (41 files).
+PASS 63 tests before integration
+  smoke 1 | environment 6 | security denials 18 | actor 2
+  HTTP 24 | wire 4 | jobs 2 | limits 6
+FAIL tests/integration/db/test_database.py exit 1. Verifier stopped there.
+The separate Redis suite and instrumentation parser were tested directly below.
+
+From backend with the same $py
+& $py -m pytest -q tests --ignore=tests/integration ../quality/test_instrumentation.py --tb=short
+PASS 66 tests (63 backend and 3 parser), plus 14 parser subtests.
+& $py -m pytest -q tests/contracts tests/security tests/unit/test_limits.py --tb=short
+PASS 54 tests, a subset of the 66. Includes loopback HTTP, closed socket 503,
+stalled socket cancellation, proxy chain, key separation, TLS settings and redaction.
+$env:APP_ENV="test"
+& $py -m app.core.http.contracts
+git diff -- ../contracts
+PASS only the rate_limited header component changed. Byte comparison passed.
+& $py -m alembic heads
+& $py -m alembic history
+PASS one head s07_001 following s06_001. Offline Alembic Operations.context
+emitted PostgreSQL table, expiry index, forced RLS, both functions, grants and
+test-only downgrade. Non-test downgrade guard rejected the call. No live SQL.
+& $py -m pytest -q tests/integration --tb=short --show-capture=no
+FAIL 2 tests before container startup
+  tests/integration/db/test_database.py::test_real_database
+  tests/integration/limits/test_redis.py::test_shared_windows
+DockerException fetching server API version, Windows CreateFile error 5,
+Access is denied. docker version also reported denial on the docker_engine pipe.
+No service assertions ran. No mock or earlier run counts as acceptance.
+
+From repository root
+docker compose -f ops/compose/compose.yaml config --quiet
+PASS exit 0 with synthetic process-only passwords. Docker config read warning.
+git diff --check
+PASS. No edits to Android, the parked UI or hosted workflow.
+
+BLOCKED live migration, populated S06 upgrade, downgrade and re-upgrade, drift,
+runtime grants, S05 and S06 database regressions, Redis version, concurrency,
+replacement replica, real expiry and retry timing, outage and guarded withdrawal.
+Owner Android verification pending. The existing 58-backend-test log covers S06.
+Hosted CI deferred by owner. No persistent Compose, provider or deployment run.
+
+Owner PowerShell rerun with Docker Desktop running Linux containers
+Set-Location "$HOME\Desktop\GrowCircle2.0\Risecircle-android"
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "$env:TEMP\rise-s07-wheels"
+Expected summary location android/build/s02-verification.log. Require both
+integration suites, all registered checks and the separate process restoration.
+For backend-only diagnosis use the root verifier command above.

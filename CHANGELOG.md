@@ -1,5 +1,43 @@
 # Changelog
 
+## S11 - 13 December 2026 - PASS (backend verification)
+
+Added `PO-13` to `PROMPT_OVERRIDES.md`. Implemented session issuance, RS256 access tokens with `kid` overlap (`pyjwt==2.15.1`, `cryptography==51.0.1`), 256-bit opaque refresh rotation with single-live-successor and reuse family revocation, login throttling (`5 failures/account` and `30/IP/15 min`), live-session verification at the ASGI boundary (`PROTECTED` routes), `POST /v1/auth/{login,refresh,logout,logout-all}`, `GET /v1/me`, `session.invalidated` outbox fanout + registered channel invalidation handlers, Alembic migration `s11_001`, updated `contracts/openapi.json`, and unit + live integration tests (`test_sessions.py`, `test_sessions_live.py`). `scripts/verify --backend-only` passed all 77 backend tests, 3 foundation E2E tests, 3 parser tests, Ruff, and strict mypy. See [S11 evidence](quality/evidence/S11.txt).
+
+## S10 - 13 December 2026 - PASS (backend verification)
+
+Recorded owner approvals for `D01` (`docs/decisions/D01.md`) and `D21` (`docs/decisions/D21.md`). Added email identity registration and verification (`backend/app/domains/identity/`, `backend/app/adapters/mail/`, `backend/app/jobs/email/`), Alembic migration `s10_001` (`identity.{principals,users,terms_acceptances,otp_challenges}` with `FORCE RLS` and narrow pre-auth routines), `PUBLIC` routes `POST /v1/auth/register` (202), `POST /v1/auth/otp/send` (202), and `POST /v1/auth/verify` (204) in `contracts/openapi.json`, Mailpit (`axllent/mailpit:v1.24.1`) in `ops/compose/compose.yaml`, `argon2-cffi==25.1.0`, `email-validator==2.4.0`, and `boto3==1.44.23` in `backend/uv.lock`, and unit + live integration tests (`test_identity.py`, `test_identity_live.py`). `scripts/verify --backend-only` passed all 73 backend tests, 3 foundation E2E tests, 3 parser tests, Ruff, and strict mypy. See [S10 evidence](quality/evidence/S10.txt).
+
+## S09 - 13 December 2026 - PASS (owner-run Windows verification)
+
+Owner confirmed all S09 checks passed with no failures (`android\build\s09-verification.log`, exit code 0). Added S09 foundation checkpoint under `quality/e2e/foundation/` (disposable PostgreSQL 17 + Redis 7.4.12 + two TLS ASGI instances + drop proxy + two spawned workers + dual-scheduler race + migration matrix + Schemathesis `4.35.3` fuzzing + emulator session bridge), `TestTransportTrust` and `authHeader` loopback-only test hooks in `Transport.kt`, two JVM tests in `TransportTest.kt`, two emulator E2E tests in `FoundationTest.kt`, `scripts/verify-s09.ps1`, and Docker/OpenSSL preflight in `.github/workflows/checks.yml`. See [S09 evidence](quality/evidence/S09.txt).
+
+## 13 December 2026 - Context management update
+
+Documentation-only update; no code, schema, dependency or configuration was changed or executed.
+
+Structured `PROMPT_OVERRIDES.md` with tabular override entries (`PO-01` through `PO-12`), separated unresolved proposals from approved overrides, and reconciled S08 references in `PROJECT_CONTEXT.md` and `TESTING_STRATEGY.md`.
+
+## 13 December 2026
+
+Documentation audit - documentation files only; no code, schema, dependency or configuration was changed or executed.
+
+Edited `PROJECT_CONTEXT.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `SECURITY_REQUIREMENTS.md`, `TESTING_STRATEGY.md`, `IMPLEMENTATION_STATUS.md`, `CHANGELOG.md` and `docs/AUDIT_REPORT.md`.
+
+## S08 - 13 December 2026 - PASS (owner-run Windows verification)
+
+Added typed Android transport, encrypted pending references, preferences, generation-scoped Hilt workers, contract and storage tests, dependency verification inputs and an Android-only owner gate. Local Room 1 to 2 is a synthetic migration rehearsal. Server API and PostgreSQL unchanged. [Owner verification completed](quality/evidence/S08.txt).
+
+## S07 - 13 December 2026 - PASS (owner Windows run)
+
+The [owner transcript](quality/evidence/S07.txt) supersedes the initial Docker access failure, including both integration cases and process restoration.
+
+Revision 2 updates the unaccepted s07_001 migration in place. The service supplies a required safety capacity, checks time after locking and uses bounded jitter for eligible database retries. Added lock-crossing, configuration and jitter regressions. 120 per actor per safety operation per minute is a provisional engineering assumption. Set `SAFETY_LIMIT_PER_MINUTE` explicitly and consistently across public API replicas. Validate at S67 load testing.
+
+### Revision 1 history
+
+Added shared Redis admission, proxy validation, an integer Retry-After header and separate PostgreSQL withdrawal limits in s07_001. No product endpoint, client or daily quota changed. Redis-py 8.2.0 installed with a checked hash. Local Redis is pinned to 7.4.12-bookworm. Windows denied Docker access before the live suites ran. See [results and rerun](quality/evidence/S07.txt). Keep S08 closed.
+
 ## S06 - PASS (local)
 
 Prepared PostgreSQL scheduling, durable outbox, receipts, registry checks and fenced worker delivery. Revision s06_001 passed local verification after naming the second unique constraint uq_jobs_kind_event_id. The UI draft is parked outside the Android build. No new package or public wire change. Preserve durable work across rollback. See [S06 evidence](quality/evidence/S06.txt).

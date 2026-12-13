@@ -100,6 +100,10 @@ async def test_release_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DB_HOST", "db.invalid")
     monkeypatch.setenv("DB_API_PASSWORD", secrets.token_hex(32))
     monkeypatch.setenv("APP_SECRET", secrets.token_hex(32))
+    monkeypatch.setenv("LIMIT_HMAC_KEY", secrets.token_hex(32))
+    monkeypatch.setenv("SAFETY_LIMIT_PER_MINUTE", "2")
+    monkeypatch.setenv("REDIS_HOST", "test.upstash.io")
+    monkeypatch.setenv("REDIS_PASSWORD", secrets.token_hex(32))
     app = create_app()
     assert not app.debug
 

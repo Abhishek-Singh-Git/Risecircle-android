@@ -1,0 +1,39 @@
+S10 — Register and verify an email identity
+Date: 2026-12-13
+Status: PASS (backend verification)
+
+Decisions recorded:
+- docs/decisions/D01.md (APPROVED, 2026-12-13, rev 1)
+- docs/decisions/D21.md (APPROVED, 2026-12-13, rev 1)
+
+Command executed:
+.\.venv\Scripts\python.exe scripts/verify --backend-only
+
+Output:
+PASS Git available
+PASS locked export
+PASS clean environment
+PASS locked install
+PASS dependency consistency
+PASS Ruff lint
+PASS Ruff format
+PASS mypy strict
+PASS tests/smoke/test_configuration.py (1 passed)
+PASS tests/unit/test_environment.py (6 passed)
+PASS tests/security/test_denials.py (18 passed)
+PASS tests/security/test_actor.py (2 passed)
+PASS tests/contracts/test_http.py (24 passed)
+PASS tests/contracts/test_wire.py (4 passed)
+PASS tests/jobs/test_registry.py (2 passed)
+PASS tests/unit/test_limits.py (8 passed)
+PASS tests/domains/test_identity.py (5 passed)
+PASS tests/integration/db/test_database.py (1 passed)
+PASS tests/integration/limits/test_redis.py (1 passed)
+PASS tests/integration/identity/test_identity_live.py (1 passed)
+PASS 73 backend tests in 12 required suites
+PASS 3 foundation e2e tests
+PASS 3 instrumentation parser tests
+PASS backend verification only
+
+Android scope note:
+Per S10 requirements ("No client screen yet") and AGENTS.md / PO-08 (no Gradle/Android builds in assistant sandbox), Android files were unchanged in S10 and Android/emulator checks were not run in the sandbox.

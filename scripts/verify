@@ -9,6 +9,8 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,8 +23,15 @@ SUITES = (
     "tests/contracts/test_http.py",
     "tests/contracts/test_wire.py",
     "tests/jobs/test_registry.py",
+    "tests/unit/test_limits.py",
+    "tests/domains/test_identity.py",
+    "tests/domains/test_sessions.py",
     "tests/integration/db/test_database.py",
+    "tests/integration/limits/test_redis.py",
+    "tests/integration/identity/test_identity_live.py",
+    "tests/integration/sessions/test_sessions_live.py",
 )
+FOUNDATION_SUITE = "../quality/e2e/foundation/test_foundation.py"
 
 
 def check(label: str, *command: str, data: bytes = b"") -> bytes:
@@ -51,37 +60,26 @@ def check(label: str, *command: str, data: bytes = b"") -> bytes:
         raise SystemExit(f"FAIL {label} (could not start)") from None
     if result.returncode:
         raise SystemExit(f"FAIL {label} (exit {result.returncode})")
-    if label not in SUITES and label != "instrumentation parser":
+    if label not in SUITES and label not in {"instrumentation parser", "foundation e2e"}:
         print(f"PASS {label}", flush=True)
     return result.stdout
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--wheelhouse",
-        type=Path,
-        default=os.environ.get("VERIFY_WHEELHOUSE"),
-        help="Use only this directory of locked wheels (default from VERIFY_WHEELHOUSE)",
-    )
-    parser.add_argument("--backend-only", action="store_true", help="Exclude Android build")
-    args = parser.parse_args()
+def _validate_environment() -> tuple[str, Path]:
     if platform.python_version() != (ROOT / ".python-version").read_text().strip():
         raise SystemExit("FAIL Python version differs from .python-version")
-    if (sys.platform, platform.machine()) not in {("win32", "AMD64"), ("linux", "x86_64")}:
+    if (sys.platform, platform.machine()) not in {
+        ("win32", "AMD64"),
+        ("linux", "x86_64"),
+    }:
         raise SystemExit("FAIL no locked wheels for this platform")
-    for suite in SUITES:
-        if not (BACKEND / suite).is_file():
-            raise SystemExit(f"FAIL missing required suite {suite}")
-    discovered = {p.relative_to(BACKEND).as_posix() for p in (BACKEND / "tests").rglob("test_*.py")}
-    if discovered != set(SUITES):
-        raise SystemExit("FAIL unregistered test file in backend/tests")
-
-    check("Git available", "git", "--version")
-    # Use the bootstrapped uv even when a venv's Python is run without activation.
     sibling = Path(sysconfig.get_path("scripts")) / ("uv.exe" if os.name == "nt" else "uv")
     uv = str(sibling) if sibling.is_file() else "uv"
-    # uv enforces tool.uv.required-version and validates pyproject against uv.lock.
+    return uv, ROOT
+
+
+@contextmanager
+def _locked_venv(uv: str, wheelhouse: Path | None) -> Iterator[tuple[Path, str]]:
     requirements = check(
         "locked export",
         uv,
@@ -95,13 +93,26 @@ def main() -> None:
         sys.executable,
     )
     sources: list[str] = []
-    if args.wheelhouse is not None:
-        sources = ["--offline", "--no-index", "--find-links", str(args.wheelhouse.resolve())]
-
+    if wheelhouse is not None:
+        sources = [
+            "--offline",
+            "--no-index",
+            "--find-links",
+            str(wheelhouse.resolve()),
+        ]
     with tempfile.TemporaryDirectory(prefix="risecircle-") as temp:
-        venv = Path(temp) / "env"
+        temp_path = Path(temp)
+        venv = temp_path / "env"
         python = str(venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
-        check("clean environment", uv, "venv", "--offline", "--python", sys.executable, str(venv))
+        check(
+            "clean environment",
+            uv,
+            "venv",
+            "--offline",
+            "--python",
+            sys.executable,
+            str(venv),
+        )
         check(
             "locked install",
             uv,
@@ -117,8 +128,54 @@ def main() -> None:
             "-",
             data=requirements,
         )
-        check("dependency consistency", uv, "pip", "check", "--offline", "--python", python)
+        check(
+            "dependency consistency",
+            uv,
+            "pip",
+            "check",
+            "--offline",
+            "--python",
+            python,
+        )
+        yield temp_path, python
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--wheelhouse",
+        type=Path,
+        default=os.environ.get("VERIFY_WHEELHOUSE"),
+        help="Use only this directory of locked wheels (default from VERIFY_WHEELHOUSE)",
+    )
+    parser.add_argument("--backend-only", action="store_true", help="Exclude Android build")
+    parser.add_argument(
+        "--android-only", action="store_true", help="Run the full Android gate only"
+    )
+    args = parser.parse_args()
+    if args.android_only and args.backend_only:
+        parser.error("choose only one verification scope")
+
+    uv, _ = _validate_environment()
+    if args.android_only:
+        with _locked_venv(uv, args.wheelhouse) as (_, python):
+            android_checks(python)
+        print("PASS Android verification only", flush=True)
+        return
+
+    for suite in SUITES:
+        if not (BACKEND / suite).is_file():
+            raise SystemExit(f"FAIL missing required suite {suite}")
+    if not (BACKEND / FOUNDATION_SUITE).is_file():
+        raise SystemExit(f"FAIL missing required suite {FOUNDATION_SUITE}")
+    discovered = {p.relative_to(BACKEND).as_posix() for p in (BACKEND / "tests").rglob("test_*.py")}
+    if discovered != set(SUITES):
+        raise SystemExit("FAIL unregistered test file in backend/tests")
+
+    check("Git available", "git", "--version")
+    with _locked_venv(uv, args.wheelhouse) as (temp_path, python):
         parser_suite = "../quality/test_instrumentation.py"
+        foundation_dir = "../quality/e2e/foundation"
         targets = (
             "app",
             "migrations",
@@ -126,9 +183,19 @@ def main() -> None:
             "../scripts/verify",
             "../scripts/android_verify.py",
             parser_suite,
+            foundation_dir,
         )
         check("Ruff lint", python, "-m", "ruff", "check", "--no-cache", *targets)
-        check("Ruff format", python, "-m", "ruff", "format", "--check", "--no-cache", *targets)
+        check(
+            "Ruff format",
+            python,
+            "-m",
+            "ruff",
+            "format",
+            "--check",
+            "--no-cache",
+            *targets,
+        )
         check(
             "mypy strict",
             python,
@@ -136,7 +203,7 @@ def main() -> None:
             "mypy",
             "--no-incremental",
             "--cache-dir",
-            str(Path(temp) / "types"),
+            str(temp_path / "types"),
             *targets,
         )
         total = 0
@@ -162,6 +229,25 @@ def main() -> None:
             print(f"PASS {suite} ({int(match[1])} passed)", flush=True)
         print(f"PASS {total} backend tests in {len(SUITES)} required suites", flush=True)
 
+        foundation_result = check(
+            "foundation e2e",
+            python,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "pytest_asyncio.plugin",
+            "--tb=no",
+            "--show-capture=no",
+            FOUNDATION_SUITE,
+        )
+        f_match = re.search(rb"(?m)^([1-9][0-9]*) passed in ", foundation_result)
+        if not f_match or int(f_match[1]) != 3:
+            raise SystemExit("FAIL incomplete foundation e2e checks")
+        print(f"PASS {int(f_match[1])} foundation e2e tests", flush=True)
+
         parser_result = check(
             "instrumentation parser",
             python,
@@ -176,10 +262,15 @@ def main() -> None:
             raise SystemExit("FAIL incomplete instrumentation parser checks")
         print("PASS 3 instrumentation parser tests", flush=True)
 
-    if args.backend_only:
-        print("PASS backend verification only")
-        return
+        if args.backend_only:
+            print("PASS backend verification only")
+            return
 
+        android_checks(python)
+    print("PASS all registered checks")
+
+
+def android_checks(foundation_python: str) -> None:
     # Do not forward application secrets, test overrides or CI credentials to the build.
     names = (
         "PATH",
@@ -209,6 +300,7 @@ def main() -> None:
         "LC_ALL",
     )
     env = {key: os.environ[key] for key in names if key in os.environ}
+    env["RISE_FOUNDATION_PYTHON"] = foundation_python
     android = ROOT / "scripts/android_verify.py"
     if not android.is_file():
         raise SystemExit("FAIL missing required Android verifier")
@@ -217,7 +309,6 @@ def main() -> None:
     )
     if result.returncode:
         raise SystemExit(result.returncode)
-    print("PASS all registered checks")
 
 
 if __name__ == "__main__":

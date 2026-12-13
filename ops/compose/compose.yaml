@@ -1,5 +1,23 @@
 name: rise-local
 services:
+  redis:
+    image: redis:7.4.12-bookworm
+    user: redis
+    ports: ["127.0.0.1:56379:6379"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$REDIS_PASSWORD" in *[!0-9a-fA-F]*) exit 1 ;; esac
+        test "$${#REDIS_PASSWORD}" -eq 64
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" | redis-server - --save "" --appendonly no --maxmemory 64mb --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -qx PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   db:
     image: postgres:17.6-bookworm
     ports: ["127.0.0.1:55432:5432"]
@@ -19,5 +37,8 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.24.1
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 volumes:
   localdata: {}

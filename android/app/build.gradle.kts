@@ -20,6 +20,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    sourceSets["androidTest"].assets.srcDir("schemas")
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.java.get())
@@ -33,7 +34,28 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType("rel
     it.enable = false
 }
 
+dependencyLocking { lockAllConfigurations() }
+
+ksp { arg("room.schemaLocation", file("schemas").absolutePath) }
+
+tasks.withType<Test>().configureEach {
+    val fixtures = rootProject.file("../contracts")
+    inputs.dir(fixtures)
+    systemProperty("rise.contracts", fixtures.absolutePath)
+}
+
 dependencies {
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.json)
+    implementation(libs.okhttp)
+    implementation(libs.wire.json)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
+    implementation(libs.datastore)
+    implementation(libs.work.runtime)
+    implementation(libs.work.hilt)
+    ksp(libs.work.compiler)
+    testImplementation(libs.mockwebserver)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material)

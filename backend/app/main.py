@@ -12,11 +12,15 @@ from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.exceptions import HTTPException
 
+from app.adapters.redis.windows import connect
 from app.core.config import ConfigurationError, Environment, load_settings
 from app.core.db.runtime import Database
-from app.core.http.boundary import HEALTH, PUBLIC, Boundary, http_error, invalid
+from app.core.http.boundary import HEALTH, PROTECTED, PUBLIC, Boundary, http_error, invalid
 from app.core.http.contracts import attach_contract
 from app.core.http.wire import Health
+from app.core.limits.service import Admission
+from app.domains.identity.router import router as auth_router
+from app.domains.sessions.router import router as sessions_router
 
 type Probe = Callable[[], Coroutine[Any, Any, bool]]
 type Startup = Callable[[AsyncExitStack], Awaitable[None]]
@@ -82,6 +86,10 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
             stack.push_async_callback(database.engine.dispose)
             runtime.probes["postgres"] = database.ready
             app.state.database = database
+            if not internal:
+                client = connect(settings.environment)
+                stack.push_async_callback(client.aclose)
+                app.state.admission = Admission(database, client)
 
         runtime.startup.append(install)
     try:
@@ -98,7 +106,13 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         debug=False,
         redirect_slashes=False,
     )
-    app.add_middleware(Boundary, host=host, allowed=HEALTH if internal else PUBLIC)
+    app.add_middleware(
+        Boundary,
+        host=host,
+        allowed=HEALTH if internal else frozenset(PUBLIC) | frozenset(PROTECTED),
+        actions=None if internal else (PUBLIC | PROTECTED),
+        protected=frozenset() if internal else frozenset(PROTECTED),
+    )
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, invalid)
     if internal:
@@ -114,7 +128,10 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
             response.status_code = 503
             return Health(status="unavailable")
     else:
-        app.include_router(APIRouter(prefix="/v1"))
+        v1 = APIRouter(prefix="/v1")
+        v1.include_router(auth_router)
+        v1.include_router(sessions_router)
+        app.include_router(v1)
         attach_contract(app)
     return app
 

@@ -45,6 +45,13 @@ def attach_contract(app: FastAPI) -> None:
                     }
                 },
             }
+        responses["rate_limited"]["headers"] = {
+            "Retry-After": {
+                "description": "Seconds until all exceeded windows reopen.",
+                "required": True,
+                "schema": {"type": "integer", "minimum": 1},
+            }
+        }
         return document
 
     app.openapi = schema  # type: ignore[method-assign]

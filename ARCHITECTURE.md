@@ -1,5 +1,35 @@
 # Architecture
 
+## PLANNED (from PRD)
+
+`01_PRD_NOTES.md` Part 2 specifies one Android module and a modular Python monolith with separate workers. Android routes and screens send actions to a ViewModel and observe state. Repositories own transport and storage. Backend routers validate schemas and call transaction-owning services, then repositories or narrow ports. See the first column below for planned locations.
+
+## OBSERVED IN REPO
+
+| Planned component | Source and actual layout | Step and status |
+| --- | --- | --- |
+| Android Kotlin, Compose, Hilt | `android/settings.gradle.kts` includes only :app. `android/gradle/libs.versions.toml` selects Kotlin 2.3.20, Compose BOM 2026.03.00, AGP 9.1.1, Hilt 2.59.2, SDK 29–37. `android/gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.3.1 with SHA-256. | S02 PRESENT_WITH_RECORDED_EVIDENCE |
+| Android core and features | Under `android/app/src/main/kotlin/dev/risecircle/shell/`, MainActivity.kt hosts core/navigation/AppGraph.kt. core/ui/LabScreen.kt and LabViewModel.kt handle diagnostic state and actions. core/concurrency/RuntimeModule.kt provides time and dispatchers. No product feature package. | S02 PRESENT_WITH_RECORDED_EVIDENCE |
+| Retrofit, OkHttp, Room, Keystore, DataStore and WorkManager | `android/app/src/main/kotlin/dev/risecircle/shell/core/` now contains network, storage and sync. The manifest requests INTERNET. | S08 PRESENT_WITH_RECORDED_EVIDENCE |
+| Python 3.12, FastAPI and REST | `.python-version`, `backend/pyproject.toml`, `backend/uv.lock` select Python 3.12.16, FastAPI 0.168.0, Uvicorn 0.56.0, Pydantic 2.14.4. `backend/app/main.py`, `backend/app/core/http/` and `contracts/` provide private probes and public schema. | S01, S03 PRESENT_WITH_RECORDED_EVIDENCE |
+| PostgreSQL 17, async SQLAlchemy, psycopg, Alembic | `ops/compose/compose.yaml` selects 17.6-bookworm. `backend/uv.lock` selects 2.1.10, 3.3.10 and 1.20.1 respectively. `backend/alembic.ini` and `backend/migrations/versions/` own DDL. | S04 PRESENT_WITH_RECORDED_EVIDENCE |
+| Service transactions and workers | `backend/app/core/idempotency/guard.py` scopes policy and effect callbacks to one transaction. `backend/app/core/outbox/events.py` takes its caller's session. `backend/app/jobs/{__main__,queue,registry}.py` handle scheduling and delivery. | S05–06 PRESENT_WITH_RECORDED_EVIDENCE |
+| Redis and Upstash | `backend/app/adapters/redis/windows.py`, `backend/app/core/limits/`, `backend/uv.lock`, `ops/compose/compose.yaml`. Client 8.2.0, server 7.4.12-bookworm. No provider evidence in `quality/evidence/S07.txt`. | S07 PRESENT_WITH_RECORDED_EVIDENCE |
+| Domains, admin, SES, FCM, WebSocket and private S3 | `backend/app/domains/identity/` (S10), `backend/app/domains/sessions/` & `backend/app/core/security/jwt.py` (S11), `backend/app/adapters/mail/{port,smtp,ses}.py` (Mailpit SMTP + boto3 SESv2), `backend/app/jobs/email/otp.py`, `backend/app/jobs/sessions/invalidation.py`. `pyjwt==2.15.1`, `cryptography==51.0.1`, `argon2-cffi==25.1.0`, `email-validator==2.4.0`, `boto3==1.44.23` in `backend/uv.lock`. `ops/compose/compose.yaml` includes `axllent/mailpit:v1.24.1`. No admin, FCM, WebSocket, or private S3 yet. | S10, S11 PRESENT_WITH_RECORDED_EVIDENCE. S46 BLOCKED_BY_OPEN_DECISION. S16, S23–24 NOT_STARTED |
+| Verification and operations | `backend/tests/` has smoke, unit, security, contracts, jobs and integration. `quality/` has fixtures, evidence, bootstrap, instrumentation parser, and `e2e/foundation/`. `scripts/` has verify, android_verify.py, verify-s02.ps1, verify-s08.ps1 and verify-s09.ps1. Only checks.yml in `.github/workflows/`. Only Compose in `ops/`. | S01–09 PRESENT_WITH_RECORDED_EVIDENCE. S67 BLOCKED_BY_OPEN_DECISION. S68–69 NOT_STARTED |
+
+### Deviations and decision records
+
+- S02 NOT_IN_PRD supplementary material in `ui-draft/` and `design/` sits outside the module. `DESIGN.md`, `AGENTS.md` and `ui-draft/README.md` document the owner exception. The three numbered root reference files serve this audit. Local caches and environments are outside the application tree.
+- S08 closed the S02 dependency gap for the tested debug graph. See android/app/gradle.lockfile, android/gradle/verification-metadata.xml and quality/evidence/S08.txt.
+- S07 PRESENT_WITH_RECORDED_EVIDENCE. `backend/app/core/db/runtime.py` now uses `retry_delay(attempt)` with full jitter from zero through 50 ms and then 100 ms. Only idempotent transactions with SQLSTATE 40001 or 40P01 are eligible. Three attempts maximum. Sleep occurs after transaction exit.
+- S01 PRESENT_WITH_RECORDED_EVIDENCE. `AGENTS.md` defers hosted runs and `.github/workflows/checks.yml` is manual only. `docs/decisions/.gitkeep` is the sole entry. No ADRs or dated D/C approvals found. None is required for S01–07 by `02_STEP_DIGESTS.md`.
+- S02–06 PRESENT_WITH_RECORDED_EVIDENCE. No SQL in Compose, public domain route bypass, repository commit or cross-domain table coupling was visible in the paths above. The product layers are absent, so their separation remains unverified.
+
+---
+
+## Historical implementation records
+
 ## S01 boundary
 
 The initial charter preceded all code. At S01 the only application module was `backend/app/core/config.py`. It reads explicit settings into a frozen object and imports no service. Every call re-reads its input. No import-time settings, persistence or external side effects are required. Android was reserved for Gradle. The service, app and infrastructure below are plans. Pin other tools at first use only. There are no decision entries under `docs/decisions/`.
@@ -74,3 +104,25 @@ The source service enqueues typed events and one delivery job per mandatory cons
 Only the current unexpired holder may finalize. Its guarded database effect, receipt and completion share a transaction. External delivery is at least once. Providers must deduplicate by handler and event UUID and handlers must recheck live rights. Cancellation leaves unfinished work recoverable by lease expiry. SIGTERM requests drain after the current item. Failure delays have jitter from 1 to 300 seconds, with a maximum of eight attempts before dead letter. No broker or new packages.
 
 From backend in an isolated local worker environment with APP_ENV=local and DB_WORKER_PASSWORD, run `uv run --locked python -m app.jobs scheduler` and separately `uv run --locked python -m app.jobs worker`. Only local and test modes are enabled. No domain schedule or external provider is installed.
+
+## S07 admission
+
+The public lifespan owns a lazy redis-py 8.2.0 asyncio client and the existing API database pool. Each replica shares the same Redis primary and dedicated HMAC key. Redis has at most 16 connections per process, a 400 ms connect timeout, 500 ms socket timeout and a one-second outer deadline. No automatic retries. Close the client on shutdown. Redis availability stays outside mandatory readiness so withdrawal can proceed through PostgreSQL.
+
+Boundary checks host and route before admission and body parsing. PUBLIC maps each server-approved method and path to an Action or Withdrawal. It is empty outside tests. The service in `app/core/limits/service.py` builds domain-separated keys. The adapter in `app/adapters/redis/windows.py` uses one EVAL on a common hash slot. A window starts on its first admitted request. Check every counter before incrementing any. Denials leave TTLs intact. The longest exhausted TTL determines the delay. Replica clocks and restarts do not control expiry. An uncertain reply may cost one attempt. Never repeat the write automatically. Loss of Redis data resets transient counters.
+
+Safety requests always use their own transaction in the existing bounded API pool. The service sets a 750 ms lock timeout and a 1.5 second total budget. It never waits for Redis. The owning service must reauthorize and perform its mutation separately with S05 replay protection and S06 after-commit delivery. Pool exhaustion or PostgreSQL failure can still return 503. The scheduler runs bounded expiry cleanup in a fresh worker transaction after promotion. No additional database pool, broker or product handler.
+
+## S08 Android foundation - PASS (owner-run Windows verification)
+
+Under `android/app/src/main/kotlin/dev/risecircle/shell/core/`, network/Wire.kt models the server fixtures. network/Transport.kt separates ordinary resource calls from transfers. storage/PrivateStore.kt owns the queue, Android Keystore and a display preference. sync/Queue.kt owns scheduling, atomic claims and asynchronous state. The app provides HiltWorkerFactory through Configuration.Provider. WorkManager initializes on demand. StorageEntry.kt is debug-only.
+
+The existing catalog adds Retrofit and its Kotlin Serialization converter 3.0.0, OkHttp and MockWebServer 5.3.2, JSON 1.9.0, Room runtime and compiler 2.8.4, DataStore Preferences 1.2.1, WorkManager 2.11.1 and AndroidX Hilt Work and compiler 1.3.0. Existing KSP 2.3.6 remains. App configuration locking, seeded SHA-256 metadata and a strict clean verification path are in place. The owner verified the debug graph and Room export.
+
+A future authenticated caller supplies a generation, AuthorizedSource and origin-bound ResourceRepository. The generation is a random local session namespace, never permission. WorkManager receives only namespace and operation UUIDs. The source resolves an encrypted reference to a command in memory. No source is registered in the diagnostic shell. StateFlow exposes outcomes without UI content. The existing lifecycle-aware Compose diagnostics remain unchanged.
+
+## S09 checkpoint foundation - PASS (owner-run Windows verification)
+
+`backend/pyproject.toml` and `backend/uv.lock` add test-only `schemathesis==4.35.3` (MIT; 63 locked packages across Windows AMD64 and Linux x86_64) without new Android dependencies. `quality/e2e/foundation/` hosts the isolated test-only authenticated ASGI fixture (`fixture_app.py`), OpenSSL loopback TLS generator (`tls.py`), spawned worker entrypoint (`worker_proc.py`), disposable PostgreSQL/Redis/dual-ASGI/drop-proxy orchestrator (`stack.py`), emulator session bridge (`emulator_session.py`), and `test_foundation.py`.
+
+`android/app/.../core/network/Transport.kt` adds internal `TestTransportTrust` and `authHeader` parameters to `ResourceRepository`, strictly guarded to `allowTestLoopback = true` and loopback HTTPS (`127.0.0.1`/`localhost`); insecure production URLs or non-loopback custom trust throw `IllegalArgumentException`. `FoundationTest.kt` exercises real TLS + WorkManager + Room + Keystore against the host foundation stack over `adb reverse`. `.github/workflows/checks.yml` retains `workflow_dispatch` (`PO-05`) and adds Docker/OpenSSL runtime preflight.

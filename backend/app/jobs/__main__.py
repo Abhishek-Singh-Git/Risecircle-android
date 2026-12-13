@@ -5,10 +5,23 @@ import os
 import signal
 import sys
 
+from sqlalchemy import text
+
 from app.core.config import Environment, load_settings
 from app.core.db.runtime import Database
+from app.core.limits.service import cleanup
 from app.jobs.queue import claim, dispatch, schedule
 from app.jobs.registry import installed, missing
+
+
+async def _purge_expired_identity(db: Database) -> None:
+    async with asyncio.timeout(5), db.transaction() as session:
+        await session.execute(text("SELECT identity.purge_expired_pending(100)"))
+
+
+async def _purge_expired_sessions(db: Database) -> None:
+    async with asyncio.timeout(5), db.transaction() as session:
+        await session.execute(text("SELECT sessions.purge_expired_sessions(100)"))
 
 
 async def serve(mode: str) -> None:
@@ -30,7 +43,11 @@ async def serve(mode: str) -> None:
         while not stop.is_set():
             try:
                 if mode == "scheduler":
-                    if await schedule(db):
+                    promoted = await schedule(db)
+                    await cleanup(db)
+                    await _purge_expired_identity(db)
+                    await _purge_expired_sessions(db)
+                    if promoted:
                         continue
                 elif item := await claim(db):
                     await dispatch(db, item, handlers)

@@ -7,16 +7,34 @@ import pytest
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
-from app.core.http.boundary import require_current
+from app.core.http.boundary import PROTECTED, PUBLIC, require_current
 from app.core.http.contracts import ROOT, artifacts
 from app.core.http.wire import Cursors, Envelope, Page, PageRequest, Position, Resource
-from app.main import create_app
+from app.main import create_app, create_internal_app
 
 
 def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "test")
     app = create_app()
-    assert app.openapi()["paths"] == {}
+    internal = create_internal_app()
+    expected_public = {
+        ("POST", "/v1/auth/register"),
+        ("POST", "/v1/auth/otp/send"),
+        ("POST", "/v1/auth/verify"),
+        ("POST", "/v1/auth/login"),
+        ("POST", "/v1/auth/refresh"),
+    }
+    expected_protected = {
+        ("POST", "/v1/auth/logout"),
+        ("POST", "/v1/auth/logout-all"),
+        ("GET", "/v1/me"),
+    }
+    assert set(PUBLIC) == expected_public
+    assert set(PROTECTED) == expected_protected
+    assert set(app.openapi()["paths"]) == {
+        path for _, path in (expected_public | expected_protected)
+    }
+    assert internal.openapi()["paths"] == {}
     generated = artifacts(app)
     assert generated == artifacts(create_app())
     for name, content in generated.items():
@@ -28,6 +46,12 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
     page = Page[Resource].model_validate_json(generated["page.json"])
     assert page.next_cursor is None and page.items[0].version == 1
     assert page.server_time.utcoffset() == timedelta(0)
+    # Fail on incompatible schema changes affecting required components or headers.
+    spec = json.loads(generated["openapi.json"])
+    assert {"Envelope", "Error", "PageRequest", "Resource", "ResourcePage"} <= set(
+        spec["components"]["schemas"]
+    )
+    assert "Retry-After" in spec["components"]["responses"]["rate_limited"]["headers"]
 
 
 def test_versions() -> None:

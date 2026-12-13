@@ -1,5 +1,66 @@
 # Verification strategy
 
+## PLANNED (from PRD)
+
+`01_PRD_NOTES.md` Parts 2 and 7 and `02_STEP_DIGESTS.md` require real PostgreSQL and Redis, Kotlin decoding and MockWebServer, emulator and physical devices, S3-compatible fixtures, authorized staging providers, Schemathesis, k6, Maestro, Macrobenchmark, recovery drills and signed release evidence. No execution is implied by a command or scenario below.
+
+## OBSERVED IN REPO
+
+### Suites and existing evidence
+
+Paths in the first column are under `backend/tests/` unless otherwise stated. Python suites use pytest with pytest-asyncio where applicable. S01–S09 rows are PRESENT_WITH_RECORDED_EVIDENCE. Earlier counts describe different revisions and must not be added together.
+
+| Step and location | Coverage | Prior evidence |
+| --- | --- | --- |
+| S01 smoke/test_configuration.py, unit/test_environment.py, security/test_denials.py | Configuration and invalid inputs | `quality/evidence/S01.txt`, two 25-test clean runs |
+| S02 `android/app/src/test/` and `android/app/src/androidTest/`, `quality/test_instrumentation.py` | JUnit, Turbine, Compose and Android instrumentation, lifecycle, retention and host parser | `quality/evidence/S02.txt`, 4 JVM and 7 API 37 tests plus process restoration |
+| S03 contracts/test_http.py and contracts/test_wire.py | HTTPX and Uvicorn ingress, cancellation, malformed input, redaction, cursor and contract bytes | `quality/evidence/S03.txt`, 53 backend tests total |
+| S04 integration/db/test_database.py | Testcontainers PostgreSQL, Alembic, roles, pool and outage | `quality/evidence/S04.txt`, 54 backend tests total |
+| S05 security/test_actor.py and security/isolation.py | Context, HMAC, RLS, replay and rollback. Database suite calls isolation helper. | `quality/evidence/S05.txt`, 56 backend tests total |
+| S06 jobs/test_registry.py and jobs/delivery.py | Declarations, leases, crash, retries, receipts and revocation. Database suite calls delivery helper. | `quality/evidence/S06.txt`, 58 backend, 3 parser, 4 JVM and 7 device tests plus restoration |
+| S07 unit/test_limits.py, integration/limits/{test_redis,harness,safety}.py and integration/db/test_database.py | Client settings, proxies, two replicas, expiry and withdrawal | `quality/evidence/S07.txt`, owner-run Windows verification includes 67 backend tests, both live cases, 3 parser tests, 4 JVM tests and 7 device tests. |
+| S08 `android/app/src/test/.../TransportTest.kt` and `android/app/src/androidTest/.../StorageTest.kt` | Typed transport, Keystore AES-GCM, Room v1→v2 migration, generation isolation and WorkManager recovery | `quality/evidence/S08.txt`, owner-run Windows Android gate: 12 JVM, 12 API 37 tests, 3 parser tests and separate-PID queue recovery. |
+| S09 `quality/e2e/foundation/test_foundation.py`, `TransportTest.kt`, `FoundationTest.kt` | Schemathesis contract fuzzing, shipping-route isolation, migration matrix, dual TLS ASGI drop/replay, racing schedulers, worker crash/restart, Redis outage fallback, and emulator E2E | `quality/evidence/S09.txt`, owner-confirmed Windows verification (`android\build\s09-verification.log`, all checks passed). |
+| S10 `domains/test_identity.py`, `integration/identity/test_identity_live.py` | Email normalization, Argon2id/OTP/zone/password bounds, double verification, lockout, expiry/resend, stale generation, worker retry + Mailpit delivery, purge retention, and pre-auth role isolation | `quality/evidence/S10.txt`, `.\.venv\Scripts\python.exe scripts/verify --backend-only` (`73 backend tests in 12 required suites`, `3 foundation e2e tests`, `3 instrumentation parser tests`, Ruff, mypy strict). |
+| S11 `domains/test_sessions.py`, `integration/sessions/test_sessions_live.py` | Adversarial JWT claims, key overlap, fail-closed `prod` config, refresh digest, login failure throttling, concurrent parallel refresh, stolen token reuse revocation, logout/logout-all + outbox invalidation, terminated account, and cross-account RLS | `quality/evidence/S11.txt`, `.\.venv\Scripts\python.exe scripts/verify --backend-only` (`77 backend tests in 14 required suites`, `3 foundation e2e tests`, `3 instrumentation parser tests`, Ruff, mypy strict). |
+
+### Commands from repository records
+
+S01–09 entry points in `scripts/verify`, `scripts/verify-s02.ps1`, `scripts/verify-s08.ps1`, `scripts/verify-s09.ps1`, `.github/workflows/checks.yml`, `quality/evidence/S07.txt`, `quality/evidence/S08.txt`, and `quality/evidence/S09.txt`:
+
+```powershell
+python scripts/verify
+.\.venv\Scripts\python.exe scripts/verify --backend-only
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "$env:TEMP\rise-s07-wheels"
+.\scripts\verify-s08.ps1
+.\scripts\verify-s09.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+```
+
+S02 `scripts/android_verify.py` names `:app:lintDebug`, `:app:assembleDebug`, `:app:testDebugUnitTest` and `:app:assembleDebugAndroidTest`. S01–07 `AGENTS.md` reserves Android verification for the owner and defers hosted checks.
+
+### Checkpoint comparison
+
+All scenarios below are NOT_STARTED as integrated checkpoints. Planned scenarios follow Part 7. The observation column compares `quality/`, `backend/tests/`, `android/app/src/androidTest/`, `ops/` and `scripts/verify`. No later checkpoint artifact was identified in `quality/evidence/`.
+
+| Step | PLANNED (from PRD) | OBSERVED IN REPO |
+| --- | --- | --- |
+| S09 | Real emulator, two ASGI instances, one DB, two workers. Drop response after commit and retry with same key. One row, one durable effect, interoperable envelope, no RLS carryover. | PRESENT_WITH_RECORDED_EVIDENCE: `quality/e2e/foundation/test_foundation.py`, `FoundationTest.kt`, `emulator_session.py`, `scripts/verify-s09.ps1`; owner-confirmed Windows verification in `quality/evidence/S09.txt`. |
+| S14 | Two devices rotate, replay, reset and sign out. Try expired, wrong-audience and invalid-session tokens. One successor, reuse invalidation, no credential leak or protected back-stack access. | No corresponding suite identified. |
+| S21 | Leader has one slot. Approve two pending requests simultaneously. Remove a member. One admission, other conflict. No visibility through an old request or new pooled connection. | No corresponding suite identified. |
+| S26 | Kill worker after send, drop Pub/Sub, deny notifications and reconnect a former member. Live members converge by REST. Others cannot read message or tombstone payloads. | Crash coverage in backend/tests/jobs/delivery.py only. No recipient or socket journey. |
+| S31 | Add a log offline, cross midnight, edit at 24 h, travel and replay schedule. Date correction is explicit. History, feed, checklist and streak agree. | No corresponding suite identified. |
+| S43 | Five helpers, two circles and test-only usage. Revoke mid-queue and dismiss locally. Caps, denial and override survive retries. No real peer data leaves the isolated build. | No corresponding suite identified. |
+| S55 | Validated proof enters review at 10:05 UTC, section sweep runs at 12:00 UTC, review deadline at 22:05 UTC. Sweep preserves the review. A 22:05 vote loses to unanswered timeout under the proposed boundary. Only one result and no archived proof. | No corresponding suite identified. |
+| S61 | Apply the signed-off formula to wins, late appeals, missing usage, pair ties and duplicate jobs. Ledger, weekly ranking and an independently written oracle agree across revisions. | No corresponding suite identified. |
+| S66 | Delete a multi-role user after transfer with a pending proof upload and old token. Current access ends, affected projections update, receipt waits for purge and the exact tombstone appears. | No corresponding suite identified. |
+| S70–71 | Real staging providers, isolated signed candidate, multi-device delivery, load, PITR, rollback. Recorded provider outcomes, measured objectives, restored erasure barrier and working previous image. | No corresponding suite identified. |
+| S72–75 | Check current distribution rules, evidence, actual device authority and supervised failure tests. Both gates pass with genuine evidence or launch stays blocked. One capability cannot clear the other. | No corresponding suite identified. |
+| S76–77 | Rebuild from locked inputs. Run integrated journeys again on the final candidate. One release manifest ties every required test and approval to the exact revision. | No corresponding suite identified. |
+
+---
+
+## Historical implementation records
+
 ## Owner execution rule from S03 onward
 
 Do not invoke Gradle, Android builds or the full Android-inclusive verifier in the assistant sandbox. Gradle encounters AccessDeniedException there. Run applicable backend and contract checks independently. Supply the owner with the exact local PowerShell command for each full run, including the current JDK and wheelhouse. Check the returned results before acceptance. Owner direction from 13 December 2026: work locally only. Use scripts/verify locally. GitHub Actions and hosted checks are deferred by owner choice. Do not use remotes, branches, pushes or pull requests. The [S03 evidence](quality/evidence/S03.txt) records the successful owner run and command.
@@ -124,7 +185,7 @@ The [owner run](quality/evidence/S04.txt) passed 54 backend tests, 3 parser test
 
 The shared runner requires tests/integration/db/test_database.py and Docker Linux containers. Run the backend subset with the command in quality/evidence/S04.txt. The full PowerShell wrapper still includes Android. Testcontainers provisions a separate disposable rise_test with generated passwords. Only that instance undergoes downgrade, fault injection and shutdown. Never point these tests at shared data.
 
-For persistent isolated local development supply distinct random POSTGRES_PASSWORD, DB_MIGRATOR_PASSWORD, DB_API_PASSWORD, DB_WORKER_PASSWORD and DB_RESTRICTED_ADMIN_PASSWORD through a private development shell. Keep them stable for the named volume. From root run `docker compose -f ops/compose/compose.yaml up -d --wait`. Bootstrap runs only on first initialization. In a separate migration shell with APP_ENV=local and only DB_MIGRATOR_PASSWORD, run `uv run --locked alembic upgrade head` then `uv run --locked alembic check` from backend. Defaults are 127.0.0.1 port 55432. Run the service separately with only its API credentials. Stop with `docker compose -f ops/compose/compose.yaml down` retaining the volume.
+For persistent isolated local development supply distinct random POSTGRES_PASSWORD, DB_MIGRATOR_PASSWORD, DB_API_PASSWORD, DB_WORKER_PASSWORD, DB_RESTRICTED_ADMIN_PASSWORD and REDIS_PASSWORD (64 hex characters) through a private development shell. Keep them stable for the named volume. From root run `docker compose -f ops/compose/compose.yaml up -d --wait`. Bootstrap runs only on first initialization. In a separate migration shell with APP_ENV=local and only DB_MIGRATOR_PASSWORD, run `uv run --locked alembic upgrade head` then `uv run --locked alembic check` from backend. Defaults are 127.0.0.1 port 55432. Run the public service separately with API credentials, REDIS_PASSWORD and an independent LIMIT_HMAC_KEY. Stop with `docker compose -f ops/compose/compose.yaml down` retaining the volume.
 
 ## S05 verification
 
@@ -133,3 +194,63 @@ Register tests/security/test_actor.py (two cases). The disposable database suite
 ## S06 verification
 
 The required tests/jobs/test_registry.py suite checks domain coverage, required deletion, retention, authorization, moderation and job declarations, pending obligations, event shape and retry bounds. The registered PostgreSQL suite calls tests/jobs/delivery.py inside the disposable database. It exercises rollback, overdue scheduling, concurrent claims, worker termination after a file write, expiry, stale fencing, effect rollback, receipts, poison retries, audited redrive, revocation and permissions. It requires Docker Linux containers. The file is a real local external effect. No provider delivery is certified. See [evidence](quality/evidence/S06.txt).
+
+## S07 verification
+
+### Revision 2 owner run from Windows Command Prompt
+
+Start Docker Desktop with Linux containers. Expect linux from the second command. Stop if that fails. The existing PowerShell wrapper launches scripts/verify once, including both disposable integration suites and the Android checks. No persistent Compose instance or manual migration is needed.
+
+```cmd
+cd /d "%USERPROFILE%\Desktop\GrowCircle2.0\Risecircle-android"
+docker info --format "{{.OSType}}"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\verify-s02.ps1" -JdkHome "%USERPROFILE%\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "%TEMP%\rise-s07-wheels"
+echo Verification exit code: %ERRORLEVEL%
+type "android\build\s02-verification.log"
+```
+
+Return the current redacted summary and exit code. Expect 67 backend tests across 10 suites, including 8 limit unit tests and one case each in integration/db and integration/limits. Confirm the three parser tests and Android build, JVM, device and process-restoration results. If the wrapper stops before saving a new log, return the current console failure instead of a stale log.
+
+The integration fixture supplies SAFETY_LIMIT_PER_MINUTE=2 to prove a non-default capacity. The live regression observes the API waiting on the admin lock before expiry, releases it after expiry and checks a fresh window with one hit. A separate over-budget wait must return 503. Only use disposable containers. An existing database stamped with the earlier s07_001 will not rerun edited migration code.
+
+### Other verification entry points
+
+The S07 Windows wheelhouse adds redis-8.2.0-py3-none-any.whl to the S04 wheels. The lock verifies its SHA-256. With Linux containers available in Docker Desktop, run from the project root in PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/verify --backend-only --wheelhouse "$env:TEMP\rise-s07-wheels"
+.\scripts\verify-s02.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1" -Wheelhouse "$env:TEMP\rise-s07-wheels"
+```
+
+For an online clean install omit the wheelhouse option. The full wrapper writes android/build/s02-verification.log. Only accept a log containing both the new limits suite and the database suite. A previous 58-test backend summary predates S07.
+
+The unit suite checks trusted hops, HMAC separation, malformed settings, TLS policy, closed sockets, cancellation and header filtering. The Redis suite requires a disposable redis:7.4.12-bookworm and checks the server version, concurrent HTTP requests across two app factories, a replacement instance, atomic target rejection, retry rounding, expiry, spoofing and server shutdown. The PostgreSQL suite also starts Redis and stops it before checking owner-only withdrawal, anonymous and cross-actor denials, contention, expiry, cleanup and grants. It rehearses fresh installation, a populated S06 outbox, downgrade and re-upgrade, and Alembic drift. Never interrupt a shared service.
+
+For Compose use the S04 settings plus a random 64-hex REDIS_PASSWORD. Redis listens locally on 127.0.0.1 port 56379 with persistence disabled. Run `docker compose -f ops/compose/compose.yaml config --quiet` without printing expanded secrets. [Evidence and diagnostics](quality/evidence/S07.txt) distinguish static checks from live gates.
+
+## S08 focused owner gate
+
+[Owner evidence](quality/evidence/S08.txt) records 12 JVM and 12 distinct API 37 emulator tests plus separate process checks.
+
+From the repository root in Windows CMD with the existing Android SDK, JDK and Python bootstrap:
+
+```cmd
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\verify-s08.ps1"
+```
+
+This initial run needs repository access. It generates the app lock and transitive verification metadata when the lock is absent. Review new hashes and keep the generated lock, XML and Room export. Never regenerate to silence a mismatch. The script calls `scripts/verify --android-only` for one clean Android gate. The normal verifier still includes backend checks. S08 changes no backend behavior and needs no Docker.
+
+Require strict dependency verification, stable lock and schema bytes, clean lint and debug APK checks, all 12 JVM and 12 instrumentation methods, then queuedIntentAcrossProcesses under a different PID and the existing background process restoration. The first process stores synthetic data. The second checks generation isolation, decryption and cleanup. StorageTest includes populated migration, key loss, concurrent unique work, switch isolation, preferences and a saved-bundle scan. ShellTest retains the rotation and accessibility checks. Use a connected disposable emulator for the constrained worker.
+
+Capture the three SHA256 lines and the current invocation's summary at `%TEMP%\rise-s08-verification.log`. If bootstrap fails before creating the summary, capture the first failing task and sanitized error. See [S08 results](quality/evidence/S08.txt).
+
+## S09 checkpoint owner verification
+
+Requires Docker Desktop running Linux containers, Temurin JDK 17, Android SDK 37 (`platforms;android-37.0`, `build-tools;36.0.0`, `platform-tools`, `emulator`, `system-images;android-37.0;google_apis_playstore;x86_64`), OpenSSL (in `PATH` or Git for Windows), and bootstrapped `.venv`. From the repository root in PowerShell:
+
+```powershell
+docker info --format "{{.OSType}}"
+.\scripts\verify-s09.ps1 -JdkHome "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+```
+
+Return the exit code and `android\build\s09-verification.log`. Expect `67` backend tests in 10 required suites, `3` foundation E2E tests, `3` parser tests, clean Android lint and debug APKs, `14` JVM unit tests, `14` API 37 emulator tests (including `FoundationTest`), emulator Redis outage fallback + worker restart pass, separate-PID `queuedIntentAcrossProcesses` reopen, host PostgreSQL single-effect/receipt/audit/RLS verification, and `process_restore()`. See [S09 evidence](quality/evidence/S09.txt).

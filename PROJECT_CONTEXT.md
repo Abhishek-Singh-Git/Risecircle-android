@@ -1,5 +1,65 @@
 # RiseCircle project charter
 
+## PLANNED (from PRD)
+
+Source: `01_PRD_NOTES.md`, Parts 1 and 4. RiseCircle is an Android app where people set goals, decide how named friends may help, and compete within private circles. The person giving permission keeps control. A circle membership or rotating assignment alone grants no observation rights.
+
+**Mandatory capabilities**
+
+- Verified accounts, private circles, safe exit, reporting, moderation and deletion.
+- Revocable helper contracts, rotating helpers, activity and screen-time controls, reminders, nudges, alerts, temporary restrictions and private recovery.
+- Goals, logs, proof and log challenges, reviews, written appeals, per-circle weekly competition, teams, shared rituals, group text chat and notifications.
+
+**Excluded** are payments, ads, subscriptions, monetary stakes, other clients, public profiles or search, global rankings, direct messages, general chat attachments and read receipts. No helper defaults on, client-awarded points, retained proof, policy workarounds or premature telemetry. O1–O5 remain unselected, including voice notes. The fixed stack is in `ARCHITECTURE.md`.
+
+**Owner clarifications** preserve all core features. Keep distribution closed pending policy and device evidence. Appeals use only statements, decision history and timestamps. A 12-hour unanswered review is unreviewed, worth 5 when counted versus 10 verified. Count at most three wins daily. Lower use earns at most 30 per day. Unknown usage stays unknown. All other defaults, including which wins count, require explicit approval.
+
+## OBSERVED IN REPO
+
+S01–S08 PRESENT_WITH_RECORDED_EVIDENCE are documented in `IMPLEMENTATION_STATUS.md` and `quality/evidence/S01.txt` through `quality/evidence/S08.txt`. No product handlers appear in `backend/app/jobs/registry.py` or public operations in `contracts/openapi.json`. The register uses first-use IDs from `01_PRD_NOTES.md`. Each row refers to BLOCKED_BY_OPEN_DECISION at that step. `docs/decisions/` contains only `.gitkeep`. The technical receipt minimum in `backend/app/core/security/schema_v1.py` does not settle D21.
+
+| ID | Topic | Status | Approval path | Dependent code and first use |
+| --- | --- | --- | --- | --- |
+| D01 | Audience and account entry | APPROVED | [docs/decisions/D01.md](docs/decisions/D01.md) | S10+ |
+| D02 | Membership | OPEN | None | None identified. First use S18 |
+| D03 | Time and edits | OPEN | None | None identified. First use S15 |
+| D04 | Personal growth | OPEN | None | None identified. First use S27 |
+| D05 | Notifications | OPEN | None | None identified. First use S22 |
+| D06 | Moderation and restricted contact | OPEN | None | None identified. First use S17 |
+| D07 | Group communication | OPEN | None | None identified. First use S25 |
+| D08 | Grants | OPEN | None | None identified. First use S32 |
+| D09 | Helper rotation | OPEN | None | None identified. First use S34 |
+| D10 | Screen time and activity | OPEN | None | None identified. First use S35 |
+| D11 | Intervention pacing | OPEN | None | None identified. First use S38 |
+| D12 | Support limits and queue | OPEN | None | None identified. First use S37 |
+| D13 | Recovery | OPEN | None | None identified. First use S42 |
+| D14 | Challenge configuration | OPEN | None | None identified. First use S44 |
+| D15 | Proof intake and viewing | OPEN | None | None identified. First use S46 |
+| D16 | Log verification | OPEN | None | None identified. First use S44 |
+| D17 | Appeal and cleanup | OPEN | None | None identified. First use S53 |
+| D18 | Ranking details | OPEN | None | None identified. First use S56 |
+| D19 | XP, teams and week close | OPEN | None | None identified. First use S56 |
+| D20 | Shared rituals | OPEN | None | None identified. First use S62 |
+| D21 | Retention and deletion | APPROVED | [docs/decisions/D21.md](docs/decisions/D21.md) | S10, S63+ |
+| D22 | Operating targets | OPEN | None | None identified. First use S67 |
+| C1 | Thank-you moment | OPEN | None | None identified. First use O1 |
+| C2 | Friend voice note | OPEN | None | None identified. First use O2 |
+| C3 | Kind comeback | OPEN | None | None identified. First use O3 |
+| C4 | Recap card | OPEN | None | None identified. First use O4 |
+| C5 | Real-life reward | OPEN | None | None identified. First use O5 |
+
+**Launch BLOCKED / NO-GO.** No clearance record in `docs/decisions/` or `quality/evidence/`. The following gates are open under Part 4 of `01_PRD_NOTES.md`.
+
+| Gate | Step and status | Missing evidence |
+| --- | --- | --- |
+| P1 | S72–73 NOT_STARTED | Channel and privacy determination for the actual adult monitoring and intervention design |
+| P2 | S74–75 NOT_STARTED | Consumer device proof of exit, expiry, offline and crash recovery and essential-app protection |
+| P3 | S70, S76–77 NOT_STARTED | App ID, operator approvals, regions, credentials, staff, email domain, privacy and deletion process, budgets, SLO ownership and signed channel |
+
+---
+
+## Historical implementation records
+
 For UI work read [DESIGN.md](DESIGN.md) first. Follow [AGENTS.md](AGENTS.md) for design review and local Android verification. Skip design review for backend, database and logic-only work.
 
 S01 · 12 December 2026 · Launch blocked
@@ -49,16 +109,30 @@ S01 passed with owner-confirmed hosted evidence. The owner accepted S02 after th
 
 ## S03 server boundary
 
-The service has private health checks and a public listener with no anonymous routes. No identity, user data or business action is available. The owner accepted S03 after the full Windows run passed. S04 is next. No D01-D22 or C1-C5 decision was required or stored. Release gates and elective selections are unchanged.
+The service has private health checks and a public listener with no anonymous routes. No identity, user data or business action is available. The owner accepted S03 after the full Windows run passed. No D01-D22 or C1-C5 decision was required or stored. Release gates and elective selections are unchanged.
 
 ## S04 database foundation
 
-S04 passed the full local verification run using disposable PostgreSQL 17. No domain data, Android storage or new product decision. S05 has not started.
+S04 passed the full local verification run using disposable PostgreSQL 17. No domain data, Android storage or new product decision.
 
 ## S05 internal security boundary
 
-S05 passed the owner run including real PostgreSQL checks. No public identity, feature or user rule. No D01-D22 or C1-C5 decision used. S06 implementation is pending live verification.
+S05 passed the owner run including real PostgreSQL checks. No public identity, feature or user rule. No D01-D22 or C1-C5 decision used.
 
 ## S06 durable work
 
-S06 passed local PostgreSQL and Android verification. S07 is next. Owner direction from 13 December 2026: work locally only. Use scripts/verify locally. GitHub Actions and hosted checks are deferred by owner choice. Do not use remotes, branches, pushes or pull requests. No new product decisions or public features. The named obligations lifecycle.deletion, lifecycle.retention, projection.repair and event.delivery remain unresolved. Stage and production gates are closed.
+S06 passed local PostgreSQL and Android verification. Owner direction from 13 December 2026: work locally only. Use scripts/verify locally. GitHub Actions and hosted checks are deferred by owner choice. Do not use remotes, branches, pushes or pull requests. No new product decisions or public features. The named obligations lifecycle.deletion, lifecycle.retention, projection.repair and event.delivery remain unresolved. Stage and production gates are closed.
+
+## S07 - accepted on Windows
+
+120 per actor per safety operation per minute is a provisional engineering assumption. Set `SAFETY_LIMIT_PER_MINUTE` explicitly and consistently across public API replicas. Validate at S67 load testing.
+
+S07 is the latest verified step. S07 adds shared admission for future registered routes and protects revocation, exit and account deletion from Redis outages. No public operation or actual withdrawal workflow exists yet. The app still denies unknown v1 traffic. Daily business rules remain transactional. The [owner transcript](quality/evidence/S07.txt) covers both integration suites. No new product decision, hosted run or deployment.
+
+## S08 - PASS (owner-run Windows verification)
+
+Android transport and private storage passed the Windows Android gate. The existing diagnostic app remains the only UI. No account, actual mutation, production host or product workflow is enabled. No D/C decision was needed. The [S08 record](quality/evidence/S08.txt) separates standalone JVM checks from device evidence.
+
+## S09 - PASS (owner-run Windows verification)
+
+Backend, Schemathesis contract fuzzing, disposable PostgreSQL migration matrix, dual TLS ASGI instances, racing schedulers, worker restart, Redis outage fallback, and the full Windows Android + emulator E2E checkpoint passed (`quality/evidence/S09.txt`). No product feature, shipping diagnostic route, or D/C decision was introduced. S10 is next in sequence, gated on `D01` and `D21` owner approvals.

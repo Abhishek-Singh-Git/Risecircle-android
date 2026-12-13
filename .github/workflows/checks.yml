@@ -44,5 +44,10 @@ jobs:
           test -x "$sdk/platform-tools/adb"
           test -x "$sdk/emulator/emulator"
           chmod +x android/gradlew
+      - name: Verify Docker and OpenSSL runtime prerequisites
+        run: |
+          set -euo pipefail
+          test "$(docker info --format '{{.OSType}}')" = "linux"
+          openssl version
       - name: Verify
         run: python scripts/verify

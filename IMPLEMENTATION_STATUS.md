@@ -1,5 +1,108 @@
 # Implementation ledger
 
+## Documentation checkpoint · 13 December 2026
+
+### PLANNED (from PRD)
+
+Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `02_STEP_DIGESTS.md`. The linear sequence also applies when the listed direct inputs omit a preceding step. O1–O5 are unselected.
+
+### OBSERVED IN REPO
+
+Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
+
+**Latest verified step** is S11. [S11 backend evidence](quality/evidence/S11.txt). S12 (Recover passwords without exposing accounts) is next in sequence.
+
+**Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
+
+| ID | Title | Status | Evidence path | Needs satisfied? (direct inputs) | Open decisions or gates | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 | Establish a reproducible repository | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S01.txt | N/A (none) | none | Local runner. Hosted checks deferred. |
+| S02 | Build the Android shell and lifecycle test harness | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S02.txt | Yes (S01) | none | Diagnostic shell only. |
+| S03 | Define the FastAPI boundary and wire format | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S03.txt | Yes (S01) | none | Internal probes and fixtures. |
+| S04 | Install PostgreSQL and a safe migration pipeline | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S04.txt | Yes (S03) | none | Migration foundation. Retry jitter added in S07. |
+| S05 | Enforce actor isolation, audit and mutation identity | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S05.txt | Yes (S03, S04) | none | Internal actor and replay guards. |
+| S06 | Make scheduled work and events durable | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S06.txt | Yes (S04, S05) | none | Workers. No product consumers. |
+| S07 | Distribute rate limits and protect safety operations | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S07.txt | Yes (S03, S05, S06) | none | PASS, owner-run Windows verification. |
+| S08 | Connect Android transport and private storage | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S08.txt | Yes (S02, S03, S05, S07) | none | PASS on Windows. |
+| S09 | Checkpoint · device, API, database and workers | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S09.txt | Yes (S02, S03, S04, S05, S06, S07, S08) | none | PASS (owner-confirmed Windows verification). |
+| S10 | Register and verify an email identity | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S10.txt | Yes (S05, S06, S07, S09) | none (D01, D21 approved) | PASS (backend verification). No Android client screen in S10. |
+| S11 | Issue, rotate and revoke sessions | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S11.txt | Yes (S05, S07, S10) | none | PASS (backend verification). Anonymous Android transport preserved per PO-13. |
+| S12 | Recover passwords without exposing accounts | NOT_STARTED | none | No (S10, S11) | none | No corresponding delivery identified. |
+| S13 | Complete Android sign-in and recovery | NOT_STARTED | none | No (S08, S10, S11, S12) | none | No corresponding delivery identified. |
+| S14 | Checkpoint · authentication and revocation | NOT_STARTED | none | No (S10, S11, S12, S13) | none | No corresponding delivery identified. |
+| S15 | Define civil time, profile and daily boundaries | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S14) | D03 | No corresponding delivery identified. |
+| S16 | Isolate workforce administration | NOT_STARTED | none | No (S05, S11, S14) | none | No corresponding delivery identified. |
+| S17 | Enforce contact safety and moderation | BLOCKED_BY_OPEN_DECISION | none | No (S06, S11, S16) | D06 | No corresponding delivery identified. |
+| S18 | Create circles and pending requests | BLOCKED_BY_OPEN_DECISION | none | No (S05, S07, S15, S17) | D02 | No corresponding delivery identified. |
+| S19 | Serialize admission, transfer and exit | NOT_STARTED | none | No (S06, S17, S18) | none | No corresponding delivery identified. |
+| S20 | Complete circle management on Android | NOT_STARTED | none | No (S13, S17, S18, S19) | none | No corresponding delivery identified. |
+| S21 | Checkpoint · role isolation and capacity | NOT_STARTED | none | No (S14, S16, S17, S18, S19, S20) | none | No corresponding delivery identified. |
+| S22 | Create an authorized inbox and delivery preferences | BLOCKED_BY_OPEN_DECISION | none | No (S06, S15, S17, S19, S21) | D05 | No corresponding delivery identified. |
+| S23 | Deliver and reconcile Android push | NOT_STARTED | none | No (S08, S11, S22) | none | No corresponding delivery identified. |
+| S24 | Authorize live events and REST recovery | NOT_STARTED | none | No (S06, S07, S11, S19, S22) | none | No corresponding delivery identified. |
+| S25 | Implement circle chat and reactions | BLOCKED_BY_OPEN_DECISION | none | No (S17, S19, S22, S24) | D07 | No corresponding delivery identified. |
+| S26 | Checkpoint · chat, push and reconnect | NOT_STARTED | none | No (S21, S22, S23, S24, S25) | none | No corresponding delivery identified. |
+| S27 | Model private goals and dated instances | BLOCKED_BY_OPEN_DECISION | none | No (S05, S15, S21) | D04 | No corresponding delivery identified. |
+| S28 | Commit and correct activity logs atomically | NOT_STARTED | none | No (S06, S15, S27) | none | No corresponding delivery identified. |
+| S29 | Build Today, checklist and offline reconciliation | NOT_STARTED | none | No (S08, S13, S15, S27, S28) | none | No corresponding delivery identified. |
+| S30 | Reconcile streaks and kept-day history | NOT_STARTED | none | No (S06, S15, S27, S28, S29) | none | No corresponding delivery identified. |
+| S31 | Checkpoint · local days and offline writes | NOT_STARTED | none | No (S15, S26, S27, S28, S29, S30) | none | No corresponding delivery identified. |
+| S32 | Create versioned accountability contracts | BLOCKED_BY_OPEN_DECISION | none | No (S17, S19, S22, S24, S31) | D08 | No corresponding delivery identified. |
+| S33 | Build the doer and helper consent controls | NOT_STARTED | none | No (S13, S20, S32) | none | No corresponding delivery identified. |
+| S34 | Assign available accountability partners | BLOCKED_BY_OPEN_DECISION | none | No (S06, S15, S19, S22, S32, S33) | D09 | No corresponding delivery identified. |
+| S35 | Measure private Android usage safely | BLOCKED_BY_OPEN_DECISION | none | No (S02, S08, S15, S33) | D10 | No corresponding delivery identified. |
+| S36 | Validate usage summaries and scoped projections in isolation | NOT_STARTED | none | No (S05, S15, S32, S35) | none | No corresponding delivery identified. |
+| S37 | Send bounded nudges and reminders | BLOCKED_BY_OPEN_DECISION | none | No (S07, S22, S32, S34) | D12 | No corresponding delivery identified. |
+| S38 | Run the four-stage intervention state machine | BLOCKED_BY_OPEN_DECISION | none | No (S15, S34, S35, S36, S37) | D11 | No corresponding delivery identified. |
+| S39 | Authorize one bounded timeout per app | NOT_STARTED | none | No (S32, S37, S38) | none | No corresponding delivery identified. |
+| S40 | Bound and revalidate queued timeouts | NOT_STARTED | none | No (S06, S32, S38, S39) | none | No corresponding delivery identified. |
+| S41 | Connect the support journey on Android | NOT_STARTED | none | No (S23, S33, S34, S36, S37, S38, S39, S40) | none | No corresponding delivery identified. |
+| S42 | Offer voluntary breathing and focus recovery | BLOCKED_BY_OPEN_DECISION | none | No (S30, S35, S38, S41) | D13 | No corresponding delivery identified. |
+| S43 | Checkpoint · revocation and accountable support | NOT_STARTED | none | No (S26, S31, S32, S33, S34, S35, S36, S37, S38, S39, S40, S41, S42) | none | No corresponding delivery identified. |
+| S44 | Define challenges and participation transitions | BLOCKED_BY_OPEN_DECISION | none | No (S17, S19, S22, S28, S43) | D14, D16 | No corresponding delivery identified. |
+| S45 | Build challenge creation and participation UI | NOT_STARTED | none | No (S20, S29, S44) | none | No corresponding delivery identified. |
+| S46 | Authorize private proof uploads | BLOCKED_BY_OPEN_DECISION | none | No (S05, S07, S44) | D15 | No corresponding delivery identified. |
+| S47 | Inspect and sanitize media in isolation | NOT_STARTED | none | No (S06, S46) | none | No corresponding delivery identified. |
+| S48 | Attach validated proof and start the review clock | NOT_STARTED | none | No (S44, S46, S47) | none | No corresponding delivery identified. |
+| S49 | Enforce one-time viewing and hard deletion | NOT_STARTED | none | No (S06, S19, S32, S47, S48) | none | No corresponding delivery identified. |
+| S50 | Connect capture, upload and transient review on Android | NOT_STARTED | none | No (S08, S45, S46, S47, S48, S49) | none | No corresponding delivery identified. |
+| S51 | Settle human reviews and unanswered timeouts | NOT_STARTED | none | No (S06, S22, S44, S48, S49, S50) | none | No corresponding delivery identified. |
+| S52 | Evaluate log-based challenges independently | NOT_STARTED | none | No (S28, S30, S44, S51) | none | No corresponding delivery identified. |
+| S53 | Resolve disputes without retaining evidence | BLOCKED_BY_OPEN_DECISION | none | No (S16, S17, S44, S49, S51, S52) | D17 | No corresponding delivery identified. |
+| S54 | Separate section cleanup from appeal history | NOT_STARTED | none | No (S22, S45, S51, S52, S53) | none | No corresponding delivery identified. |
+| S55 | Checkpoint · evidence through dispute | NOT_STARTED | none | No (S43, S44, S45, S46, S47, S48, S49, S50, S51, S52, S53, S54) | none | No corresponding delivery identified. |
+| S56 | Project the best three wins and lifetime progression | BLOCKED_BY_OPEN_DECISION | none | No (S06, S28, S51, S52, S53, S55) | D18, D19 | No corresponding delivery identified. |
+| S57 | Calculate usage bonuses and daily totals | NOT_STARTED | none | No (S15, S36, S56) | none | No corresponding delivery identified. |
+| S58 | Reset weekly standings without losing corrections | NOT_STARTED | none | No (S15, S30, S53, S56, S57) | none | No corresponding delivery identified. |
+| S59 | Compete in consenting pairs and teams | NOT_STARTED | none | No (S19, S22, S58) | none | No corresponding delivery identified. |
+| S60 | Present rankings, badges and scoring explanations | NOT_STARTED | none | No (S20, S45, S56, S57, S58, S59) | none | No corresponding delivery identified. |
+| S61 | Checkpoint · competition correctness under retries | NOT_STARTED | none | No (S31, S43, S55, S56, S57, S58, S59, S60) | none | No corresponding delivery identified. |
+| S62 | Synchronize shared rituals | BLOCKED_BY_OPEN_DECISION | none | No (S15, S19, S22, S24, S31, S61) | D20 | No corresponding delivery identified. |
+| O1 | Acknowledge a helper privately | BLOCKED_BY_OPEN_DECISION | none | No (S22, S37, S62) | C1 | Unselected. |
+| O2 | Attach a short friend voice note | BLOCKED_BY_OPEN_DECISION | none | No (S32, S39, S41, S47, S49, S62) | C2 | Unselected. |
+| O3 | Present a kind comeback after a lapse | BLOCKED_BY_OPEN_DECISION | none | No (S30, S42, S62) | C3 | Unselected. |
+| O4 | Generate a private round-end recap | BLOCKED_BY_OPEN_DECISION | none | No (S30, S37, S58, S62) | C4 | Unselected. |
+| O5 | Unlock a real-life plan with a helper | BLOCKED_BY_OPEN_DECISION | none | No (S22, S30, S32, S62) | C5 | Unselected. |
+| S63 | Enforce retention across every store | BLOCKED_BY_OPEN_DECISION | none | No (S06, S17, S25, S30, S36, S49, S53, S58, S62) | D21 | No corresponding delivery identified. |
+| S64 | Delete accounts with a recoverable cascade | NOT_STARTED | none | No (S11, S19, S32, S44, S49, S53, S59, S63) | none | No corresponding delivery identified. |
+| S65 | Deliver deletion in the app and on the web | NOT_STARTED | none | No (S13, S19, S20, S64) | none | No corresponding delivery identified. |
+| S66 | Checkpoint · erasure and revocation across domains | NOT_STARTED | none | No (S43, S55, S61, S62, S63, S64, S65) | none | No corresponding delivery identified. |
+| S67 | Define secure environments and immutable delivery | BLOCKED_BY_OPEN_DECISION | none | No (S04, S06, S07, S16, S46, S66) | D22 | No corresponding delivery identified. |
+| S68 | Instrument operations and exercise alerts | NOT_STARTED | none | No (S03, S06, S23, S24, S49, S64, S67) | none | No corresponding delivery identified. |
+| S69 | Build signed Android and compatible backend release candidates | NOT_STARTED | none | No (S02, S09, S55, S61, S67, S68) | none | No corresponding delivery identified. |
+| S70 | Checkpoint · live staging integrations | NOT_STARTED | none | No (S16, S23, S24, S47, S49, S65, S67, S68, S69) | P3 staging | External gate outstanding. |
+| S71 | Prove performance, migration safety and disaster recovery | NOT_STARTED | none | No (S04, S06, S63, S66, S67, S68, S69, S70) | none | No corresponding delivery identified. |
+| S72 | Gate · establish permissible peer monitoring | NOT_STARTED | none | No (S32, S35, S36, S43, S57, S70, S71) | P1 review | External gate outstanding. |
+| S73 | Connect approved activity and accountability paths | NOT_STARTED | none | No (S35, S36, S37, S38, S41, S57, S72) | P1 | External gate outstanding. |
+| S74 | Gate · verify real Android enforcement authority | NOT_STARTED | none | No (S39, S40, S41, S72, S73) | P2 review | External gate outstanding. |
+| S75 | Integrate approved bounded app control | NOT_STARTED | none | No (S39, S40, S41, S43, S73, S74) | P1, P2 | External gate outstanding. |
+| S76 | Checkpoint · full integrated release candidate | NOT_STARTED | none | No (S55, S61, S62, S66, S70, S71, S73, S75) | P1, P2, P3 | External gate outstanding. |
+| S77 | Decide production readiness without publishing | NOT_STARTED | none | No (S66, S69, S70, S71, S72, S73, S74, S75, S76) | P1, P2, P3 | External gate outstanding. |
+
+---
+
+## Historical implementation records
+
 ## S01 - revision 3 - PASS
 
 Prerequisites — no previous step. GitHub showed an empty repository. No prior tests, conflicting architecture, working code or repository instructions existed. Git 2.55.0.windows.3, CPython 3.12.16 and uv 0.13.15 were available for this work. A dependency probe installed all 13 Windows distributions and passed `uv pip check`.
@@ -130,8 +233,154 @@ Before edits the server owns scheduling, source transactions and visibility. No 
 
 Changed backend/app/jobs, app/core/outbox, migration metadata and s06_001, job, security and integration tests, scripts/verify, the job fixture and root records. Public v1 unchanged. [Evidence and commands](quality/evidence/S06.txt) record the successful local run after the duplicate jobs constraint name was fixed. All 72 tests passed, including live PostgreSQL migration, lease, crash and replay checks. Background process restoration passed separately. The owner reported a hosted Android plugin failure. Hosted verification is deferred by choice. Roll back unmigrated S06 changes together. Preserve outstanding jobs and receipts after migration and repair forward.
 
-S07 owns authorization. S09 requires real worker evidence. S10, S15, S17, S19, S22, S24, S28, S30, S34, S40, S47, S49, S51 and S56 must register ownership and use stable delivery identities. S63 must implement lifecycle obligations. S67 and S68 must retain drain, admission and release gates. S71 must rehearse recovery and retention. S07 is next and has not started.
+S07 owns admission. S05 and the owning services retain authorization. S09 requires real worker evidence. S10, S15, S17, S19, S22, S24, S28, S30, S34, S40, S47, S49, S51 and S56 must register ownership and use stable delivery identities. S63 must implement lifecycle obligations. S67 and S68 must retain drain, admission and release gates. S71 must rehearse recovery and retention. S07 became eligible after local S06 acceptance.
 
 UI draft set aside in ui-draft/. Review it when a step includes UI.
 
 Owner direction from 13 December 2026: work locally only. Use scripts/verify locally. GitHub Actions and hosted checks are deferred by owner choice. Do not use remotes, branches, pushes or pull requests.
+
+## S07 - revision 2 - PASS (owner-run on Windows)
+
+13 December 2026. The s07_001 revision locks before reading infra.decision_time(). The database integration suite checks a real wait across expiry. Database.run uses bounded jitter. 120 per actor per safety operation per minute is a provisional engineering assumption. Set `SAFETY_LIMIT_PER_MINUTE` explicitly and consistently across public API replicas. Validate at S67 load testing.
+
+The owner ran the full Windows verifier with Docker Desktop on 13 December 2026. The [transcript and ten-check mapping](quality/evidence/S07.txt) supersede earlier incomplete attempts. Both integration files reported one successful case. The source maps all required checks to those two cases. No independent rerun is claimed.
+
+| Exact pytest case under backend/tests/integration/ | Required checks and helpers |
+| --- | --- |
+| db/test_database.py::test_real_database | exercise_database covers fresh and populated upgrades, Alembic drift, downgrade and re-upgrade. It invokes exercise_safety for grants via role_checks, lock-wait expiry via wait_across_expiry, and authorized withdrawal during Redis outage. |
+| limits/test_redis.py::test_shared_windows | saturate covers shared actor and anonymous quotas. Recreating one replica verifies restart and retry timing. reset_window checks TTL. Stopping Redis verifies ordinary write rejection. |
+
+The owner recorded 67 backend tests across 10 suites, 3 parser tests, Android lint and APK checks, 4 JVM tests, 7 API 37 emulator tests and separate process restoration. Hosted checks remain deferred. S08 was unstarted at that acceptance.
+
+### S07 revision 1 - historical blocker
+
+13 December 2026. The [S01-S06 evidence](quality/evidence/S07.txt) confirms local acceptance through S06, including S03 HTTP, S05 actor isolation and S06 delivery. Owner scope covers S07 only. No D01-D22 or C1-C5 decision required or recorded. P1, P2, P3 and the four pending S06 obligations remain open. Local HEAD changed from 7d13d2f to 3605684 as the pre-existing changes were committed separately. No S07 commit.
+
+### Before edits
+
+The public server owns admission. Redis expiry survives API process loss. Verified actors can request withdrawal through a distinct database transaction. Recheck visibility inside the owning mutation. Repeated requests consume capacity but never replace transactional replay protection, daily quotas or after-commit delivery. Fail unavailable on uncertain admission and propagate cancellation. Android recreation and offline queues are inapplicable because no client or product endpoint changes. Objective checks cover real replicas, expiry, restart, spoofing, outages, actor isolation, migration recovery and prior regressions.
+
+### Changed files and compatibility
+
+- Backend admission and registrations in `backend/app/core/limits/{service,ingress,schema_v1}.py`, `backend/app/adapters/redis/windows.py`, `backend/app/main.py`, `backend/app/core/http/{boundary,contracts}.py` and `backend/app/jobs/__main__.py`.
+- `backend/migrations/env.py` and `backend/migrations/versions/s07_001.py` add safety_limit_buckets after s06_001. `backend/pyproject.toml`, `backend/uv.lock` and `ops/compose/compose.yaml` pin redis-py 8.2.0 and local Redis 7.4.12-bookworm.
+- `contracts/openapi.json` adds the 429 Retry-After header. REST paths, JSON fixtures, internal health, S05 actor and replay interfaces, S06 durable work and Kotlin/Compose are preserved. Redis failures produce 503. Revision 2 separates the configured safety capacity from ordinary admission. No product route is installed.
+- `scripts/verify` registers the new suites. Under `backend/tests/` the changes cover `contracts/test_http.py`, `unit/test_limits.py`, `integration/db/test_database.py` and `integration/limits/{harness,safety,test_redis}.py`. Updated all eight root records plus `quality/evidence/S07.txt`.
+
+### Results and recovery
+
+**PASS** for clean locked install, 48 compatible packages, lint, formatting, strict types, 63 non-integration backend tests, 3 parser tests and 14 subtests. Contract export, Compose validation, migration graph and offline SQL generation passed. See [commands and results](quality/evidence/S07.txt) and [security review](SECURITY_REQUIREMENTS.md).
+
+**FAIL** for the backend verifier and both direct integration cases. Docker denied named-pipe access with Windows error 5 before either service started. **BLOCKED** for live database regressions and migration rehearsal, Redis sharing, outage recovery and safety authorization, plus the full owner run. No hosted CI by owner choice. No rollout. S06 remains the latest PASS.
+
+**Rollback** the S07 code, pins, tests, registrations, generated contract and records together on an unmigrated checkout. Retain unrelated work. For disposable test databases only, downgrade to s06_001 and re-upgrade to head. Preserve existing volumes, audit and outbox data. On migrated non-test systems retain the additive schema and repair forward. Never open public routes without admission.
+
+### Handoff after acceptance only
+
+| Consumer | Required invariant |
+| --- | --- |
+| S08 | Read integer Retry-After, distinguish 503, keep replay UUIDs and prioritize withdrawal after reconnect. |
+| S09 | Require both live suites, migration rehearsal, device evidence and contract comparison. |
+| S10 | Bind normalized identity targets and trusted IP limits to registration and verification actions. |
+| S11 | Supply live server actors, protect login separately and route session revocation through safety admission. |
+| S18 | Apply actor and ingress rules to join operations. Keep authorized exits independent. |
+| S24 | Bound connections and bytes separately and reauthorize delivery and REST repair. |
+| S37 | Check actor and target together. Keep daily business effects transactional. |
+| S46 | Protect grants with shared admission, live authorization and transactional daily quotas. |
+| S67 | Provision a common secret, trusted ingress, verified Upstash TLS, script support and connection budgets only under operator approval. |
+
+S07 is accepted on owner-run evidence. S08 became eligible after that run.
+
+## S08 - revision 1 - PASS (owner-run Windows verification)
+
+13 December 2026. Existing working tree based on 3605684 plus owner-accepted local changes. Prerequisites S01 through S07 recorded in quality/evidence/S01.txt through S07.txt. Direct inputs are S02 dispatchers, shell and lifecycle checks, S03 server fixtures and wire rules, S05 scoped replay identity and S07 retry delays and withdrawal priority. The S07 owner transcript supersedes stale partial records. No D/C rule or elective selected. P1–P3 unchanged.
+
+### Before edits
+
+Android core owns transport, local metadata and scheduling. UI recreation retains only safe diagnostic state. After process death require a fresh account binding and reconcile uncertain mutations. Persist a UUID and sealed source reference before scheduling. Use atomic conditional transitions, account isolation, unique work and cancellation. Exercise golden contracts, lost responses, offline behavior, malformed data, key loss, real Room reopen, migration, rotation, saved state and generation races. Domain optimism, login, PostgreSQL changes and deployment are inapplicable to this step.
+
+### Delivery and verification
+
+- Android files under `android/app/src/main/kotlin/dev/risecircle/shell/` include `core/network/{Wire,Transport}.kt`, `core/storage/PrivateStore.kt`, `core/sync/Queue.kt` and WorkManager registration in `MainActivity.kt`. The manifest requests INTERNET and keeps backup and cleartext disabled.
+- Added debug StorageEntry, JVM TransportTest and instrumentation StorageTest in the matching source sets. Updated `android/app/build.gradle.kts`, `android/gradle/libs.versions.toml`, `android/gradle/verification-metadata.xml`, `scripts/verify`, `scripts/android_verify.py`, `scripts/verify-s08.ps1`, eight root records and [S08 evidence](quality/evidence/S08.txt). See [pins](ARCHITECTURE.md), [wire contract](API_CONTRACTS.md), [schema](DATABASE_SCHEMA.md) and [review](SECURITY_REQUIREMENTS.md).
+- Standalone JVM transport 8/8. Existing server wire checks 4/4. Verifier parser 3/3 plus 14 subtests. Ruff and mypy clean on both changed Python scripts. No backend, REST, OpenAPI, server fixture, PostgreSQL, business UI or deployment delta.
+- **PASS** on the owner-run Windows Android gate. Strict dependency verification, Room schema stability, lint, APK permissions, 12 JVM tests and 12 distinct API 37 emulator tests succeeded. A repeat invocation verified separate-PID queue recovery. Background restoration also succeeded. See [transcript and hashes](quality/evidence/S08.txt).
+- Overrides applied from root PROMPT_OVERRIDES.md items 1, 5, 6 and 7. Locking and checksum proof are mandatory. Hosted checks remain deferred. Parked UI untouched. No advancement without actual results. Items 2–4 govern unchanged server logic.
+- Roll back S08 Android files, app dependencies, generated inputs, verifier changes and corresponding records as a unit. Preserve S07 and unrelated local work. Do not downgrade or reset populated Room stores. Preserve unknown operations and reconcile them before any replay.
+
+### Handoff after acceptance only
+
+S09 requires the complete locked Android gate and existing backend evidence. S13 must own verified account-generation binding, revocation, refresh and key invalidation. S23 must isolate device work by generation. S29 must retain operation identity, reconcile unknown sends and roll back reversible previews. S35 must preserve unknown data and local privacy. S50 must use the isolated allowlisted transfer client with no automatic replay. No consumer was started.
+
+## S09 - revision 1 - PASS (owner-run Windows verification)
+
+13 December 2026. Prerequisites S01 through S08 recorded in `quality/evidence/S01.txt` through `S08.txt`. Owner confirmed all S09 checks passed with no failures on Windows (`android\build\s09-verification.log`). Applied `PROMPT_OVERRIDES.md` items `PO-01`, `PO-05`, `PO-07`, `PO-08`, `PO-09`, `PO-11`, `PO-12`. No D/C decision or elective selected; P1–P3 remain closed.
+
+### Before edits
+
+Backend and Android core already existed independently (`S01–S08`), but no integrated checkpoint connected the emulator network/WorkManager stack to dual TLS ASGI instances, PostgreSQL, Redis, racing schedulers, and spawned workers, and `schemathesis` was not yet installed. `backend/app/` must retain zero diagnostic/fixture routes, `ResourceRepository` must reject insecure production configurations, and Android builds/emulator execution remain owner-run on Windows (`PO-08`).
+
+### Changes implemented
+
+- Dependency lock: pinned `schemathesis==4.35.3` (MIT) in `backend/pyproject.toml` `[dependency-groups] dev` and locked 63 packages in `backend/uv.lock` with binary SHA-256 hashes for Windows AMD64 and Linux x86_64.
+- Foundation E2E & Schemathesis harness (`quality/e2e/foundation/`): added `tls.py` (ephemeral loopback X.509 cert via OpenSSL), `fixture_app.py` (test-only authenticated ASGI fixture with HMAC-signed tokens, `APP_ENV=test` guard, and `DropHook`), `worker_proc.py` (isolated worker process and dual-scheduler race helper), `stack.py` (disposable PostgreSQL 17 + Redis 7.4.12 + migration matrix + dual TLS Uvicorn + TCP drop proxy + spawned workers), `emulator_session.py` (host orchestrator for emulator instrumentation), and `test_foundation.py`.
+- Android isolated test trust & tests: updated `android/app/src/main/kotlin/dev/risecircle/shell/core/network/Transport.kt` with internal `TestTransportTrust` and `authHeader` (strictly restricted to `allowTestLoopback = true` and loopback HTTPS; insecure configs throw `IllegalArgumentException`), added 2 unit tests in `TransportTest.kt`, and added `FoundationTest.kt` (`emulatorToAsgiPostgresAndWorkerPath`, `foundationRedisOutage`) in `androidTest`.
+- Contract classification & verifiers: updated `backend/tests/contracts/test_wire.py` (`PUBLIC == {}`, empty shipping OpenAPI paths, required components/headers check), `scripts/verify` (registered `test_foundation.py`, Ruff/mypy coverage, passed locked `foundation_python` to Android verifier), `scripts/android_verify.py` (registered 14 JVM and 14 emulator cases, integrated `emulator_session` + `adb reverse` + outage pass), `scripts/verify-s09.ps1` (owner PowerShell checkpoint runner), and `.github/workflows/checks.yml` (Docker/OpenSSL preflight while keeping `workflow_dispatch`).
+
+### Verification results and remaining gate
+
+- **PASS (sandbox backend run)**: `.\.venv\Scripts\python.exe scripts/verify --backend-only` exited 0 (`67 backend tests in 10 required suites`, `3 foundation e2e tests`, `3 instrumentation parser tests`, Ruff lint/format, strict mypy). Verified live PostgreSQL 17 migration matrix, Redis 7.4.12, Schemathesis contract fuzzing, dual TLS ASGI drop-after-commit + cross-instance replay, rollback isolation, dual-scheduler race, worker crash/restart, and Redis outage fallback. See [S09 evidence](quality/evidence/S09.txt).
+- **BLOCKED / PENDING (owner Windows run)**: Gradle clean build, lintDebug, 14 JVM unit tests, API 37 emulator instrumentation (`14` tests + `foundationRedisOutage` outage pass + `queuedIntentAcrossProcesses` reopen + `process_restore()`), and host DB verification of emulator transactions were not executed in the sandbox per `AGENTS.md` / `PO-08`.
+- **Rollback**: revert S09 additions under `quality/e2e/foundation/`, `FoundationTest.kt`, `scripts/verify-s09.ps1`, and S09 diffs to `Transport.kt`, `TransportTest.kt`, `test_wire.py`, `backend/pyproject.toml`, `backend/uv.lock`, `scripts/verify`, `scripts/android_verify.py`, `.github/workflows/checks.yml`, and root docs; restore `S08` baseline. No production schema or API rollout occurred.
+
+### Next eligible action
+
+S10 (Register and verify an email identity) is next in sequence, but is `BLOCKED_BY_OPEN_DECISION` until `D01` and `D21` are approved and stored in `docs/decisions/`.
+
+## S10 - revision 1 - PASS (backend verification)
+
+13 December 2026. Prerequisites S01 through S09 recorded in `quality/evidence/S01.txt` through `S09.txt`. Owner explicitly approved `D01` and `D21` on 13 December 2026, recorded in `docs/decisions/D01.md` and `docs/decisions/D21.md`. Applied `PROMPT_OVERRIDES.md` items `PO-01`, `PO-05`, `PO-08`, `PO-09`, `PO-11`, `PO-12`. No client screen in S10; P1–P3 remain closed.
+
+### Before edits
+
+`backend/app/domains/` and `backend/app/adapters/mail/` did not exist; `contracts/openapi.json` had zero public endpoints; `backend/migrations/versions/` ended at `s07_001`. Pending accounts must remain non-active without protected access, OTP plaintext must never be stored in jobs or telemetry, and email verification must enforce normalization, Argon2id (64 MiB/t3/p1 in a bounded pool), 6-digit purpose-bound HMAC digests (10 min expiry, 5 attempts, 60s resend cooldown), and rate limits (`3/address/h`, `10/IP/h`, `20 verify/IP/15 min`).
+
+### Changes implemented
+
+- Decisions & dependencies: created `docs/decisions/D01.md` and `docs/decisions/D21.md`; updated `PROJECT_CONTEXT.md`; pinned `argon2-cffi==25.1.0`, `email-validator==2.4.0`, and `boto3==1.44.23` in `backend/pyproject.toml` and locked 75 packages in `backend/uv.lock`.
+- Schema & migration (`s10_001`): created `backend/app/domains/identity/schema_v1.py` (`identity.principals`, `identity.users`, `identity.terms_acceptances`, `identity.otp_challenges`), registered in `backend/migrations/env.py`, and created `backend/migrations/versions/s10_001.py` (`down_revision = "s07_001"`) with `FORCE RLS`, `rise_owner` policies, and narrow `SECURITY DEFINER` routines (`register_pending`, `request_otp`, `challenge_context`, `stamp_otp_digest`, `verify_otp`, `purge_expired_pending`, `principal_state`) with strict `api`/`worker` `EXECUTE` grants.
+- Identity domain, mail ports & worker: created `backend/app/domains/identity/{__init__,security,wire,service,router}.py`, `backend/app/adapters/mail/{__init__,port,smtp,ses}.py`, and `backend/app/jobs/email/{__init__,otp}.py`. Registered `"identity"` domain, `"identity.otp.requested"` event, `"email.otp.send"` job, and `_purge_expired_identity` retention hook in `backend/app/jobs/{registry,__main__}.py`.
+- HTTP boundary & OpenAPI: added `PUBLIC` entries and `/v1/auth/{register,otp/send,verify}` routes in `backend/app/core/http/boundary.py` and `backend/app/main.py`; regenerated `contracts/openapi.json`.
+- Ops & tests: added `mailpit` (`axllent/mailpit:v1.24.1`) in `ops/compose/compose.yaml`; added `backend/tests/domains/test_identity.py` and `backend/tests/integration/identity/test_identity_live.py`; updated `test_wire.py`, `test_foundation.py`, `test_database.py`, `stack.py`, and `scripts/verify`.
+
+### Verification results
+
+- **PASS**: `.\.venv\Scripts\python.exe scripts/verify --backend-only` exited 0 (`73 backend tests in 12 required suites`, `3 foundation e2e tests`, `3 instrumentation parser tests`, Ruff lint/format, strict mypy). See [S10 evidence](quality/evidence/S10.txt).
+- **Android**: No client screen in S10; no Android files modified. Android/emulator full-repo check (`scripts/verify`) was not executed in the sandbox per `AGENTS.md` / `PO-08`.
+- **Rollback**: Revert S10 code/test/config/doc additions and run test-only Alembic `downgrade s07_001` on disposable DBs. Do not downgrade live data.
+
+### Next eligible action
+
+S11 (Issue, rotate and revoke sessions) is next in sequence.
+
+## S11 - revision 1 - PASS (backend verification)
+
+13 December 2026. Prerequisites S01 through S10 recorded in `quality/evidence/S01.txt` through `S10.txt`. Applied `PROMPT_OVERRIDES.md` items `PO-05`, `PO-08`, `PO-09`, `PO-11`, `PO-12`, and new `PO-13` (no Android UI/Compose changes during backend steps; anonymous Android transport preserved). No D/C decision or elective selected; P1–P3 remain closed.
+
+### Changes implemented
+
+- Dependencies: pinned `pyjwt==2.15.1` and `cryptography==51.0.1` in `backend/pyproject.toml` and locked 77 packages in `backend/uv.lock`.
+- Schema & migration (`s11_001`): created `backend/app/domains/sessions/schema_v1.py` (`sessions.sessions`, `sessions.refresh_tokens`, `sessions.login_failures`), registered in `backend/migrations/env.py`, and created `backend/migrations/versions/s11_001.py` (`down_revision = "s10_001"`) with `FORCE RLS`, `rise_owner` policies, scoped `api` `SELECT` policy on `sessions.sessions`, partial unique live-successor index `ix_refresh_tokens_live_successor`, and `SECURITY DEFINER` routines (`login_lookup`, `record_login_failure`, `issue_session`, `rotate_refresh`, `verify_live_session`, `revoke_session`, `revoke_all_sessions`, `get_me_profile`, `purge_expired_sessions`).
+- RS256 JWT, live-session verifier & boundary: created `backend/app/core/security/jwt.py` (`JwtKeySet` with RS256, trusted `kid` key overlap, `iss`, `aud`, `typ="access"`, `sub`, `sid`, `jti`, `iat`, `nbf`, `exp`, `<= 30s` skew, 10-min TTL, fail-closed `stage`/`prod` config); updated `backend/app/core/security/context.py` (`SessionContext`, `authorize_session`, `verify_live_session`); updated `backend/app/core/http/boundary.py` and `backend/app/main.py` with `PUBLIC` (`/v1/auth/login`, `/v1/auth/refresh`) and `PROTECTED` (`/v1/auth/logout`, `/v1/auth/logout-all` via `Withdrawal.REVOKE`, `/v1/me` via `me.read`) routes.
+- Sessions domain & outbox invalidation: created `backend/app/domains/sessions/{__init__,security,wire,events,service,router}.py` and `backend/app/jobs/sessions/{__init__,invalidation}.py`; registered `"sessions"`, `"session.invalidated"`, `"session.invalidate.fanout"`, and `_purge_expired_sessions` in `backend/app/jobs/{registry,__main__}.py`; regenerated `contracts/openapi.json`.
+- Tests: added `backend/tests/domains/test_sessions.py` and `backend/tests/integration/sessions/test_sessions_live.py`; updated `test_wire.py`, `test_database.py`, `test_foundation.py`, `stack.py`, and `scripts/verify`.
+
+### Verification results
+
+- **PASS**: `.\.venv\Scripts\python.exe scripts/verify --backend-only` exited 0 (`77 backend tests in 14 required suites`, `3 foundation e2e tests`, `3 instrumentation parser tests`, Ruff lint/format, strict mypy). See [S11 evidence](quality/evidence/S11.txt).
+- **Android**: Anonymous transport preserved; no Android files modified (`PO-13`, `PO-08`).
+- **Rollback**: Revert S11 code/test/config/doc additions and run test-only Alembic `downgrade s10_001` on disposable DBs.
+
+### Next eligible action
+
+S12 (Recover passwords without exposing accounts) is next in sequence.

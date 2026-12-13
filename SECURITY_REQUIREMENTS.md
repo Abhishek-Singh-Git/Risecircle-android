@@ -1,5 +1,60 @@
 # Security requirements
 
+## PLANNED (from PRD)
+
+`01_PRD_NOTES.md` Parts 2 and 4 and `02_STEP_DIGESTS.md` define the following controls.
+
+- S10–12 require Argon2id at 64 MiB, three iterations and parallelism one in a bounded pool. Password length 15–128. Verify JWT algorithm, signature, trusted kid, issuer, audience, type, subject, sid, jti, iat, exp and nbf with at most 30 seconds leeway. Access lasts ten minutes. Recheck live account and session. Rotate 256-bit refresh secrets once under lock, retain keyed digests, cap families at 30 days, revoke family and sockets on reuse. Lost responses require reauthentication.
+- S07 and later require 120/min per actor and 60/min per anonymous IP. Login failures 5/account and attempts 30/IP per 15 minutes. OTP or reset sends 3/address and 10/IP hourly. Verification 5/challenge and 20/IP per 15 minutes. Join 5/actor and 20/IP per 15 minutes. Nudges and timeouts 5/min per actor and target. Messages and reactions 30/min. Upload grants 5/min and 30/day. Cap sockets and stream bytes. Keep daily effects in PostgreSQL.
+- Log only allowlisted operational fields. Exclude raw identifiers, addresses, credentials, bodies, signed URLs, media, observations and exception details. One assigned reviewer may redeem proof once. Delete irreversibly after viewing. No archive, backup or appeal copy.
+
+| Resource | Required authority |
+| --- | --- |
+| Account, goals, logs, feed | Active owner. Narrow eligibility result for evaluation |
+| Join | Requester for own request. Leader decides with pending state and locked capacity |
+| Roster, rituals, standings, chat | Current eligible member, matching circle, audience and block filters |
+| Monitoring | Doer control, exact accepting helper, live version, scope, app, time and capability gates |
+| Intervention | Qualified helper or narrow service plus stage, assignment, cap and device checks |
+| Challenge and proof | Invited participant owns attempt. Assigned reviewer alone within live unspent window |
+| Appeals and safety cases | Scoped parties and assigned workforce admin with MFA, private allowlist, no self-review, audited reads and writes |
+| Jobs | Named worker, narrow routines and live reauthorization |
+
+## OBSERVED IN REPO
+
+S03–06 PRESENT_WITH_RECORDED_EVIDENCE. See `backend/app/core/http/boundary.py` for sanitized logs and closed ingress, `backend/app/core/security/context.py` for verified actor scope and `backend/migrations/versions/s05_001.py`, `s06_001.py` in that directory for forced RLS and worker grants. S07 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/core/limits/service.py`, `backend/app/adapters/redis/windows.py` and `backend/migrations/versions/s07_001.py`. Ordinary and safety baselines exist. Live Redis evidence is recorded in `quality/evidence/S07.txt`. 120 per actor per safety operation per minute is a provisional engineering assumption. Set `SAFETY_LIMIT_PER_MINUTE` explicitly and consistently across public API replicas. Validate at S67 load testing. Startup rejects missing values and values outside 1 through 32767. Never derive this setting from client data.
+
+S10 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/domains/identity/`, `backend/app/jobs/email/otp.py`, `backend/app/adapters/mail/`, and `backend/migrations/versions/s10_001.py`: Argon2id (64 MiB, t=3, p=1) in a bounded thread pool (`max_workers=2`), 15–128 char password length preserved verbatim, email trim/lower normalization, 6-digit purpose-bound `OTP_HMAC_KEY` digests (10 min expiry, 5 attempts, 60s resend cooldown, worker-generated OTP with stale-generation rejection), rate limits (`3/address/h`, `10/IP/h`, `20 verify/IP/15 min`), `FORCE RLS` with narrow `SECURITY DEFINER` pre-auth functions, and no OTP/recipient in jobs or telemetry. See `quality/evidence/S10.txt`.
+
+S11 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/core/security/jwt.py`, `backend/app/core/security/context.py`, `backend/app/core/http/boundary.py`, `backend/app/domains/sessions/`, `backend/app/jobs/sessions/invalidation.py`, and `backend/migrations/versions/s11_001.py`: RS256 access tokens (10-min TTL, `<= 30s` skew, trusted `kid` overlap, `iss`, `aud`, `typ="access"`, `sub`, `sid`, `jti`, `iat`, `nbf`, `exp`, fail-closed `stage`/`prod` key checks, no JWT-sourced roles), 256-bit opaque refresh tokens stored as `REFRESH_HMAC_KEY` digests with single-live-successor enforcement and committed family-wide reuse revocation, login throttling (`5 failures/account/15 min` + `30/IP/15 min`), `Withdrawal.REVOKE` on logout, live-session DB verification on every protected route, and `FORCE RLS` on `sessions.*`. See `quality/evidence/S11.txt`.
+
+Secret handling paths only: `backend/app/core/config.py`, `backend/app/core/db/runtime.py`, `backend/app/core/limits/service.py`, `backend/app/adapters/redis/windows.py`, `backend/app/domains/identity/security.py`, `backend/app/core/security/jwt.py`, `backend/app/domains/sessions/security.py`, `ops/compose/compose.yaml`, `.gitignore`. No credential values reproduced. No automated secret scan performed.
+
+### Risk register
+
+Status mapping and paths for each cited step are in `IMPLEMENTATION_STATUS.md` and `ARCHITECTURE.md`. Future controls are absent from `backend/app/`, `android/app/src/main/` and `ops/`. Planned entries follow their step's NOT_STARTED or BLOCKED_BY_OPEN_DECISION classification. Mitigated-in-code covers the named component only.
+
+| Part 4 risk | Treatment | Scope |
+| --- | --- | --- |
+| Critical · policy conflict or impossible enforcement | planned | S72–75 channel and consumer device evidence |
+| Critical · coerced surveillance or stale grants | planned | S32–41 live grants and withdrawal |
+| Critical · IDOR or RLS leakage | mitigated-in-code | S05 scoped SQL only. Object policies remain future work |
+| Critical · credential theft or administrator abuse | planned | S10–16 rotating sessions and isolated workforce identity |
+| Critical · proof exposure or replay | planned | S46–51 single-use grants and irreversible purge |
+| Critical · double resolution or award | planned | S51–58 one result and ledger reconciliation |
+| Critical · data resurrection | planned | S63–71 purge and recovery barrier |
+| High · offline or fabricated telemetry | planned | S35–36 freshness and unknown status |
+| High · harassment, noisy automation or helper burnout | planned | S34–40 quotas, availability and exit |
+| High · travel, DST and retroactive edits | planned | S15, S28 zone periods and edit windows |
+| High · bottleneck or stalled async work | missing | S04 wait-time metrics absent from backend/app/core/db/runtime.py. S07 load evidence outstanding |
+| High · silent AI drift | mitigated-in-code | S01 scripts/verify rejects unregistered suites. Cannot detect all scope drift |
+| High · Android process loss, OEM delays or ANR | mitigated-in-code | S02 diagnostic restoration only. OEM scheduling remains open |
+| High · social gaming or unfair rank | planned | S56–61 independent score oracle |
+| High · deployment mismatch | planned | S67–71 gated rollout, restoration and compatibility |
+
+---
+
+## Historical implementation records
+
 ## Release risk raised at S01
 
 **Owner review requested now.** Obtain written clearance for the actual adult peer monitoring and last-activity design on the intended distribution channel (P1). Demonstrate supported, reversible temporary app control on physical devices, including withdrawal and recovery (P2). Neither has evidence. Both block launch. Consent alone cannot close these gates. Preserve the mandatory scope pending an explicit owner decision.
@@ -12,7 +67,7 @@ The parser rejects missing or invalid modes, absent production secrets, obvious 
 
 The runner passes only selected system variables to child processes and prints fixed check labels, exit codes and counts. It strips application secrets and test overrides. Secret files, local state, signing material and generated artifacts are ignored. Ignore rules cannot protect a deliberately tracked secret. Review staged files before publication.
 
-The workflow uses push and unprivileged pull_request events, read-only contents, no supplied secrets, no persisted checkout credentials and no shared dependency cache. Actions use full reviewed commit IDs. The uv bootstrap and dependency installs require hashes and wheels. Never provide deployment or repository secrets to fork code. The workflow has been checked locally. The owner confirmed the hosted S01 run passed.
+The current workflow uses manual dispatch only, read-only contents, no supplied secrets, no persisted checkout credentials and no shared dependency cache. Actions use full reviewed commit IDs. The uv bootstrap and dependency installs require hashes and wheels. Never provide deployment or repository secrets to fork code. The workflow has been checked locally. The owner confirmed the hosted S01 run passed.
 
 ## Planned server policy
 
@@ -33,7 +88,7 @@ Use Argon2id, short-lived JWT access tokens, rotated refresh credentials, HTTPS,
 
 ## S02 diagnostic boundary
 
-The source manifest declares a single exported launcher with no deep links or custom inputs. Internet permission is removed during merge, cleartext and backup are disabled, and there is no network client. The build disables the release variant. No production signing keys, permission grants or cloud resources are needed. LeakCanary and its diagnostic output are for debug builds only. Use synthetic drafts exclusively. Treat heap dumps, unfiltered Gradle output and device dumps as private.
+At S02 the source manifest declared a single exported launcher with no deep links or custom inputs. At that step Internet permission was removed during merge, cleartext and backup were disabled, and there was no network client. The build disables the release variant. No production signing keys, permission grants or cloud resources are needed. LeakCanary and its diagnostic output are for debug builds only. Use synthetic drafts exclusively. Treat heap dumps, unfiltered Gradle output and device dumps as private.
 
 The verifier checks the debug APK's identity and selected prohibited permissions, targets a temporary emulator only, and prints a limited summary. The packaged debug manifest includes LeakCanary's exported activity and launcher alias, storage and notification permission declarations, and the DUMP-protected ProfileInstallReceiver. No grants are requested by the harness. The S02 packaged manifest review confirmed these additional components. Restrict these APKs to controlled development devices and exclude LeakCanary from distribution. The APK passed checks for absence of Internet, camera, microphone, fine location and usage-stats permissions. Instrumentation summaries omit raw exceptions, user input and device dumps. All server authority, P1, P2 and P3 boundaries remain unchanged.
 
@@ -58,3 +113,28 @@ API and worker may insert selected columns and read matching actor, operation an
 The API has enqueue execution only. Workers use fixed queue functions and cannot directly modify queue rows. Definer functions run as the non-login owner with pg_catalog search path, fully qualified relations and PUBLIC execution revoked. The owner has an insert-only audit policy limited to scoped queue management outcomes. Workers and restricted admins can inspect queue_status. Review these grants and policies with every revision.
 
 Use server-chosen event names and opaque identifiers only. Keep proof, credentials, observations, transport payloads and exception contents out of events and logs. Before adding any handler require current authorization and revocation checks plus provider deduplication where applicable. The registry records missing consumers explicitly. A missing handler fails delivery and cannot produce a successful receipt.
+
+## S07 admission review
+
+Require a separate random 32-byte server secret encoded as 64 hex characters in LIMIT_HMAC_KEY. Use the same value on all replicas. Changing it resets bucket identity. HMAC-SHA256 separates baseline, operation, dimension and safety keys. Never log the key, client address, target, Redis credentials or values. Keep Redis ephemeral and disable eviction of live counters. A lost, timed-out or malformed admission result fails closed. Never count in process as a fallback.
+
+Keep Uvicorn proxy processing and raw access logs disabled. TRUSTED_PROXY_CIDRS is empty by default. Configure only proxies that append the observed sender or overwrite untrusted input. The service ignores forwarding from other peers and walks one bounded X-Forwarded-For chain right to left to the first untrusted IP. Reject malformed trusted chains and normalize IPv4-mapped peers. A proxy header never identifies an actor.
+
+REDIS_PASSWORD is required. Local and test hosts must be 127.0.0.1. Stage and production configuration requires a single host label under upstash.io, TLS 1.2 or higher, certificate validation and hostname checks. Only configuration was tested. No provider was contacted. Before release, verify the selected primary, script support, password permissions, eviction policy, capacity and latency under P3.
+
+Only trusted middleware may supply verified_actor. Safety uses server-selected operations and subject scope. The service derives the bucket token and PostgreSQL validates context. Compromised service credentials are outside this trust boundary. Admission never replaces a live session, consent check, object policy, business quota or replay guard. Live grants, concurrency and outage assertions are pending.
+
+## S08 client review - PASS (owner-run Windows verification)
+
+The manifest now requests INTERNET, keeps cleartext disabled and disables backup. The verifier still rejects camera, microphone, fine location and usage access. No body logger, cookie store, refresh path or production endpoint was added. Only isolated JVM tests opt in to HTTP loopback. Transfers require a listed HTTPS host on port 443 with no URL credentials. Do not log a URL, command, DTO, decrypted source or exception details.
+
+Use Android Keystore AES-256-GCM with provider-generated 12-byte IVs and authenticated generation and operation IDs. Key loss or tampering must prevent transmission. DataStore holds only a non-sensitive motion preference. Saved state cannot create an account binding. Workers require fresh authorization and must not treat a local ID or phase as server authority. No optimistic business UI is installed. Future reversible log and message previews must roll back on denial or failure and reconcile uncertainty.
+
+The [owner run](quality/evidence/S08.txt) verified APK permissions, fresh IVs, tamper and key loss handling, saved-bundle exclusion, generation isolation and separate-process recovery.
+
+## S09 checkpoint security review - PASS (owner-run Windows verification)
+
+- **No shipping test routes or credentials**: `backend/tests/contracts/test_wire.py` and `quality/e2e/foundation/test_foundation.py` verify `PUBLIC == {}`, `create_app()`/`create_internal_app()` expose zero paths across `local`/`test`/`stage`/`prod`, AST scans confirm `backend/app/` never imports `quality/` or `tests/`, and `create_foundation_app` refuses any `APP_ENV` other than `test`.
+- **Server-derived authority**: `fixture_app.py` binds `verified_actor` exclusively via HMAC-SHA256-signed bearer tokens (`TokenAuthority`), rejecting missing/forged credentials and spoofed `X-Actor` headers with `401`.
+- **Isolated Android test trust**: `Transport.kt` permits `TestTransportTrust` only when `allowTestLoopback = true` and `origin` is `https://localhost` or `https://127.0.0.1` (without URL credentials). Production `http://` or non-loopback custom trust fails closed (`IllegalArgumentException`). `AndroidManifest.xml` keeps `usesCleartextTraffic="false"` and `allowBackup="false"`.
+- **Redaction and leakage checks**: `test_foundation.py` asserts sanitized `500` responses and `risecircle.http` logs contain no canary values, tracebacks, or `Bearer` credentials. Emulator TLS/APK/process-isolation checks await the owner-run Windows gate.

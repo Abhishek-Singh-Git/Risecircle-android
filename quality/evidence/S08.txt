@@ -1,0 +1,84 @@
+S08 revision 1 | 13 December 2026 | PASS | Owner-run Windows Android verification
+Corrected verifier aliases retrofit-core, retrofit-json and okhttp-android. All file hashes match.
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\verify-s08.ps1"
+Verified 1048 existing SHA256 pins
+SHA256 app\gradle.lockfile B5E04E4B077DDFD84F8FB90F37A38D6CCFFECC380ED42E076041107F97AF27CE
+SHA256 gradle\verification-metadata.xml 436A9E35FBC9941B59702F56692E2FF4108435E13713EE4F864BDC31F8DAB983
+SHA256 app\schemas\dev.risecircle.shell.core.storage.PrivateStore\2.json 4D62D552E2984CCEEB9E1B569053C6CC2D2C11B9821ED04F1DC4DE141CDD5659
+PASS Android prerequisites, wrapper checksum and test registration
+Running clean Android lint, assembly and JVM tests
+PASS dependency locks, strict SHA-256 verification and Room schema stability
+PASS Android lint, debug APKs, permission checks, 12 JVM tests
+Starting disposable Pixel 8 API 37
+PASS Pixel 8 API 37 boot and identity
+PASS debug and test APK installation
+PASS device destroyedActivityIsReleased
+PASS device interactionDoesNotBlockMainThread
+PASS device rotationRetainsDraft
+PASS device keyedObserverCleansUp
+PASS device recreationSeparatesAllThreeStateLifetimes
+PASS device backStackAndKeyedRetry
+PASS device largeTextAndAccessibleRecovery
+PASS device queuedIntentAcrossProcesses
+PASS device populatedUpgradeAndReopen
+PASS device freshIvTamperAndKeyLoss
+PASS device savedBundleExcludesIntentMetadata
+PASS device duplicateWorkAndGenerationSwitch
+PASS 12 emulator tests including retention and StrictMode
+PASS device queuedIntentAcrossProcesses
+PASS separate PID and account-scoped Room recovery
+PASS background process kill, new PID and restored synthetic draft
+PASS Android verification only
+Summary saved to C:\Users\Abhishek\AppData\Local\Temp\rise-s08-verification.log
+
+Earlier partial results superseded by owner run
+S08 revision 1 | 13 December 2026 | PARTIAL
+Local source and focused checks. No owner-run Android result recorded yet.
+S01-S07 acceptance verified in IMPLEMENTATION_STATUS.md and quality/evidence/S01.txt through S07.txt.
+Root PROMPT_OVERRIDES.md items 1, 5, 6, 7 applied. Owner chose to keep AGENTS.md build restriction.
+
+Standalone JVM on JDK 17, Kotlin compiler and serialization plugin 2.3.20.
+Launched org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17
+with the serialization compiler plugin, resolved classpath, RuntimeModule.kt, Wire.kt,
+Transport.kt and TransportTest.kt to %TEMP%\rise-s08-jvm\transport.jar.
+java -Drise.contracts=contracts -cp <transport.jar and JVM dependencies> org.junit.runner.JUnitCore dev.risecircle.shell.TransportTest
+Initial cancellation setup timed out waiting for the first request. Raised the connection
+observation window to 15 seconds. Cancellation still required within one second of receipt.
+Six tests succeeded after repair. Final run with two further cases:
+JUnit version 4.13.2
+........
+Time: 8.583
+OK (8 tests)
+Covers fixture round trips, unknown code, nullable cursor, authorization loss, 401,
+503 single send, 408 bounds, dropped write, safe read recovery, long Retry-After,
+malformed JSON, redirect, origin restrictions, offline retry bounds and cancellation.
+This is a standalone JVM run. It does not certify the Android classpath.
+
+From backend with the existing isolated interpreter
+$py="$env:TEMP/rise-s07-env/Scripts/python.exe"
+& $py -m pytest -q -p no:cacheprovider tests/contracts/test_wire.py ../quality/test_instrumentation.py
+7 passed, 14 subtests passed. Includes deterministic byte-for-byte OpenAPI and fixtures.
+& $py -m ruff check --config pyproject.toml ../scripts/verify ../scripts/android_verify.py
+& $py -m mypy ../scripts/verify ../scripts/android_verify.py
+Both scripts clean. Initial root Ruff invocation used the wrong profile. Rechecked with
+the project's backend configuration. Parser tests also succeeded after final registration.
+Windows PowerShell parser reported no syntax errors in scripts/verify-s08.ps1.
+
+Maven Central and Google Maven direct artifacts and metadata fetched over HTTPS.
+Computed SHA-256 and checked binary digests against repository sidecars (SHA-1 when
+SHA-256 was absent). Initial 59 hashes across 20 components reduced to 50 across 17
+when unused Room and WorkManager testing dependencies were removed. These seed hashes
+do not establish provenance for the entire Gradle graph.
+
+BLOCKED pending owner run. No Gradle, Android build, Docker, emulator, or hosted CI invoked.
+From the Windows repository root in CMD:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\verify-s08.ps1"
+Expected outputs, not observed yet:
+android/app/gradle.lockfile
+android/gradle/verification-metadata.xml (complete resolved graph)
+android/app/schemas/dev.risecircle.shell.core.storage.PrivateStore/2.json
+%TEMP%\rise-s08-verification.log
+Require the generated file hashes, strict dependency and schema checks, clean Android lint
+and APK checks, 12 JVM methods, 12 emulator methods, second-PID encrypted queue reopen
+and the background restoration check. No S09 work.

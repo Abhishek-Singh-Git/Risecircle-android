@@ -1,5 +1,94 @@
 # Interfaces
 
+## PLANNED (from PRD)
+
+`01_PRD_NOTES.md` Part 2 requires /v1, UUIDs, UTC RFC 3339, lower_snake_case, explicit nullability, ISO dates, IANA zones and units. Use `{error:{code,message,request_id,fields}}` and `{items,next_cursor,server_time}` with default 20 and maximum 50. Domain writes use a stable UUID Idempotency-Key. Use ETag and If-Match on versioned changes. Never replay one-use credentials.
+
+| Status | Meaning |
+| --- | --- |
+| 200 / 201 / 202 / 204 | Read or update / created / accepted / empty |
+| 400 / 401 / 403 / 404 / 405 | Malformed / invalid identity / visible denial / concealed or missing / method |
+| 409 / 410 / 413 / 415 / 422 | Conflict / spent / oversized / unsupported media / invalid input |
+| 429 / 500 / 503 | Limited with integer Retry-After / sanitized failure / unavailable |
+
+### Planned endpoints absent from the current service
+
+The following API entries are reference requirements from `02_STEP_DIGESTS.md`. Paths are relative to /v1 unless identified as separate ingress. The absence comparison uses `backend/app/main.py`, `backend/app/core/http/boundary.py` and `contracts/openapi.json`. Reserved and optional paths convey no authorization.
+
+| Step | Planned interface | Status |
+| --- | --- | --- |
+| S10 | POST /auth/register(email,password,display_name,zone,terms_version,adult_confirmed) → 202 generic. POST /auth/otp/send(email,purpose) → 202. POST /auth/verify(email,code) → 204. | PRESENT_WITH_RECORDED_EVIDENCE |
+| S11 | POST /auth/login(email,password) and /auth/refresh(refresh_token) → {access_token,refresh_token,expires_in,session_id}. POST /auth/logout and /auth/logout-all → 204. GET /me → own safe profile. | PRESENT_WITH_RECORDED_EVIDENCE |
+| S12 | POST /auth/password/request(email) → 202. POST /auth/password/verify(email,code) → reset_grant. POST /auth/password/confirm(grant,new_password) → 204. | NOT_STARTED |
+| S15 | PATCH /me(display_name?,zone?) with version → profile, effective_at, server_time, local_date. Reject invalid IANA names. | BLOCKED_BY_OPEN_DECISION |
+| S16 | Private /admin/login, /admin/callback, /admin/logout and /admin/cases. Public ingress returns 404. CSRF on mutations. | NOT_STARTED |
+| S17 | POST /reports(kind,target_id,reason), PUT/DELETE /blocks/{principal}, GET /blocks and private /admin/cases/safety routes. Unknown target denied. | BLOCKED_BY_OPEN_DECISION |
+| S18 | POST /circles(name,capacity,password) → 201. GET /circles and /circles/{id}. POST /join-requests(name,password) → pending. GET /me/join-requests. DELETE /join-requests/{id}. POST /circles/{id}/rotate-secret. | BLOCKED_BY_OPEN_DECISION |
+| S19 | GET /circles/{id}/members and /circles/{id}/requests. POST /join-requests/{id}/decision(accept or reject). POST /circles/{id}/leave, /circles/{id}/remove(member_id), /circles/{id}/transfer(successor_id), /circles/{id}/disband. POST /transfers/{id}/accept. GET /me/transfers. | NOT_STARTED |
+| S22 | GET /inbox, POST /inbox/{id}/read, GET/PUT /me/notification-preferences. Return only permitted destinations. | BLOCKED_BY_OPEN_DECISION |
+| S23 | PUT /me/devices/{installation}(token,platform), DELETE same. Push contains opaque event_id and sync category only. | NOT_STARTED |
+| S24 | WSS /v1/events with subscribe/ack/hint. GET /sync?stream=&cursor= → scoped changes or snapshot_required. Auth close 4401/4403. No tokens in URL. | NOT_STARTED |
+| S25 | GET/POST /circles/{id}/messages(text,client_uuid), DELETE /messages/{id}, PUT/DELETE /messages/{id}/reaction(kind). Return message version, safe author, counts. | BLOCKED_BY_OPEN_DECISION |
+| S27 | POST /goals(title,target,unit), GET /goals and /goals/{id}, PATCH and DELETE /goals/{id}, GET /me/today → instances and local_date. | BLOCKED_BY_OPEN_DECISION |
+| S28 | POST /goals/{id}/logs(client_uuid,amount,date) → 201 or existing. PATCH /logs/{id}(amount), DELETE same, GET /me/feed?date=&cursor=. Changed duplicate → 409. | NOT_STARTED |
+| S29 | Use /me/today, /me/feed, /goals and /logs contracts. Server date rollover conflict requires review. Never silently change day. | NOT_STARTED |
+| S30 | GET /goals/{id}/history?cursor= → date, kept, amount, target, streak, projection_version. Extend Today additively. | NOT_STARTED |
+| S32 | POST /circles/{id}/contracts(helper,scopes,conditions,expires_at), GET /me/contracts, POST /contracts/{id}/accept, /decline, /revoke, /replace under contract. PUT /me/hidden-apps. | BLOCKED_BY_OPEN_DECISION |
+| S34 | PUT /me/availability(circle_id,date,available), GET /me/assignments → scoped partners and expiry. | BLOCKED_BY_OPEN_DECISION |
+| S36 | Reserved PUT /me/usage-days/{date}(generation,revision,observed_seconds,coverage,as_of,allowed_details), GET /contracts/{id}/usage → allowlisted summary only. Not mounted publicly. | NOT_STARTED |
+| S37 | POST /contracts/{id}/nudges(message ≤160,version), GET /me/support. Internal reminder and partner-alert ports. Typed accepted, quota and revoked responses. | BLOCKED_BY_OPEN_DECISION |
+| S38 | PUT /me/intervention-rules, POST /episodes/{id}/dismiss, internal evaluate(snapshot) → allowed effects. Sensitive remote routes test-only before P1. | BLOCKED_BY_OPEN_DECISION |
+| S39 | Reserved POST /contracts/{id}/timeouts(app_ref,duration_seconds,episode_id), GET /me/timeouts, POST /timeouts/{id}/override. RestrictionPort.apply/stop/status. Test router only. | NOT_STARTED |
+| S40 | Extend timeout response with queued, position and expires_at. POST /timeouts/{id}/cancel for entitled parties in test router. | NOT_STARTED |
+| S44 | POST /circles/{id}/challenges(conditions,stakes,deadline,participant_ids,mode,proof_types or log_rule), GET /me/challenges and /attempts/{id}, POST /attempts/{id}/decision(choice,goal_id?). | BLOCKED_BY_OPEN_DECISION |
+| S46 | POST /attempts/{id}/uploads(kind,bytes,sha256) → intent_id,url,required_headers,expires_at. POST /uploads/{id}/confirm → 202. GET /uploads/{id} → status only. | BLOCKED_BY_OPEN_DECISION |
+| S48 | POST /attempts/{id}/submit(asset_id) → waiting_review,submitted_at,review_due_at. GET /attempts/{id} returns reviewer-safe state without media key. | NOT_STARTED |
+| S49 | POST /attempts/{id}/view-grants → signed gateway path + expiry. Authenticated GET /media/view/{opaque} no-store. POST /views/{id}/confirm → 204. Spent → 410 for entitled user. | NOT_STARTED |
+| S51 | POST /attempts/{id}/review(verdict=pass or fail,expected_version) → outcome,reason,resolved_at,revision. Late vote returns authoritative settled result or 409 reload. | NOT_STARTED |
+| S53 | POST /attempts/{id}/disputes(statement), GET /disputes/{id}, PUT /disputes/{id}/statement. Private /admin/cases/disputes/{id}/decide(outcome,reason,version). | BLOCKED_BY_OPEN_DECISION |
+| S54 | GET /me/challenges?view=active,pending,resolved or history (one value). Reuse disputes API. Cursor by immutable ordering. | NOT_STARTED |
+| S57 | GET /me/scores/{date}?circle_id= → wins,win_points,usage_available,usage_points nullable,total,version,provisional. Peer board never returns raw usage. | NOT_STARTED |
+| S58 | GET /circles/{id}/rankings?week=&cursor= and /rankings/weeks under circle → rank,score,revision,provisional,week_key. GET /me/progression → XP,badges. | NOT_STARTED |
+| S59 | POST /circles/{id}/teams(format,week,member_ids), GET /me/team-invites, POST /team-invites/{id}/decision, rankings?format=individual,pair or team. | NOT_STARTED |
+| S62 | POST /circles/{id}/rituals, GET /me/rituals, POST /rituals/{id}/decision or /cancel, POST /occurrences/{id}/check-in. | BLOCKED_BY_OPEN_DECISION |
+| O1 | POST /support/{id}/thanks → acknowledgment. Duplicate yields same record. | BLOCKED_BY_OPEN_DECISION |
+| O2 | POST /contracts/{id}/voice-uploads and /voice-confirm under contract. Reuse authorized stream machinery with voice purpose only. | BLOCKED_BY_OPEN_DECISION |
+| O3 | GET /goals/{id}/comeback → dates and suggested_target. No official PATCH. | BLOCKED_BY_OPEN_DECISION |
+| O4 | GET /me/recaps/{round}, PUT /recaps/{round}/name-consent for named helper. Return sanitized statistics only. | BLOCKED_BY_OPEN_DECISION |
+| O5 | POST /plans(helper_id,kind), POST /plans/{id}/decision or /cancel, GET /me/plans. | BLOCKED_BY_OPEN_DECISION |
+| S64 | GET /me/deletion-impact → ownership blockers. POST /me/deletion(fresh_auth) → 202 opaque receipt or 409 transfer_required. Reconcile via an expiring high-entropy receipt, no account lookup. | NOT_STARTED |
+| S65 | GET /delete-account public information and form. POST /delete-account/request and /delete-account/verify plus confirmed request. GET /v1/erasure-status with receipt in header. | NOT_STARTED |
+| S75 | Activate approved timeout routes plus POST /timeouts/{id}/ack(lease_version,state). Device acknowledgment never awards points or grants authority. | NOT_STARTED |
+
+## OBSERVED IN REPO
+
+Source for both probes and `/v1/auth/*` + `/v1/me` endpoints is `backend/app/main.py`, `backend/app/core/http/boundary.py`, `backend/app/core/http/wire.py`, `backend/app/domains/identity/{router,wire}.py`, and `backend/app/domains/sessions/{router,wire}.py`, exported in `contracts/openapi.json`.
+
+| Method and path | Auth | Request and response | Errors | Idempotency | Step and status |
+| --- | --- | --- | --- | --- | --- |
+| GET /internal/live | Private listener, no credentials | No body. Health with status ok | Boundary 400, 413, 415, 500, 503 as applicable | Safe read, no key | S03 PRESENT_WITH_RECORDED_EVIDENCE |
+| GET /internal/ready | Same | No body. Health with status ok or unavailable | Same plus readiness 503 with Health body | Safe read, no key | S03–04 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/register | `PUBLIC` (10/IP/h) | `RegisterRequest(email,password,display_name,zone,terms_version,adult_confirmed)` → 202 `AcceptedResponse(status="accepted")` | 400, 422, 429 (integer Retry-After), 503 | Required `Idempotency-Key` | S10 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/otp/send | `PUBLIC` (10/IP/h + 3/address/h) | `OtpSendRequest(email,purpose="verify_email")` → 202 `AcceptedResponse(status="accepted")` | 400, 422, 429 (integer Retry-After), 503 | No key | S10 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/verify | `PUBLIC` (20/IP/15 min + 5/challenge) | `VerifyRequest(email,code)` → 204 empty | 400, 401 (`invalid_credentials`), 422, 429 (integer Retry-After), 503 | No key | S10 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/login | `PUBLIC` (30/IP/15 min + 5 failures/account/15 min) | `LoginRequest(email,password,device_id?)` → 200 `SessionTokensResponse(access_token,refresh_token,expires_in,session_id)` | 400, 401, 422, 429 (integer Retry-After), 503 | No key | S11 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/refresh | `PUBLIC` (30/IP/15 min) | `RefreshRequest(refresh_token)` → 200 `SessionTokensResponse(access_token,refresh_token,expires_in,session_id)` | 400, 401, 422, 429 (integer Retry-After), 503 | Single-use rotation | S11 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/logout | `PROTECTED` Bearer RS256 + live session (`Withdrawal.REVOKE`) | Empty body → 204 empty | 400, 401, 429 (integer Retry-After), 503 | Safe repeat | S11 PRESENT_WITH_RECORDED_EVIDENCE |
+| POST /v1/auth/logout-all | `PROTECTED` Bearer RS256 + live session (`Withdrawal.REVOKE`) | Empty body → 204 empty | 400, 401, 429 (integer Retry-After), 503 | Safe repeat | S11 PRESENT_WITH_RECORDED_EVIDENCE |
+| GET /v1/me | `PROTECTED` Bearer RS256 + live session (`me.read`) | Empty body → 200 `MeProfileResponse(id,email,display_name,zone,state,created_at)` | 400, 401, 429 (integer Retry-After), 503 | Safe read | S11 PRESENT_WITH_RECORDED_EVIDENCE |
+
+| Present endpoint outside PRD | Classification and evidence |
+| --- | --- |
+| None identified | No NOT_IN_PRD endpoint. S07 PRESENT_WITH_RECORDED_EVIDENCE synthetic routes in `backend/tests/integration/limits/harness.py` are confined to tests. |
+
+- S03, S05 PRESENT_WITH_RECORDED_EVIDENCE. `backend/app/core/http/boundary.py` validates keys and compares resource versions. No ETag emitter or If-Match parsing was found there. `backend/app/core/idempotency/guard.py` handles authorized replay. No versioned public resource exists yet.
+- S06 PRESENT_WITH_RECORDED_EVIDENCE. `backend/app/core/outbox/events.py` and `quality/fixtures/jobs/event.json` define `{event_id,stream,seq,kind,resource_id,version,occurred_at}`. S24 NOT_STARTED. `backend/app/core/http/boundary.py` closes WebSockets with 1008. No live hints, recipient checks or REST gap recovery are wired.
+- S07 PRESENT_WITH_RECORDED_EVIDENCE. `backend/app/core/http/contracts.py` documents the 429 header. `backend/app/core/http/boundary.py` sets it only for RateLimited. A generic HTTPException(429) would omit it. No public action currently triggers this edge.
+
+---
+
+## Historical implementation records
+
 ## S01
 
 No public endpoints, event stream, OpenAPI artifact or consumer exist. There is no API diff. These are developer interfaces.
@@ -66,3 +155,28 @@ No new endpoint or fixture change. UUID keys supersede the unused S03 free-form 
 See [event fixture](quality/fixtures/jobs/event.json). event_id, stream and resource_id are UUIDs. seq and version are positive integers. kind is a registered identifier and occurred_at is a UTC instant. Unknown fields are rejected. No HTTP, Android, OpenAPI or socket changes.
 
 Call enqueue with the source session, exact declared handlers and stable IDs. An identical event returns false on re-enqueue. Conflicting identities fail. schedule promotes due work, claim returns an optional lease, finish commits the guarded effect once, and manage supports scoped redrive of dead work and revocation of open work. Revocation fences late database completion and cannot recall an external call. Redrive and revoke record the operator in the same transaction. No public management path.
+
+## S07 admission contract
+
+`Admission.limit(action, dimensions)` returns normally on admission. The existing error envelope and server request ID are unchanged.
+
+| Result | HTTP contract |
+| --- | --- |
+| Exhausted capacity | 429 `rate_limited` with a positive integer `Retry-After` in seconds, rounded up to cover every exhausted window |
+| Shared admission unavailable or safety database unavailable | 503 `unavailable` without a quota delay |
+| Missing verified safety actor | 401 before the database call |
+| Denied object after admission | The owning service retains S05 authorization and concealment |
+
+The only generated diff adds the required header to the 429 component in [OpenAPI](contracts/openapi.json). No paths or JSON examples changed. One actor shares 120 requests per minute across ordinary operations. Anonymous traffic shares 60 per minute per canonical IP. Server-specified Action rules can add actor, normalized target and IP windows in the same call. Target-specific rules require a server-resolved target before calling the service. No such routes are registered. Withdrawal.REVOKE, EXIT and DELETE have independent buckets. 120 per actor per safety operation per minute is a provisional engineering assumption. Set `SAFETY_LIMIT_PER_MINUTE` explicitly and consistently across public API replicas. Validate at S67 load testing. No client input selects this path.
+
+## S08 client contract - PASS (owner-run Windows verification)
+
+No REST path, backend handler, OpenAPI or JSON fixture changed. ResourceRepository accepts relative domain paths, opaque cursors and a preallocated UUID for Idempotency-Key. Use the protected option only with server-side replay guarantees. The app has no live route binding. Wire models parse canonical UUIDs, positive versions, ISO dates, UTC instants, nullable cursors and additive response fields. Unknown error codes map to unavailable.
+
+Ordinary calls use 5/15/25 second connect, read and total budgets. At most three attempts for reads and explicitly protected writes, with jitter and integer Retry-After as a lower bound on transient transport errors or 408, 429 and 502–504. Long waits end the call without early replay. No automatic 401 refresh. Unprotected writes send once. Uncertain mutations require reconciliation. The isolated transfer adapter has a 90-second budget and no credential forwarding or redirect following.
+
+## S09 contract fuzzing, schema compatibility, and test trust - PASS (owner-run Windows verification)
+
+Shipping `create_app()` and `create_internal_app()` contracts and `contracts/*.json` remain unchanged (`PUBLIC == {}`, `paths == {}`). `backend/tests/contracts/test_wire.py` and `quality/e2e/foundation/test_foundation.py` explicitly fail if shipping OpenAPI paths become non-empty, required components/headers (`Envelope`, `Error`, `PageRequest`, `Resource`, `ResourcePage`, `rate_limited` `Retry-After`) regress, or `contracts/*.json` / `quality/fixtures/jobs/event.json` drift. Backward compatibility with S03-era baseline `429` envelopes and `page`/`event` fixtures is verified in Python (`test_foundation.py`) and covered in Android (`TransportTest.kt` + `FoundationTest.kt`).
+
+Schemathesis `4.35.3` fuzzes the isolated `fixture_app.py` contract across positive and negative modes, verifying status conformance, schema conformance, `Envelope`, empty `fields`, and UUID v4 `X-Request-ID`. On Android, `ResourceRepository` adds internal `TestTransportTrust` and `authHeader` hooks restricted to loopback HTTPS in tests, while `Transfers` remains strictly without credentials or custom trust.

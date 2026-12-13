@@ -15,14 +15,29 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.db.runtime import Database
 from app.core.http.wire import ERRORS, Resource, envelope
+from app.core.limits.service import Action, Admission, RateLimited, Withdrawal
+from app.core.security.context import Actor, verify_live_session
+from app.core.security.jwt import JwtKeySet
 
 LOG = logging.getLogger("risecircle.http")
 LOG.setLevel(logging.INFO)
 if not LOG.handlers:
     LOG.addHandler(logging.StreamHandler())
 MAX_BYTES = 65536
-PUBLIC: frozenset[tuple[str, str]] = frozenset()
+PUBLIC: dict[tuple[str, str], Action | Withdrawal] = {
+    ("POST", "/v1/auth/register"): Action("auth.register", seconds=3600, ip=10),
+    ("POST", "/v1/auth/otp/send"): Action("auth.otp.send", seconds=3600, ip=10),
+    ("POST", "/v1/auth/verify"): Action("auth.verify", seconds=900, ip=20),
+    ("POST", "/v1/auth/login"): Action("auth.login", seconds=900, ip=30),
+    ("POST", "/v1/auth/refresh"): Action("auth.refresh", seconds=900, ip=30),
+}
+PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
+    ("POST", "/v1/auth/logout"): Withdrawal.REVOKE,
+    ("POST", "/v1/auth/logout-all"): Withdrawal.REVOKE,
+    ("GET", "/v1/me"): Action("me.read", seconds=60, actor=120, ip=60),
+}
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 
 
@@ -31,10 +46,16 @@ def error(status: int, request_id: UUID) -> JSONResponse:
     return JSONResponse(envelope(code, request_id).model_dump(mode="json"), status_code=code)
 
 
+def failure(exc: Exception, request_id: UUID) -> JSONResponse:
+    code = exc.status_code if isinstance(exc, HTTPException) else 500
+    response = error(503 if isinstance(exc, TimeoutError) else code, request_id)
+    if isinstance(exc, RateLimited):
+        response.headers["Retry-After"] = str(exc.seconds)
+    return response
+
+
 async def http_error(request: Request, exc: Exception) -> JSONResponse:
-    return error(
-        exc.status_code if isinstance(exc, HTTPException) else 500, request.state.request_id
-    )
+    return failure(exc, request.state.request_id)
 
 
 async def invalid(request: Request, exc: Exception) -> JSONResponse:
@@ -101,10 +122,19 @@ async def _body(request: Request) -> bytes:
 
 
 class Boundary:
-    def __init__(self, app: ASGIApp, host: str, allowed: frozenset[tuple[str, str]]) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        host: str,
+        allowed: frozenset[tuple[str, str]],
+        actions: dict[tuple[str, str], Action | Withdrawal] | None = None,
+        protected: frozenset[tuple[str, str]] = frozenset(),
+    ) -> None:
         self.app = app
         self.host = host
         self.allowed = allowed
+        self.actions = actions
+        self.protected = protected
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":
@@ -140,6 +170,28 @@ class Boundary:
             path = scope["path"]
             if (request.method, path) not in self.allowed:
                 raise HTTPException(401 if path == "/v1" or path.startswith("/v1/") else 404)
+            if (request.method, path) in self.protected:
+                auth_headers = request.headers.getlist("authorization")
+                if len(auth_headers) != 1:
+                    raise HTTPException(401)
+                scheme, _, token = auth_headers[0].partition(" ")
+                if scheme.lower() != "bearer" or not token:
+                    raise HTTPException(401)
+                keys = getattr(request.app.state, "jwt_keys", None) or JwtKeySet.from_env()
+                claims = keys.verify_access(token)
+                db = getattr(request.app.state, "database", None)
+                if not isinstance(db, Database):
+                    raise HTTPException(503)
+                actor = Actor(claims.subject)
+                if not await verify_live_session(db, actor, claims.session_id):
+                    raise HTTPException(401)
+                scope["verified_actor"] = actor
+                scope["verified_session"] = claims.session_id
+            if self.actions is not None:
+                admission = getattr(request.app.state, "admission", None)
+                if not isinstance(admission, Admission):
+                    raise HTTPException(503)
+                await admission.admit(request, self.actions[request.method, path])
             data = await _body(request)
             delivered = False
 
@@ -156,10 +208,7 @@ class Boundary:
         except Exception as exc:
             if started:
                 raise RuntimeError("response interrupted") from None
-            code = exc.status_code if isinstance(exc, HTTPException) else 500
-            if isinstance(exc, TimeoutError):
-                code = 503
-            await error(code, request_id)(scope, receive, respond)
+            await failure(exc, request_id)(scope, receive, respond)
         finally:
             LOG.info(
                 json.dumps(

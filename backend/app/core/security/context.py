@@ -20,6 +20,12 @@ class Actor:
             raise ValueError("invalid subject")
 
 
+@dataclass(frozen=True, slots=True)
+class SessionContext:
+    actor: Actor
+    session_id: UUID
+
+
 def authenticated(value: object) -> Actor:
     if not isinstance(value, Actor):
         raise HTTPException(401)
@@ -30,9 +36,27 @@ def authorize(request: Request) -> Actor:
     return authenticated(request.scope.get("verified_actor"))
 
 
+def authorize_session(request: Request) -> SessionContext:
+    actor = authenticated(request.scope.get("verified_actor"))
+    session_id = request.scope.get("verified_session")
+    if not isinstance(session_id, UUID) or session_id.int == 0:
+        raise HTTPException(401)
+    return SessionContext(actor=actor, session_id=session_id)
+
+
 def visible(allowed: bool) -> None:
     if allowed is not True:
         raise HTTPException(404)
+
+
+async def verify_live_session(db: Database, actor: Actor, session_id: UUID) -> bool:
+    """Recheck live session and active principal in PostgreSQL."""
+    async with db.transaction() as session:
+        result = await session.scalar(
+            text("SELECT sessions.verify_live_session(:p_principal, :p_session)"),
+            {"p_principal": actor.subject, "p_session": session_id},
+        )
+        return bool(result)
 
 
 @asynccontextmanager

@@ -3,6 +3,7 @@
 import asyncio
 import os
 import re
+import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -57,6 +58,14 @@ def database_url(role: Literal["api", "worker", "restricted_admin", "migrator"])
     )
 
 
+def retry_delay(attempt: int) -> float:
+    """Full jitter in seconds for a zero-based retry, capped at 100 ms."""
+    if attempt < 0:
+        raise ValueError("negative retry index")
+    ceiling_ms = 50 if attempt == 0 else 100
+    return secrets.randbelow(ceiling_ms + 1) / 1000
+
+
 class Database:
     def __init__(self, role: Literal["api", "worker", "restricted_admin"] = "api") -> None:
         if role not in ("api", "worker", "restricted_admin"):
@@ -91,7 +100,7 @@ class Database:
                     or getattr(exc.orig, "sqlstate", None) not in {"40001", "40P01"}
                 ):
                     raise
-                await asyncio.sleep(0.05 * (2**attempt))
+                await asyncio.sleep(retry_delay(attempt))
         raise RuntimeError("retry exhausted")
 
     async def ready(self) -> bool:

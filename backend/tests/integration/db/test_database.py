@@ -61,7 +61,7 @@ async def exercise_database(monkeypatch: pytest.MonkeyPatch) -> None:
                     )
                 )
             cfg = Config("alembic.ini")
-            assert ScriptDirectory.from_config(cfg).get_heads() == ["s06_001"]
+            assert ScriptDirectory.from_config(cfg).get_heads() == ["s11_001"]
             command.upgrade(cfg, "head")
             command.check(cfg)
             with admin.transaction():
@@ -72,7 +72,15 @@ async def exercise_database(monkeypatch: pytest.MonkeyPatch) -> None:
             command.upgrade(cfg, "s05_001")
             admin.execute("CREATE TABLE public.sentinel(id integer PRIMARY KEY)")
             admin.execute("INSERT INTO public.sentinel VALUES(1)")
+            command.upgrade(cfg, "s06_001")
+            assert admin.execute("SELECT id FROM public.sentinel").fetchone() == (1,)
+            admin.execute("""INSERT INTO infra.outbox_events VALUES
+                (gen_random_uuid(),gen_random_uuid(),1,'probe',gen_random_uuid(),1,now())""")
             command.upgrade(cfg, "head")
+            command.downgrade(cfg, "s06_001")
+            command.upgrade(cfg, "head")
+            assert admin.execute("SELECT count(*) FROM infra.outbox_events").fetchone() == (1,)
+            admin.execute("DELETE FROM infra.outbox_events WHERE kind='probe'")
             assert admin.execute("SELECT id FROM public.sentinel").fetchone() == (1,)
             admin.execute("DROP TABLE public.sentinel")
             command.check(cfg)
@@ -99,6 +107,9 @@ async def exercise_database(monkeypatch: pytest.MonkeyPatch) -> None:
 
             await exercise_queue(admin)
             await exercise_pool()
+            from tests.integration.limits.safety import exercise_safety
+
+            await exercise_safety(admin, monkeypatch)
             assert admin.execute("SELECT count(*) FROM public.scratch").fetchone() == (0,)
         app = create_internal_app()
         async with (
