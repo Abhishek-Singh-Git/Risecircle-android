@@ -60,6 +60,29 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/circles/{circle_id}/rotate-secret"): Action(
         "circles.rotate_secret", seconds=3600, actor=10, ip=20
     ),
+    ("GET", "/v1/circles/{circle_id}/members"): Action(
+        "circles.members.list", seconds=60, actor=120, ip=60
+    ),
+    ("GET", "/v1/circles/{circle_id}/requests"): Action(
+        "circles.requests.list", seconds=60, actor=120, ip=60
+    ),
+    ("POST", "/v1/join-requests/{request_id}/decision"): Action(
+        "circles.join_request.decide", seconds=60, actor=60, ip=60
+    ),
+    ("POST", "/v1/circles/{circle_id}/leave"): Action("circles.leave", seconds=60, actor=30, ip=60),
+    ("POST", "/v1/circles/{circle_id}/remove"): Action(
+        "circles.remove", seconds=60, actor=30, ip=60
+    ),
+    ("POST", "/v1/circles/{circle_id}/transfer"): Action(
+        "circles.transfer.offer", seconds=3600, actor=20, ip=40
+    ),
+    ("POST", "/v1/transfers/{offer_id}/accept"): Action(
+        "circles.transfer.accept", seconds=3600, actor=20, ip=40
+    ),
+    ("GET", "/v1/me/transfers"): Action("circles.transfers.list", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/circles/{circle_id}/disband"): Action(
+        "circles.disband", seconds=3600, actor=10, ip=20
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -74,16 +97,35 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             return (method, "/v1/blocks/{principal}")
     elif path.startswith("/v1/circles/"):
         tail = path.removeprefix("/v1/circles/")
-        if tail.endswith("/rotate-secret"):
-            cid = tail.removesuffix("/rotate-secret")
-            if _UUID_RE.fullmatch(cid):
-                return (method, "/v1/circles/{circle_id}/rotate-secret")
-        elif _UUID_RE.fullmatch(tail):
+        for suffix in (
+            "/rotate-secret",
+            "/members",
+            "/requests",
+            "/leave",
+            "/remove",
+            "/transfer",
+            "/disband",
+        ):
+            if tail.endswith(suffix):
+                cid = tail.removesuffix(suffix)
+                if _UUID_RE.fullmatch(cid):
+                    return (method, f"/v1/circles/{{circle_id}}{suffix}")
+        if _UUID_RE.fullmatch(tail):
             return (method, "/v1/circles/{circle_id}")
     elif path.startswith("/v1/join-requests/"):
         tail = path.removeprefix("/v1/join-requests/")
-        if _UUID_RE.fullmatch(tail):
+        if tail.endswith("/decision"):
+            rid = tail.removesuffix("/decision")
+            if _UUID_RE.fullmatch(rid):
+                return (method, "/v1/join-requests/{request_id}/decision")
+        elif _UUID_RE.fullmatch(tail):
             return (method, "/v1/join-requests/{request_id}")
+    elif path.startswith("/v1/transfers/"):
+        tail = path.removeprefix("/v1/transfers/")
+        if tail.endswith("/accept"):
+            oid = tail.removesuffix("/accept")
+            if _UUID_RE.fullmatch(oid):
+                return (method, "/v1/transfers/{offer_id}/accept")
     return (method, path)
 
 

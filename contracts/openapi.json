@@ -373,6 +373,92 @@
         "title": "CircleCreateRequest",
         "type": "object"
       },
+      "CircleJoinRequestItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 512,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite_generation": {
+            "title": "Invite Generation",
+            "type": "integer"
+          },
+          "requester_id": {
+            "format": "uuid",
+            "title": "Requester Id",
+            "type": "string"
+          },
+          "status": {
+            "maxLength": 512,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "requester_id",
+          "display_name",
+          "status",
+          "invite_generation",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "CircleJoinRequestItem",
+        "type": "object"
+      },
+      "CircleJoinRequestListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CircleJoinRequestItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "server_time"
+        ],
+        "title": "CircleJoinRequestListResponse",
+        "type": "object"
+      },
       "CircleListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -533,6 +619,58 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "JoinDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "JoinDecisionRequest",
+        "type": "object"
+      },
+      "JoinDecisionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "maxLength": 512,
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "request_id",
+          "circle_id",
+          "status",
+          "version"
+        ],
+        "title": "JoinDecisionResponse",
+        "type": "object"
+      },
       "JoinRequestCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -670,6 +808,103 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "MemberListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MemberView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "server_time"
+        ],
+        "title": "MemberListResponse",
+        "type": "object"
+      },
+      "MemberView": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 512,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "joined_at": {
+            "format": "date-time",
+            "title": "Joined At",
+            "type": "string"
+          },
+          "principal_id": {
+            "format": "uuid",
+            "title": "Principal Id",
+            "type": "string"
+          },
+          "role": {
+            "maxLength": 512,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "principal_id",
+          "display_name",
+          "role",
+          "joined_at"
+        ],
+        "title": "MemberView",
+        "type": "object"
+      },
+      "MembershipMutationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "status": {
+            "maxLength": 512,
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "circle_id",
+          "status",
+          "version"
+        ],
+        "title": "MembershipMutationResponse",
         "type": "object"
       },
       "OtpSendRequest": {
@@ -1020,6 +1255,23 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "RemoveMemberRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "member_id": {
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Member Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id"
+        ],
+        "title": "RemoveMemberRequest",
+        "type": "object"
+      },
       "ReportAcceptedResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1241,6 +1493,110 @@
           "session_id"
         ],
         "title": "SessionTokensResponse",
+        "type": "object"
+      },
+      "TransferListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TransferOfferView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "server_time"
+        ],
+        "title": "TransferListResponse",
+        "type": "object"
+      },
+      "TransferOfferRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "successor_id": {
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Successor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "successor_id"
+        ],
+        "title": "TransferOfferRequest",
+        "type": "object"
+      },
+      "TransferOfferView": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "from_leader_id": {
+            "format": "uuid",
+            "title": "From Leader Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "maxLength": 512,
+            "title": "Status",
+            "type": "string"
+          },
+          "successor_id": {
+            "format": "uuid",
+            "title": "Successor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "circle_id",
+          "from_leader_id",
+          "successor_id",
+          "status",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "TransferOfferView",
         "type": "object"
       },
       "ValidationError": {
@@ -2154,6 +2510,391 @@
         ]
       }
     },
+    "/v1/circles/{circle_id}/disband": {
+      "post": {
+        "operationId": "disband_circle_v1_circles__circle_id__disband_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Disband Circle",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/leave": {
+      "post": {
+        "operationId": "leave_circle_v1_circles__circle_id__leave_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Leave Circle",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/members": {
+      "get": {
+        "operationId": "list_members_v1_circles__circle_id__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Members",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/remove": {
+      "post": {
+        "operationId": "remove_member_v1_circles__circle_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Remove Member",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/requests": {
+      "get": {
+        "operationId": "list_circle_requests_v1_circles__circle_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircleJoinRequestListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Circle Requests",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
     "/v1/circles/{circle_id}/rotate-secret": {
       "post": {
         "operationId": "rotate_circle_secret_v1_circles__circle_id__rotate_secret_post",
@@ -2234,6 +2975,95 @@
           }
         },
         "summary": "Rotate Circle Secret",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/transfer": {
+      "post": {
+        "operationId": "offer_transfer_v1_circles__circle_id__transfer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferOfferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOfferView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Offer Transfer",
         "tags": [
           "circles"
         ]
@@ -2367,6 +3197,95 @@
           }
         },
         "summary": "Withdraw Join Request",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
+    "/v1/join-requests/{request_id}/decision": {
+      "post": {
+        "operationId": "decide_join_request_v1_join_requests__request_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinDecisionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Decide Join Request",
         "tags": [
           "circles"
         ]
@@ -2539,6 +3458,63 @@
         ]
       }
     },
+    "/v1/me/transfers": {
+      "get": {
+        "operationId": "list_my_transfers_v1_me_transfers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List My Transfers",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
     "/v1/reports": {
       "post": {
         "operationId": "create_report_v1_reports_post",
@@ -2607,6 +3583,85 @@
         "summary": "Create Report",
         "tags": [
           "safety"
+        ]
+      }
+    },
+    "/v1/transfers/{offer_id}/accept": {
+      "post": {
+        "operationId": "accept_transfer_v1_transfers__offer_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/missing",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Accept Transfer",
+        "tags": [
+          "circles"
         ]
       }
     }

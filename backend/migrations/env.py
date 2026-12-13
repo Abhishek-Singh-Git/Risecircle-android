@@ -9,6 +9,7 @@ from app.core.db.runtime import database_url, metadata
 from app.core.limits.schema_v1 import buckets
 from app.core.outbox.schema_v1 import tables as queue_tables
 from app.core.security.schema_v1 import tables
+from app.domains.circles.membership.schema_v1 import tables as ownership_tables
 from app.domains.circles.schema_v1 import tables as circle_tables
 from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
 from app.domains.identity.schema_v1 import tables as identity_tables
@@ -36,6 +37,8 @@ if "safety.user_blocks" not in metadata.tables:
     safety_tables(metadata)
 if "circles.circles" not in metadata.tables:
     circle_tables(metadata)
+if "circles.ownership_offers" not in metadata.tables:
+    ownership_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
+from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.safety.processor import safety_block_effect, safety_report_effect
 from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
@@ -73,6 +74,8 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "profile.boundary.scheduled": ("boundary.day.process",),
     "safety.relationship.blocked": ("safety.block.cleanup",),
     "safety.report.created": ("safety.report.route",),
+    "circles.membership.revoked": ("circles.membership.cleanup",),
+    "circles.disbanded": ("circles.membership.cleanup",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -84,6 +87,7 @@ JOBS: dict[str, Handler] = {
     "boundary.day.process": Handler(effect=boundary_effect),
     "safety.block.cleanup": Handler(effect=safety_block_effect),
     "safety.report.route": Handler(effect=safety_report_effect),
+    "circles.membership.cleanup": Handler(effect=membership_cleanup_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

@@ -1,0 +1,13 @@
+S19 — Serialize admission, transfer and exit
+Date: 2026-12-14
+Status: PASS (backend verification; no Android changes in S19)
+
+Backend & full-stack verification (`.\.venv\Scripts\python.exe scripts/verify --backend-only`):
+- PASS Git available, locked export, clean environment, locked install, dependency consistency
+- PASS Ruff lint, Ruff format, mypy strict (131 source files)
+- PASS 94 backend tests in 25 required suites:
+  - `tests/integration/circles/test_membership_live.py` (1 passed: live PostgreSQL + Redis, non-leader 403/404 denials, concurrent dual approval for last slot with 1 `200` accept & 1 `409` capacity_full, DB-enforced capacity guard trigger, owner leave 409 denial before transfer/disband, transfer offer & successor-only acceptance 403/200, removal cancelling pending transfer offer & revoking next access 404, repeated disband 409, worker `circles.membership.cleanup` hook drain, `FORCE RLS` direct table denial)
+  - All prior 24 backend suites (93 tests) passed cleanly
+- PASS 3 foundation e2e tests (`quality/e2e/foundation/test_foundation.py`)
+- PASS 1 auth e2e test (`quality/e2e/auth/test_auth_checkpoint.py`)
+- PASS 3 instrumentation parser tests

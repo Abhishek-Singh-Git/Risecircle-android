@@ -19,6 +19,7 @@ from app.core.http.boundary import HEALTH, PROTECTED, PUBLIC, Boundary, http_err
 from app.core.http.contracts import attach_contract
 from app.core.http.wire import Health
 from app.core.limits.service import Admission
+from app.domains.circles.membership.router import router as membership_router
 from app.domains.circles.router import router as circles_router
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
@@ -139,6 +140,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(profile_router)
         v1.include_router(safety_router)
         v1.include_router(circles_router)
+        v1.include_router(membership_router)
         app.include_router(v1)
         attach_contract(app)
     return app

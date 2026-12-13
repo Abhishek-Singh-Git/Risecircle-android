@@ -92,6 +92,15 @@ def test_shipping_apps_have_no_fixture_or_unclassified_routes(
         ("GET", "/v1/me/join-requests"),
         ("DELETE", "/v1/join-requests/{request_id}"),
         ("POST", "/v1/circles/{circle_id}/rotate-secret"),
+        ("GET", "/v1/circles/{circle_id}/members"),
+        ("GET", "/v1/circles/{circle_id}/requests"),
+        ("POST", "/v1/join-requests/{request_id}/decision"),
+        ("POST", "/v1/circles/{circle_id}/leave"),
+        ("POST", "/v1/circles/{circle_id}/remove"),
+        ("POST", "/v1/circles/{circle_id}/transfer"),
+        ("POST", "/v1/transfers/{offer_id}/accept"),
+        ("GET", "/v1/me/transfers"),
+        ("POST", "/v1/circles/{circle_id}/disband"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected
