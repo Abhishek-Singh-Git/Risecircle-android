@@ -2,11 +2,24 @@ package dev.risecircle.shell.feature.challenges
 
 import androidx.lifecycle.SavedStateHandle
 import dev.risecircle.shell.core.concurrency.AppDispatchers
-import dev.risecircle.shell.core.network.ProblemDetail
-import dev.risecircle.shell.core.network.Transport
+import dev.risecircle.shell.core.network.AcceptedResponse
+import dev.risecircle.shell.core.network.AuthApi
+import dev.risecircle.shell.core.network.LoginRequest
+import dev.risecircle.shell.core.network.MeProfileResponse
+import dev.risecircle.shell.core.network.OtpSendRequest
+import dev.risecircle.shell.core.network.PasswordResetConfirmRequest
+import dev.risecircle.shell.core.network.PasswordResetRequest
+import dev.risecircle.shell.core.network.PasswordResetVerifyRequest
+import dev.risecircle.shell.core.network.ProtectedAuthApi
+import dev.risecircle.shell.core.network.RefreshRequest
+import dev.risecircle.shell.core.network.RegisterRequest
+import dev.risecircle.shell.core.network.ResetGrantResponse
+import dev.risecircle.shell.core.network.SessionTokensResponse
+import dev.risecircle.shell.core.network.VerifyOtpRequest
+import dev.risecircle.shell.core.session.LocalAccountCleaner
+import dev.risecircle.shell.core.session.RefreshVault
 import dev.risecircle.shell.core.session.SessionManager
-import dev.risecircle.shell.core.storage.TokenStore
-import java.io.File
+import dev.risecircle.shell.core.session.SessionState
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -16,8 +29,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,24 +56,46 @@ class ChallengesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun makeSessionManager(): SessionManager {
-        val dir = createTempDir("challenges_vm_test")
-        dir.deleteOnExit()
-        return SessionManager(
-            authApi = object : dev.risecircle.shell.core.network.AuthApi {
-                override suspend fun register(body: dev.risecircle.shell.core.network.RegisterRequest) = error("unused")
-                override suspend fun verifyEmail(body: dev.risecircle.shell.core.network.VerifyEmailRequest) = error("unused")
-                override suspend fun login(body: dev.risecircle.shell.core.network.LoginRequest) = error("unused")
-                override suspend fun refresh(body: dev.risecircle.shell.core.network.RefreshRequest) = error("unused")
-                override suspend fun logout(authorization: String) = error("unused")
-                override suspend fun recoverRequest(body: dev.risecircle.shell.core.network.RecoverRequest) = error("unused")
-                override suspend fun recoverVerify(body: dev.risecircle.shell.core.network.RecoverVerifyRequest) = error("unused")
-                override suspend fun recoverConfirm(body: dev.risecircle.shell.core.network.RecoverConfirmRequest) = error("unused")
-                override suspend fun me(authorization: String) = error("unused")
-            },
-            store = TokenStore(File(dir, "tokens.json")),
-            threads = testDispatchers
-        )
+    private suspend fun makeSessionManager(): SessionManager {
+        val authApi = object : AuthApi {
+            override suspend fun register(key: String, body: RegisterRequest): Response<AcceptedResponse> = error("unused")
+            override suspend fun sendOtp(body: OtpSendRequest): Response<AcceptedResponse> = error("unused")
+            override suspend fun verifyOtp(body: VerifyOtpRequest): Response<Unit> = error("unused")
+            override suspend fun login(body: LoginRequest): Response<SessionTokensResponse> = error("unused")
+            override suspend fun refresh(body: RefreshRequest): Response<SessionTokensResponse> = error("unused")
+            override suspend fun requestPasswordReset(body: PasswordResetRequest): Response<AcceptedResponse> =
+                error("unused")
+            override suspend fun verifyPasswordReset(body: PasswordResetVerifyRequest): Response<ResetGrantResponse> =
+                error("unused")
+            override suspend fun confirmPasswordReset(body: PasswordResetConfirmRequest): Response<Unit> = error("unused")
+        }
+        val protectedApi = object : ProtectedAuthApi {
+            override suspend fun logout(authorization: String): Response<Unit> = error("unused")
+            override suspend fun logoutAll(authorization: String): Response<Unit> = error("unused")
+            override suspend fun me(authorization: String): Response<MeProfileResponse> {
+                assertEquals("Bearer a1", authorization)
+                return Response.success(
+                    MeProfileResponse("u1", "a@example.com", "Alice", "UTC", "active", "2026-12-13T00:00:00Z")
+                )
+            }
+        }
+        val vault = object : RefreshVault {
+            private var refreshToken: String? = null
+            private var pendingLogout = false
+
+            override suspend fun saveRefreshToken(token: String) { refreshToken = token }
+            override suspend fun readRefreshToken(): String? = refreshToken
+            override suspend fun clearRefreshToken() { refreshToken = null }
+            override suspend fun setPendingRemoteLogout(pending: Boolean) { pendingLogout = pending }
+            override suspend fun isPendingRemoteLogout(): Boolean = pendingLogout
+        }
+        val cleaner = object : LocalAccountCleaner {
+            override suspend fun clearAll(): Unit = error("unused")
+        }
+        val manager = SessionManager(authApi, protectedApi, vault, cleaner, testDispatchers)
+        manager.onLoginSuccess(SessionTokensResponse("a1", "r1", 600, "session-1"))
+        assertTrue(manager.state.value is SessionState.Authenticated)
+        return manager
     }
 
     @Test
@@ -76,6 +109,7 @@ class ChallengesViewModelTest {
             ): Response<ChallengeViewDto> = error("unused")
 
             override suspend fun listMyChallenges(authorization: String): Response<ChallengeListResponseDto> {
+                assertEquals("Bearer a1", authorization)
                 listCalls++
                 return Response.success(ChallengeListResponseDto(emptyList()))
             }
@@ -109,7 +143,11 @@ class ChallengesViewModelTest {
         advanceUntilIdle()
         assertTrue(listCalls >= 1)
 
+        val callsBeforeDecision = listCalls
         recreated.decideAttempt("att-1", "accept", pastDeadline)
+        // Read the synchronous rejection before the queued refresh clears the message.
         assertEquals("Deadline reached. Reloaded authoritative status.", recreated.ui.value.error)
+        advanceUntilIdle()
+        assertTrue(listCalls > callsBeforeDecision)
     }
 }
