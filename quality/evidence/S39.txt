@@ -1,0 +1,24 @@
+S39 - Authorize one bounded timeout per app
+Status: PARTIAL (backend/DB/contracts/lint/mypy verification PASS; Android core/restrictions fake adapter pending owner Windows Gradle run per PO-08)
+Date: 2026-12-14
+
+Verification Run (Backend & Contracts):
+- cd backend && .\.venv\Scripts\ruff.exe check app tests -> PASS (All checks passed)
+- cd backend && .\.venv\Scripts\ruff.exe format --check app tests -> PASS (231 files already formatted)
+- cd backend && .\.venv\Scripts\mypy.exe app -> PASS (Success: no issues found in 184 source files)
+- cd backend && .\.venv\Scripts\pytest.exe tests/integration/timeouts/test_timeouts_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q -> PASS (32 passed against live PostgreSQL 17.6 + Redis 7.4.12)
+
+Implemented Artifacts:
+- backend/app/domains/timeouts/{__init__,schema_v1,wire,service,router}.py (isolated test-only router NOT mounted on public release app)
+- backend/app/jobs/expiry/{__init__,processor}.py
+- backend/migrations/versions/s39_001.py (down_revision = "s38_001", timeouts.timeout_leases with FORCE RLS, partial unique active(doer,app), SECURITY DEFINER helpers)
+- backend/tests/integration/timeouts/test_timeouts_live.py
+- android/app/src/main/kotlin/dev/risecircle/shell/core/restrictions/RestrictionPort.kt
+- android/app/src/test/kotlin/dev/risecircle/shell/RestrictionControllerTest.kt
+
+Owner-Run Android Verification Pending (PO-08):
+- Run in PowerShell from repo root:
+  $env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+  $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+  $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+  .\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest

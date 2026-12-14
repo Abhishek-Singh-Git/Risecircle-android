@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
+from app.jobs.expiry.processor import timeout_expiry_effect
 from app.jobs.interventions.processor import intervention_stage_effect
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
@@ -151,6 +152,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="interventions.moderation",
         jobs=("interventions.stage.process",),
     ),
+    "timeouts": Domain(
+        deletion="timeouts.deletion",
+        retention="timeouts.retention",
+        authorization="timeouts.authz",
+        moderation="timeouts.moderation",
+        jobs=("timeouts.lease.expire",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -191,6 +199,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
     ),
     "activity.log.revised": ("activity.projection.sync", "goals.streaks.reconcile"),
     "interventions.stage.evaluated": ("interventions.stage.process",),
+    "timeouts.lease.activated": ("timeouts.lease.expire",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -215,6 +224,7 @@ JOBS: dict[str, Handler] = {
     "support.revocation.sync": Handler(effect=support_revocation_effect),
     "usage.retention.purge": Handler(effect=boundary_effect),
     "interventions.stage.process": Handler(effect=intervention_stage_effect),
+    "timeouts.lease.expire": Handler(effect=timeout_expiry_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

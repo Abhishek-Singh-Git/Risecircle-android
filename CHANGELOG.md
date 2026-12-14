@@ -1,5 +1,9 @@
 # Changelog
 
+## S39 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
+
+Implemented bounded server timeout leases (`backend/app/domains/timeouts/`, `backend/app/jobs/expiry/processor.py`, Alembic migration `s39_001` with `FORCE RLS`, partial unique active `(doer_id, app_package)`, and `SECURITY DEFINER` helpers) and Android isolated `FakeRestrictionAdapter` (`android/app/src/main/kotlin/dev/risecircle/shell/core/restrictions/RestrictionPort.kt`, `RestrictionControllerTest.kt`). Enforces release route exclusion, forbidden-package protection, idempotent `activation_id`, 2/day cap, midnight/grant expiry clamping, and immediate override. Ruff (231 files), mypy strict (184 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S39 evidence](quality/evidence/S39.txt).
+
 ## S38 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
 
 Auto-drafted `D11` (`docs/decisions/D11.md`, pending owner review). Implemented deterministic four-stage intervention state machine (`backend/app/domains/interventions/`, `backend/app/jobs/interventions/processor.py`, Alembic migration `s38_001` with `FORCE RLS`, `contracts/openapi.json`, `tests/integration/interventions/test_interventions_live.py`, and Android `feature/wellbeing/intervention/{InterventionWire,InterventionRepository,InterventionViewModel}.kt`). Enforces synthetic-only inputs before P1, monotonic revision and 10m cooldown (no catch-up burst), per-scope grant checks, episode dismissal, and stale/unknown suppression. Ruff (223 files), mypy strict (177 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S38 evidence](quality/evidence/S38.txt).
