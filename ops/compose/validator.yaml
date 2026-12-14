@@ -1,0 +1,12 @@
+services:
+  media-validator:
+    build:
+      context: ./validator
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid
+    mem_limit: 512m
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true

@@ -41,6 +41,10 @@ class StoragePort(Protocol):
 
     def delete_object(self, *, key: str) -> None: ...
 
+    def get_quarantine_bytes(self, *, key: str) -> bytes | None: ...
+
+    def put_sanitized_bytes(self, *, key: str, data: bytes, content_type: str) -> None: ...
+
 
 class S3StorageAdapter:
     """Boto3 S3-compatible quarantine storage adapter (no public ACL or listing)."""
@@ -122,6 +126,27 @@ class S3StorageAdapter:
                 return
             raise
 
+    def get_quarantine_bytes(self, *, key: str) -> bytes | None:
+        try:
+            resp = self._client.get_object(Bucket=self._bucket, Key=key)
+            data: bytes = resp["Body"].read()
+            return data
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if code in {"404", "NoSuchKey", "NotFound"}:
+                return None
+            raise
+
+    def put_sanitized_bytes(self, *, key: str, data: bytes, content_type: str) -> None:
+        b64 = base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
+        self._client.put_object(
+            Bucket=self._bucket,
+            Key=key,
+            Body=data,
+            ContentType=content_type,
+            ChecksumSHA256=b64,
+        )
+
 
 class InMemoryStorageAdapter:
     """Provider fake enforcing If-None-Match: *, exact length, checksum, and expiry."""
@@ -199,3 +224,14 @@ class InMemoryStorageAdapter:
         if item is None:
             raise FileNotFoundError(key)
         return item[0]
+
+    def get_quarantine_bytes(self, *, key: str) -> bytes | None:
+        item = self._objects.get(key)
+        return item[0] if item is not None else None
+
+    def put_sanitized_bytes(self, *, key: str, data: bytes, content_type: str) -> None:
+        b64 = base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
+        self._objects[key] = (
+            data,
+            ObjectMeta(size=len(data), sha256_b64=b64, content_type=content_type),
+        )

@@ -1,0 +1,12 @@
+S47 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, Pillow/FFmpeg sanitization, lint, typecheck)
+
+Checks executed:
+1. pytest tests/integration/media/test_media_validation_live.py -q -> 1 passed (6.69s)
+   - Real Pillow 13.0.0: JPEG with EXIF/GPS tags sanitized & EXIF stripped, raw quarantine purged + delete_receipts recorded;
+     forged MIME bytes rejected (corrupt_container) and purged.
+   - Real FFmpeg 9.1 / ffprobe: synthetic MP4 at 9.999s (with GPS stripped) -> ready,
+     10.000s -> ready, 10.001s -> rejected (exceeds_duration) and purged.
+   - Unattached asset sweep after 15m expiry purged all 3 unattached sanitized objects.
+2. ruff check & ruff format --check -> All checks passed
+3. mypy app/adapters/media app/domains/media/assets app/jobs/media_validation -> Success: no issues found in 6 source files

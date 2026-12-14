@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     MetaData,
     String,
     Table,
@@ -86,4 +87,50 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         ),
         schema="media",
     )
-    return (media_intents, delete_receipts)
+    media_assets = Table(
+        "media_assets",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "intent_id",
+            UUID(as_uuid=True),
+            ForeignKey("media.media_intents.id", ondelete="CASCADE"),
+            nullable=False,
+            unique=True,
+        ),
+        Column(
+            "owner_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "attempt_id",
+            UUID(as_uuid=True),
+            ForeignKey("challenges.challenge_attempts.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("sanitized_key", Text, nullable=False, unique=True),
+        Column("mime_type", Text, nullable=False),
+        Column("byte_length", BigInteger, nullable=False),
+        Column("width", Integer, nullable=False),
+        Column("height", Integer, nullable=False),
+        Column("duration_ms", Integer, nullable=True),
+        Column("sha256_hex", String(64), nullable=False),
+        Column("expires_at", DateTime(timezone=True), nullable=False),
+        Column("attached_at", DateTime(timezone=True), nullable=True),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        CheckConstraint(
+            "mime_type IN ('image/jpeg', 'image/png', 'video/mp4')",
+            name="ck_media_assets_mime",
+        ),
+        CheckConstraint("byte_length > 0", name="ck_media_assets_bytes"),
+        CheckConstraint("width > 0 AND height > 0", name="ck_media_assets_dims"),
+        CheckConstraint(
+            "duration_ms IS NULL OR (duration_ms > 0 AND duration_ms <= 10000)",
+            name="ck_media_assets_duration",
+        ),
+        Index("ix_media_assets_unattached_exp", "attached_at", "expires_at"),
+        schema="media",
+    )
+    return (media_intents, delete_receipts, media_assets)

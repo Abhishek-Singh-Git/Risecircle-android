@@ -1,5 +1,9 @@
 # Changelog
 
+## S47 - 14 December 2026 - PASS (backend/DB/Pillow/FFmpeg/lint/mypy)
+
+Implemented isolated media inspection and sanitization (`backend/app/adapters/media/{__init__,sanitizer}.py`, `backend/app/domains/media/assets/{__init__,service}.py`, `backend/app/jobs/media_validation/{__init__,processor}.py`, `ops/compose/validator.yaml`, `ops/compose/validator/Dockerfile`, Alembic migration `s47_001` with `FORCE RLS`, pinned `pillow==13.0.0` in `pyproject.toml`/`uv.lock`, and `backend/tests/integration/media/test_media_validation_live.py`). Decodes/re-encodes JPEG/PNG without EXIF/GPS (<=20 MP, <=8 MiB) and MP4 H.264 without metadata/extra streams (<=10.000 s, <=25 MiB), purges raw quarantine objects, and sweeps unattached sanitized assets after 15m. `test_media_validation_live.py`, `ruff`, and `mypy` (6 files) passed locally. See [S47 evidence](quality/evidence/S47.txt).
+
 ## S46 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
 
 Auto-drafted `D15` (`docs/decisions/D15.md`, pending owner review). Implemented private proof quarantine upload authorization (`backend/app/adapters/storage/{__init__,s3}.py`, `backend/app/domains/media/{__init__,schema_v1}.py`, `backend/app/domains/media/intents/{__init__,wire,service,router}.py`, `backend/app/jobs/orphans/{__init__,processor}.py`, `ops/compose/storage.yaml`, Alembic migration `s46_001` with `FORCE RLS` and `media.is_eligible_attempt`, `contracts/`, and `backend/tests/integration/media/test_media_intents_live.py`). Enforces 15m conditional `PUT` (`If-None-Match: *`, `Content-Length`, `x-amz-checksum-sha256`), 5/min + 30/day actor limits, single confirm outside DB lock, quarantine read denial, and orphan sweeps with `delete_receipts`. `test_media_intents_live.py`, `test_wire.py`, `test_registry.py`, `ruff`, and `mypy` (10 files) passed locally. See [S46 evidence](quality/evidence/S46.txt).

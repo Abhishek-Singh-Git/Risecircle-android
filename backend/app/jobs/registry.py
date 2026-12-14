@@ -10,6 +10,7 @@ from app.jobs.challenges.processor import challenge_lifecycle_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
 from app.jobs.interventions.processor import intervention_stage_effect
+from app.jobs.media_validation.processor import media_validation_effect
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
 from app.jobs.notifications.support_sync import support_revocation_effect
@@ -221,6 +222,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "timeouts.lease.activated": ("timeouts.lease.expire",),
     "challenges.invited": ("notifications.inbox.deliver", "devices.push.deliver"),
     "media.validation.requested": ("media.validation.process",),
+    "media.asset.ready": ("notifications.inbox.deliver",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -249,7 +251,7 @@ JOBS: dict[str, Handler] = {
     "timeouts.queue.promote": Handler(effect=timeout_queue_promote_effect),
     "challenges.lifecycle.sync": Handler(effect=challenge_lifecycle_effect),
     "media.orphans.sweep": Handler(effect=media_orphan_effect),
-    "media.validation.process": Handler(effect=media_orphan_effect),
+    "media.validation.process": Handler(effect=media_validation_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}
