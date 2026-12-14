@@ -1,5 +1,9 @@
 # Changelog
 
+## S31 - 14 December 2026 - PARTIAL (backend/E2E checkpoint PASS; Android emulator/Gradle pending owner run)
+
+Added S31 local-days & offline-writes E2E checkpoint (`quality/e2e/growth/test_growth_checkpoint.py`), registered in `backend/pyproject.toml`. Verified `Asia/Kolkata`, `America/New_York`, and `Asia/Kathmandu` local dates, future-date clock-tampering `409` denial, atomic log edit -> streak reconciliation -> feed/history convergence, and cross-owner `404` isolation. Android Gradle/emulator verification pending owner Windows run per `PO-08`. See [S31 evidence](quality/evidence/S31.txt).
+
 ## S30 - 14 December 2026 - PARTIAL (backend verification PASS; Android Gradle pending owner run)
 
 Implemented per-goal closed-day streak reconciliation and kept-day history (`backend/app/domains/goals/streaks/`, `backend/app/jobs/streaks/processor.py`, Alembic migration `s30_001` with `goals.{goal_days,streak_state}` and `FORCE RLS`, `GET /v1/goals/{goal_id}/history`, additive `GoalInstanceView` / `GoalInstanceDto` fields, `contracts/openapi.json`, and `tests/integration/goals/test_streaks_live.py`). Ruff (185 files), mypy strict (144 source files), and 33 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S30 evidence](quality/evidence/S30.txt).

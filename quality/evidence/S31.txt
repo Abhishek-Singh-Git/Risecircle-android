@@ -1,0 +1,12 @@
+S31 - Checkpoint · local days and offline writes
+Status: PARTIAL (backend/E2E checkpoint PASS; Android emulator/Gradle verification pending owner run per PO-08)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests ../quality/e2e/growth`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests ../quality/e2e/growth`): PASS (186 files formatted)
+- `.\backend\.venv\Scripts\pytest.exe -c backend/pyproject.toml quality/e2e/growth/test_growth_checkpoint.py -q`: PASS (1 passed)
+  - Exercised `Asia/Kolkata`, `America/New_York`, and `Asia/Kathmandu` local dates, clock-tampering `409` rejection, atomic log create -> edit -> `streak_reconcile_effect` -> feed/history convergence, and cross-owner `404` isolation.
+
+Pending owner local run:
+- `.\scripts\verify-s02.ps1` (Gradle compilation, Android unit & emulator tests)
