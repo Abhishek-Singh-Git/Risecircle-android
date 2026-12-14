@@ -1,5 +1,11 @@
 # Architecture
 
+## 2026-12-14 | Android authentication and Hilt
+
+`SessionManager(authApi, protectedApi, vault, cleaner, threads)` separates public authentication and refresh (`AuthApi`) from bearer-protected profile and logout calls (`ProtectedAuthApi`). Both interfaces live in `AuthTransport.kt`.
+
+`PushModule`, `SupportModule` and `InterventionsModule` provide the respective Retrofit APIs through Hilt. For CirclesApi, PushApi, SupportApi and InterventionsApi, `sessions.withAuthenticatedCall` supplies the raw access token to the callback. The repository formats `"Bearer $token"` for each request, including retries.
+
 ## PLANNED (from PRD)
 
 `01_PRD_NOTES.md` Part 2 specifies one Android module and a modular Python monolith with separate workers. Android routes and screens send actions to a ViewModel and observe state. Repositories own transport and storage. Backend routers validate schemas and call transaction-owning services, then repositories or narrow ports. See the first column below for planned locations.

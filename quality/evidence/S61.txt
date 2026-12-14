@@ -1,5 +1,5 @@
 S61 Verification Evidence - 2026-12-14
-Status: PARTIAL (Backend/DB/Oracle/Hypothesis/Security/EXPLAIN checkpoint PASS; Android emulator drill pending owner Windows run per PO-08)
+Status: PARTIAL (backend checkpoint PASS, Android compile and unit tests PASS, owner instrumented emulator drill pending)
 
 Implemented:
 - quality/fixtures/scores/canonical_cases.json (10+10+5+180m=40, 4th verified->45, removal->40, missing usage->None, max 60/day)
@@ -12,5 +12,5 @@ Checks executed locally:
 - pytest tests/integration/competition/test_competition_invariants.py ..\quality\e2e\rankings\test_competition_checkpoint.py -q -> 4 passed in ~9s
 - ruff check & ruff format --check & mypy on credits/service.py and S61 tests -> All checks passed
 
-Pending owner-run verification (PO-08):
+2026-12-14 | Windows, PO-08 | Owner-run Android debug compile and JVM unit tests PASS (2m 9s). BUILD SUCCESSFUL.
 .\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest

@@ -1,5 +1,15 @@
 # RiseCircle project charter
 
+## 2026-12-14 | Android conventions
+
+PO-08 assigns builds to the owner. Missing local verification after S13 let incompatible references accumulate until the first full local compile. Record the owner result separately from source delivery.
+
+- `Outcome` variants are `Received`, `Denied`, `Unavailable`, `Unknown`. `SessionState` uses `Restoring`, `SignedOut`, `Authenticated`.
+- Use `originRetrofit(...)`, `sessions.withAuthenticatedCall` and `Problem.name`. Retire `Transport.build`, `callOutcome` and `problem.detail`.
+- `AuthTransport.kt` defines `AuthApi` (`register`, `sendOtp`, `verifyOtp`, `login`, `refresh`, `requestPasswordReset`, `verifyPasswordReset`, `confirmPasswordReset`) and `ProtectedAuthApi` (`logout`, `logoutAll`, `me`). `AuthWire.kt` defines DTOs.
+- Session dependencies include `RefreshVault` (`SessionVault.kt:19`) and `LocalAccountCleaner` (`SessionManager.kt:53`).
+- S23 originally claimed five Kotlin files. `e7d3a3d` included three. `07b7d89` added `PushWire.kt` (PushApi, DTOs, PushModule) and `NotificationChannels.kt` (showVerifiedUpdate). All five compiled and the JVM suite passed.
+
 ## PLANNED (from PRD)
 
 Source: `01_PRD_NOTES.md`, Parts 1 and 4. RiseCircle is an Android app where people set goals, decide how named friends may help, and compete within private circles. The person giving permission keeps control. A circle membership or rotating assignment alone grants no observation rights.
@@ -39,7 +49,7 @@ S01–S08 PRESENT_WITH_RECORDED_EVIDENCE are documented in `IMPLEMENTATION_STATU
 | D17 | Appeal and cleanup | OPEN | None | None identified. First use S53 |
 | D18 | Ranking details | OPEN | None | None identified. First use S56 |
 | D19 | XP, teams and week close | OPEN | None | None identified. First use S56 |
-| D20 | Shared rituals | OPEN | None | None identified. First use S62 |
+| D20 | Shared rituals | APPROVED | docs/decisions/D20.md | Owner approved 2026-12-14 for S62 |
 | D21 | Retention and deletion | APPROVED | [docs/decisions/D21.md](docs/decisions/D21.md) | S10, S63+ |
 | D22 | Operating targets | OPEN | None | None identified. First use S67 |
 | C1 | Thank-you moment | OPEN | None | None identified. First use O1 |

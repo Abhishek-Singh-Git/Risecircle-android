@@ -1,8 +1,8 @@
 S62 Verification Evidence - 2026-12-14
-Status: PARTIAL (Backend/DB/DST/Contracts/Lint/Mypy PASS; Android Gradle/emulator verification pending owner Windows run per PO-08)
+Status: PASS (backend, DST and Android rituals, Android debug compile and JVM unit tests)
 
 Decision Gate:
-- docs/decisions/D20.md ([AUTO-GENERATED DURING AUTONOMOUS MODE - PENDING OWNER REVIEW])
+- docs/decisions/D20.md (APPROVED by owner 2026-12-14, ccbf886 and 67239e6)
 
 Implemented:
 - Migration: backend/migrations/versions/s62_001.py (down_revision=s59_001)
@@ -20,5 +20,5 @@ Checks executed locally:
 - pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -q -> 6 passed
 - ruff check & ruff format --check & mypy on S62 files -> All checks passed
 
-Pending owner-run verification (PO-08):
+2026-12-14 | Windows, PO-08 | Owner-run Android debug compile and JVM unit tests PASS (2m 9s). BUILD SUCCESSFUL.
 .\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest

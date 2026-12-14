@@ -1,5 +1,11 @@
 # Interfaces
 
+## 2026-12-14 | Client alignment at `18dfe5f`
+
+The Android fixes introduced no server API delta. `PushWire.kt` and `PushRepository.kt` use `PUT` and `DELETE /v1/me/devices/{installation}`, `GET /v1/me/notification-preferences` and `GET /v1/inbox`.
+
+S64 exposes `GET /v1/me/deletion-impact`, `POST /v1/me/deletion` and `GET /v1/erasure/receipts/{receipt_token}` on the backend. No Android calls to these three routes were found.
+
 ## PLANNED (from PRD)
 
 `01_PRD_NOTES.md` Part 2 requires /v1, UUIDs, UTC RFC 3339, lower_snake_case, explicit nullability, ISO dates, IANA zones and units. Use `{error:{code,message,request_id,fields}}` and `{items,next_cursor,server_time}` with default 20 and maximum 50. Domain writes use a stable UUID Idempotency-Key. Use ETag and If-Match on versioned changes. Never replay one-use credentials.
@@ -26,7 +32,7 @@ The following API entries are reference requirements from `02_STEP_DIGESTS.md`. 
 | S18 | POST /circles(name,capacity,password) → 201. GET /circles and /circles/{id}. POST /join-requests(name,password) → pending. GET /me/join-requests. DELETE /join-requests/{id}. POST /circles/{id}/rotate-secret. | PRESENT_WITH_RECORDED_EVIDENCE |
 | S19 | GET /circles/{id}/members and /circles/{id}/requests. POST /join-requests/{id}/decision(accept or reject). POST /circles/{id}/leave, /circles/{id}/remove(member_id), /circles/{id}/transfer(successor_id), /circles/{id}/disband. POST /transfers/{id}/accept. GET /me/transfers. | PRESENT_WITH_RECORDED_EVIDENCE |
 | S22 | GET /inbox, POST /inbox/{id}/read, GET/PUT /me/notification-preferences. Return only permitted destinations. | PRESENT_WITH_RECORDED_EVIDENCE |
-| S23 | PUT /me/devices/{installation}(token,platform), DELETE same. Push contains opaque event_id and sync category only. | NOT_STARTED |
+| S23 | PUT /me/devices/{installation}(token,platform), DELETE same. Push contains opaque event_id and sync category only. | IMPLEMENTED |
 | S24 | WSS /v1/events with subscribe/ack/hint. GET /sync?stream=&cursor= → scoped changes or snapshot_required. Auth close 4401/4403. No tokens in URL. | NOT_STARTED |
 | S25 | GET/POST /circles/{id}/messages(text,client_uuid), DELETE /messages/{id}, PUT/DELETE /messages/{id}/reaction(kind). Return message version, safe author, counts. | BLOCKED_BY_OPEN_DECISION |
 | S27 | POST /goals(title,target,unit), GET /goals and /goals/{id}, PATCH and DELETE /goals/{id}, GET /me/today → instances and local_date. | BLOCKED_BY_OPEN_DECISION |
@@ -48,15 +54,15 @@ The following API entries are reference requirements from `02_STEP_DIGESTS.md`. 
 | S53 | POST /attempts/{id}/disputes(statement), GET /disputes/{id}, PUT /disputes/{id}/statement. Private /admin/cases/disputes/{id}/decide(outcome,reason,version). | BLOCKED_BY_OPEN_DECISION |
 | S54 | GET /me/challenges?view=active,pending,resolved or history (one value). Reuse disputes API. Cursor by immutable ordering. | NOT_STARTED |
 | S57 | GET /me/scores/{date}?circle_id= → wins,win_points,usage_available,usage_points nullable,total,version,provisional. Peer board never returns raw usage. | NOT_STARTED |
-| S58 | GET /circles/{id}/rankings?week=&cursor= and /rankings/weeks under circle → rank,score,revision,provisional,week_key. GET /me/progression → XP,badges. | NOT_STARTED |
-| S59 | POST /circles/{id}/teams(format,week,member_ids), GET /me/team-invites, POST /team-invites/{id}/decision, rankings?format=individual,pair or team. | NOT_STARTED |
-| S62 | POST /circles/{id}/rituals, GET /me/rituals, POST /rituals/{id}/decision or /cancel, POST /occurrences/{id}/check-in. | BLOCKED_BY_OPEN_DECISION |
+| S58 | GET /circles/{circle_id}/standings. GET /me/progression → XP,badges. | IMPLEMENTED |
+| S59 | POST /circles/{id}/teams(format,week,member_ids), GET /me/team-invites, POST /team-invites/{id}/decision, rankings?format=individual,pair or team. | IMPLEMENTED |
+| S62 | POST /circles/{id}/rituals, GET /me/rituals, POST /rituals/{id}/decision or /cancel, POST /occurrences/{id}/check-in. | IMPLEMENTED |
 | O1 | POST /support/{id}/thanks → acknowledgment. Duplicate yields same record. | BLOCKED_BY_OPEN_DECISION |
 | O2 | POST /contracts/{id}/voice-uploads and /voice-confirm under contract. Reuse authorized stream machinery with voice purpose only. | BLOCKED_BY_OPEN_DECISION |
 | O3 | GET /goals/{id}/comeback → dates and suggested_target. No official PATCH. | BLOCKED_BY_OPEN_DECISION |
 | O4 | GET /me/recaps/{round}, PUT /recaps/{round}/name-consent for named helper. Return sanitized statistics only. | BLOCKED_BY_OPEN_DECISION |
 | O5 | POST /plans(helper_id,kind), POST /plans/{id}/decision or /cancel, GET /me/plans. | BLOCKED_BY_OPEN_DECISION |
-| S64 | GET /me/deletion-impact → ownership blockers. POST /me/deletion(fresh_auth) → 202 opaque receipt or 409 transfer_required. Reconcile via an expiring high-entropy receipt, no account lookup. | NOT_STARTED |
+| S64 | GET /me/deletion-impact → ownership blockers. POST /me/deletion(fresh_auth) → 202 opaque receipt or 409 transfer_required. Reconcile via an expiring high-entropy receipt, no account lookup. | IMPLEMENTED |
 | S65 | GET /delete-account public information and form. POST /delete-account/request and /delete-account/verify plus confirmed request. GET /v1/erasure-status with receipt in header. | NOT_STARTED |
 | S75 | Activate approved timeout routes plus POST /timeouts/{id}/ack(lease_version,state). Device acknowledgment never awards points or grants authority. | NOT_STARTED |
 

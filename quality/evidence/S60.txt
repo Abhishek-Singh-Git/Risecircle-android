@@ -1,5 +1,5 @@
 S60 Verification Evidence - 2026-12-14
-Status: PARTIAL (Android Compose UI, ViewModel, Repository, Retrofit Wire, Navigation & Unit Test implemented; Gradle build/lint/test pending owner Windows execution per PO-08)
+Status: PASS (rankings UI, Android debug compile and JVM unit tests)
 
 Implemented:
 - android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/RankingsWire.kt (RankingsApi, RankingsModule, DTOs)
@@ -10,5 +10,5 @@ Implemented:
 - android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesScreens.kt (Rankings & Badges button)
 - android/app/src/test/kotlin/dev/risecircle/shell/RankingsViewModelTest.kt
 
-Pending owner-run verification (PO-08):
+2026-12-14 | Windows, PO-08 | Owner-run Android debug compile and JVM unit tests PASS (2m 9s). BUILD SUCCESSFUL.
 .\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest

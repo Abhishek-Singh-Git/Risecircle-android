@@ -1,5 +1,11 @@
 # Security requirements
 
+## 2026-12-14 | Verified privilege and dependency boundaries
+
+- The worker lacks `SELECT` on `identity.principals`. S64 test fix `6fae6d9` checks the tombstone through a fresh admin connection with `SET ROLE rise_owner`. Production privileges remain unchanged.
+- Feature repositories must obtain bearer tokens only through `sessions.withAuthenticatedCall`. Supply `"Bearer $token"` to `@Header("Authorization")` on SupportApi and InterventionsApi. Never install a static or global bearer header.
+- Owner review of the `verification-metadata.xml` additions in `e68685c` found only standard Google/Maven artifacts, including Firebase BOM 34.1.0, Messaging 25.0.0, Data Transport 3.1.9, Play services 18.x, coroutines-play-services 1.10.2 and error_prone_annotations 2.26.0.
+
 ## PLANNED (from PRD)
 
 `01_PRD_NOTES.md` Parts 2 and 4 and `02_STEP_DIGESTS.md` define the following controls.

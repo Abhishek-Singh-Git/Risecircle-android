@@ -1,5 +1,15 @@
 # Verification strategy
 
+## 2026-12-14 | Owner verification on Windows
+
+Owner-run Android debug compile and JVM unit tests PASS (2m 9s). First full Android debug compile and unit run since S13. PO-08 kept Gradle outside the sandbox. The gap in owner runs allowed type drift to go undetected. Record the local result before marking Android verification complete.
+
+```powershell
+.\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+```
+
+`compileDebugKotlin`, `kspDebugKotlin`, `hiltJavaCompileDebug`, `compileDebugUnitTestKotlin` and `testDebugUnitTest` passed. `ChallengesViewModelTest` checks authenticated reload and deadline rejection. `ProofViewModelTest` checks transient byte cleanup and consumed-proof rejection after recreation. S61 still needs the owner-run instrumented emulator drill. Live FCM delivery remains a staging gate.
+
 ## PLANNED (from PRD)
 
 `01_PRD_NOTES.md` Parts 2 and 7 and `02_STEP_DIGESTS.md` require real PostgreSQL and Redis, Kotlin decoding and MockWebServer, emulator and physical devices, S3-compatible fixtures, authorized staging providers, Schemathesis, k6, Maestro, Macrobenchmark, recovery drills and signed release evidence. No execution is implied by a command or scenario below.
@@ -61,7 +71,7 @@ All scenarios below are NOT_STARTED as integrated checkpoints. Planned scenarios
 | S31 | Add a log offline, cross midnight, edit at 24 h, travel and replay schedule. Date correction is explicit. History, feed, checklist and streak agree. | No corresponding suite identified. |
 | S43 | Five helpers, two circles and test-only usage. Revoke mid-queue and dismiss locally. Caps, denial and override survive retries. No real peer data leaves the isolated build. | No corresponding suite identified. |
 | S55 | Validated proof enters review at 10:05 UTC, section sweep runs at 12:00 UTC, review deadline at 22:05 UTC. Sweep preserves the review. A 22:05 vote loses to unanswered timeout under the proposed boundary. Only one result and no archived proof. | No corresponding suite identified. |
-| S61 | Apply the signed-off formula to wins, late appeals, missing usage, pair ties and duplicate jobs. Ledger, weekly ranking and an independently written oracle agree across revisions. | No corresponding suite identified. |
+| S61 | Apply the signed-off formula to wins, late appeals, missing usage, pair ties and duplicate jobs. Ledger, weekly ranking and an independently written oracle agree across revisions. | Backend invariants and competition checkpoint passed. Instrumented emulator drill pending (quality/evidence/S61.txt). |
 | S66 | Delete a multi-role user after transfer with a pending proof upload and old token. Current access ends, affected projections update, receipt waits for purge and the exact tombstone appears. | No corresponding suite identified. |
 | S70–71 | Real staging providers, isolated signed candidate, multi-device delivery, load, PITR, rollback. Recorded provider outcomes, measured objectives, restored erasure barrier and working previous image. | No corresponding suite identified. |
 | S72–75 | Check current distribution rules, evidence, actual device authority and supervised failure tests. Both gates pass with genuine evidence or launch stays blocked. One capability cannot clear the other. | No corresponding suite identified. |

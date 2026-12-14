@@ -1,5 +1,5 @@
 S23 - Deliver and reconcile Android push
-Status: PARTIAL (backend verification PASS in e7d3a3d; Android push layer reconstructed under Option A — compile & unit test verification PENDING owner local run per PO-08)
+Status: PASS (backend and five Kotlin push files, Android debug compile and JVM unit tests)
 Date: 2026-12-14
 
 Backend checks recorded in e7d3a3d (unchanged):
@@ -14,13 +14,13 @@ Backend delivered (e7d3a3d):
 - `backend/app/jobs/push/processor.py`
 - `backend/migrations/versions/s23_001.py`
 
-Android delivered across S23 (e7d3a3d) + Option A remediation (uncompiled in sandbox per PO-08):
+Android delivery correction: e7d3a3d contained three Kotlin files. All five compiled after 07b7d89.
 - Committed in e7d3a3d: `PushRepository.kt`, `PushSyncWorker.kt`, `RiseFirebaseMessagingService.kt`, `AndroidManifest.xml`, `build.gradle.kts`, `libs.versions.toml` (`PushWire.kt` and `NotificationChannels.kt` were missing from e7d3a3d; previous claim that 5 Kotlin files were delivered in e7d3a3d was inaccurate)
-- Delivered now under Option A (uncommitted, uncompiled pending owner run):
+- Completed in 07b7d89:
   - `android/app/src/main/kotlin/dev/risecircle/shell/core/push/PushWire.kt` (`PushApi`, `DeviceBindRequest`, `DeviceBindingResponse`, `NotificationPrefItem`, `PreferencesResponse`, `InboxItem`, `InboxResponse`, `createPushApi`, `PushModule`)
   - `android/app/src/main/kotlin/dev/risecircle/shell/core/push/NotificationChannels.kt` (`NotificationChannels.showVerifiedUpdate`, `ensureChannels`)
   - `android/app/src/main/kotlin/dev/risecircle/shell/core/push/PushRepository.kt` (`Bearer $token` alignment to match `SessionManager.withAuthenticatedCall`)
 
-Pending owner local verification (must pass before committing lockfile/metadata or updating S23/docs):
+2026-12-14 | Windows, PO-08 | Owner-run Android debug compile and JVM unit tests PASS (2m 9s). BUILD SUCCESSFUL.
 - `.\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest`
 - Live FCM delivery deferred to staging gate.
