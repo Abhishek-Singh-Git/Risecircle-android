@@ -101,6 +101,10 @@ def test_shipping_apps_have_no_fixture_or_unclassified_routes(
         ("POST", "/v1/transfers/{offer_id}/accept"),
         ("GET", "/v1/me/transfers"),
         ("POST", "/v1/circles/{circle_id}/disband"),
+        ("GET", "/v1/inbox"),
+        ("POST", "/v1/inbox/{item_id}/read"),
+        ("GET", "/v1/me/notification-preferences"),
+        ("PUT", "/v1/me/notification-preferences"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

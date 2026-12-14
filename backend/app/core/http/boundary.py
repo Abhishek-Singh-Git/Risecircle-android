@@ -83,6 +83,16 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/circles/{circle_id}/disband"): Action(
         "circles.disband", seconds=3600, actor=10, ip=20
     ),
+    ("GET", "/v1/inbox"): Action("notifications.inbox.list", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/inbox/{item_id}/read"): Action(
+        "notifications.inbox.read", seconds=60, actor=120, ip=60
+    ),
+    ("GET", "/v1/me/notification-preferences"): Action(
+        "notifications.prefs.read", seconds=60, actor=120, ip=60
+    ),
+    ("PUT", "/v1/me/notification-preferences"): Action(
+        "notifications.prefs.write", seconds=60, actor=30, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -126,6 +136,12 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             oid = tail.removesuffix("/accept")
             if _UUID_RE.fullmatch(oid):
                 return (method, "/v1/transfers/{offer_id}/accept")
+    elif path.startswith("/v1/inbox/"):
+        tail = path.removeprefix("/v1/inbox/")
+        if tail.endswith("/read"):
+            iid = tail.removesuffix("/read")
+            if _UUID_RE.fullmatch(iid):
+                return (method, "/v1/inbox/{item_id}/read")
     return (method, path)
 
 

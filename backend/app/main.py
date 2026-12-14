@@ -23,6 +23,7 @@ from app.domains.circles.membership.router import router as membership_router
 from app.domains.circles.router import router as circles_router
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
+from app.domains.notifications.router import router as notifications_router
 from app.domains.profile.router import router as profile_router
 from app.domains.safety.router import router as safety_router
 from app.domains.sessions.router import router as sessions_router
@@ -141,6 +142,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(safety_router)
         v1.include_router(circles_router)
         v1.include_router(membership_router)
+        v1.include_router(notifications_router)
         app.include_router(v1)
         attach_contract(app)
     return app

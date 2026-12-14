@@ -41,6 +41,8 @@ S18 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/domains/circles/` and
 
 S19 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/domains/circles/membership/`, `backend/app/core/authorization/circles.py`, `backend/app/jobs/membership/processor.py`, and `backend/migrations/versions/s19_001.py`: `FOR UPDATE` circle-row locking + DB-enforced capacity guard trigger (`trg_membership_capacity_guard`), live-membership authorization checks on every roster/decision/exit/transfer/disband action, atomic single-leader transfer with successor-only acceptance and cancellation on exit, owner exit denial until transfer or disband, and `circles.membership.revoked`/`circles.disbanded` outbox cleanup fanout (`quality/evidence/S19.txt`).
 
+S22 PRESENT_WITH_RECORDED_EVIDENCE applies to `backend/app/domains/notifications/`, `backend/app/jobs/notifications/processor.py`, and `backend/migrations/versions/s22_001.py`: default push off (`push_enabled=false`), recipient local quiet hours (`22:00-08:00`), opaque inbox summaries (no raw chat, proof, usage, OTP, or admin reason), dispatch-time & read-time block filtering (`safety.is_blocked`), owner-only inbox reads/mark-read, and `FORCE RLS` on `notifications.*` (`quality/evidence/S22.txt`).
+
 Secret handling paths only: `backend/app/core/config.py`, `backend/app/core/db/runtime.py`, `backend/app/core/limits/service.py`, `backend/app/adapters/redis/windows.py`, `backend/app/domains/identity/security.py`, `backend/app/core/security/jwt.py`, `backend/app/domains/sessions/security.py`, `ops/compose/compose.yaml`, `.gitignore`. No credential values reproduced. No automated secret scan performed.
 
 ### Risk register

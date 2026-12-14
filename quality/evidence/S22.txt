@@ -1,0 +1,13 @@
+S22 — Create an authorized inbox and delivery preferences
+Date: 2026-12-14
+Status: PASS (backend verification; Android inbox UI deferred per PO-13)
+
+Decision Gate:
+- `D05` (Notifications) auto-drafted per autonomous mode in `docs/decisions/D05.md` and `PROJECT_CONTEXT.md` (pending owner review).
+
+Backend verification (`backend/.venv`):
+- PASS Ruff lint & Ruff format (160 files)
+- PASS mypy strict (159 source files)
+- PASS `tests/integration/notifications/test_notifications_live.py` (2 passed: quiet-hours 22:00-08:00 Asia/Kolkata boundary checks, default push=false preferences across all 5 categories, preference updates, two-worker idempotent event-to-inbox deduplication, owner-only inbox reads & mark-read 404 isolation, bidirectional block suppression at read time, `FORCE RLS` direct table denial)
+- PASS `tests/contracts/test_wire.py` (4 passed: `contracts/openapi.json` parity)
+- PASS `tests/jobs/test_registry.py` (2 passed: `notifications` domain & `notifications.inbox.deliver` registered)

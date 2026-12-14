@@ -24,7 +24,7 @@ S01–S08 PRESENT_WITH_RECORDED_EVIDENCE are documented in `IMPLEMENTATION_STATU
 | D02 | Membership | APPROVED | [docs/decisions/D02.md](docs/decisions/D02.md) | S18+ |
 | D03 | Time and edits | APPROVED | [docs/decisions/D03.md](docs/decisions/D03.md) | S15+ |
 | D04 | Personal growth | OPEN | None | None identified. First use S27 |
-| D05 | Notifications | OPEN | None | None identified. First use S22 |
+| D05 | Notifications | AUTO_DRAFTED | [docs/decisions/D05.md](docs/decisions/D05.md) | S22+ (pending owner review) |
 | D06 | Moderation and restricted contact | APPROVED | [docs/decisions/D06.md](docs/decisions/D06.md) | S17+ |
 | D07 | Group communication | OPEN | None | None identified. First use S25 |
 | D08 | Grants | OPEN | None | None identified. First use S32 |

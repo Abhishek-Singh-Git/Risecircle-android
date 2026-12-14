@@ -13,6 +13,7 @@ from app.domains.circles.membership.schema_v1 import tables as ownership_tables
 from app.domains.circles.schema_v1 import tables as circle_tables
 from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
 from app.domains.identity.schema_v1 import tables as identity_tables
+from app.domains.notifications.schema_v1 import tables as notif_tables
 from app.domains.profile.schema_v1 import tables as profile_tables
 from app.domains.safety.schema_v1 import tables as safety_tables
 from app.domains.sessions.schema_v1 import tables as session_tables
@@ -39,6 +40,8 @@ if "circles.circles" not in metadata.tables:
     circle_tables(metadata)
 if "circles.ownership_offers" not in metadata.tables:
     ownership_tables(metadata)
+if "notifications.inbox_items" not in metadata.tables:
+    notif_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

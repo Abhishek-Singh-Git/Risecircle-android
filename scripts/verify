@@ -38,6 +38,7 @@ SUITES = (
     "tests/integration/circles/test_circles_live.py",
     "tests/integration/circles/test_membership_live.py",
     "tests/integration/identity/test_identity_live.py",
+    "tests/integration/notifications/test_notifications_live.py",
     "tests/integration/profile/test_profile_live.py",
     "tests/integration/recovery/test_recovery_live.py",
     "tests/integration/safety/test_safety_live.py",
