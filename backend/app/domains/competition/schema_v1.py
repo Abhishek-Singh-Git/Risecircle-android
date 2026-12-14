@@ -2,6 +2,7 @@
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     Date,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -37,9 +39,20 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         Column("local_date", Date, nullable=False),
         Column("win_points", Integer, nullable=False, server_default="0"),
         Column("revision", BigInteger, nullable=False, server_default="0"),
+        Column("observation_revision", BigInteger, nullable=False, server_default="0"),
+        Column("usage_available", Boolean, nullable=False, server_default=text("false")),
+        Column("usage_points", Integer, nullable=True),
+        Column("total_points", Integer, nullable=False, server_default="0"),
+        Column("policy_version", Integer, nullable=False, server_default="1"),
+        Column("closed_at", DateTime(timezone=True), nullable=True),
         Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         UniqueConstraint("circle_id", "principal_id", "local_date", name="uq_member_days_key"),
         CheckConstraint("win_points BETWEEN 0 AND 30", name="ck_member_days_win_points"),
+        CheckConstraint(
+            "usage_points IS NULL OR usage_points BETWEEN 0 AND 30",
+            name="ck_member_days_usage_points",
+        ),
+        CheckConstraint("total_points BETWEEN 0 AND 60", name="ck_member_days_total_points"),
         schema="competition",
     )
     counted_attempts = Table(

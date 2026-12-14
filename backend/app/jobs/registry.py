@@ -9,6 +9,7 @@ from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.challenge_cleanup.processor import challenge_cleanup_effect
 from app.jobs.challenges.processor import challenge_lifecycle_effect
 from app.jobs.credit_rebuild.processor import credit_rebuild_effect
+from app.jobs.daily_scores.processor import daily_scores_effect
 from app.jobs.disputes.processor import dispute_escalate_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
@@ -200,7 +201,7 @@ DOMAINS: dict[str, Domain] = {
         retention="competition.retention",
         authorization="competition.authz",
         moderation="competition.moderation",
-        jobs=("competition.credits.rebuild",),
+        jobs=("competition.credits.rebuild", "competition.daily.scores"),
     ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
@@ -285,6 +286,7 @@ JOBS: dict[str, Handler] = {
     "media.purge.sweep": Handler(effect=media_purge_effect),
     "disputes.case.escalate": Handler(effect=dispute_escalate_effect),
     "competition.credits.rebuild": Handler(effect=credit_rebuild_effect),
+    "competition.daily.scores": Handler(effect=daily_scores_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

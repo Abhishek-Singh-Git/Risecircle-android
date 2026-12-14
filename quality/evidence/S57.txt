@@ -1,0 +1,10 @@
+S57 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, contracts, lint, typecheck)
+
+Checks executed:
+1. pytest tests/contracts/test_wire.py tests/jobs/test_registry.py tests/integration/competition/test_daily_scores_live.py -q -> 7 passed (8.48s)
+   - Verified floor(30 * max(0, 21600 - observed_seconds) / 21600) for 0, 180, 360, 500 min -> 30, 15, 0, 0;
+     incomplete / missing / open day -> None (unavailable); stale observation_revision ignored;
+     GET /v1/me/scores/{date}?circle_id=... 403 for non-member and 200 with totals <= 60.
+2. ruff check & ruff format --check -> All checks passed
+3. mypy app/domains/competition/daily app/jobs/daily_scores -> Success: no issues found in 6 source files

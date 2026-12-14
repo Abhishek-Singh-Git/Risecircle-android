@@ -205,6 +205,9 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("PUT", "/v1/disputes/{case_id}/statement"): Action(
         "disputes.statement", seconds=60, actor=20, ip=40
     ),
+    ("GET", "/v1/me/scores/{score_date}"): Action(
+        "competition.daily.read", seconds=60, actor=120, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -261,6 +264,10 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
         tail = path.removeprefix("/v1/me/devices/")
         if tail and "/" not in tail and len(tail) <= 128:
             return (method, "/v1/me/devices/{installation}")
+    elif path.startswith("/v1/me/scores/"):
+        tail = path.removeprefix("/v1/me/scores/")
+        if tail and "/" not in tail and len(tail) <= 16:
+            return (method, "/v1/me/scores/{score_date}")
     elif path.startswith("/v1/messages/"):
         tail = path.removeprefix("/v1/messages/")
         if tail.endswith("/reaction"):

@@ -1,5 +1,9 @@
 # Changelog
 
+## S57 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
+
+Implemented usage bonus calculation and daily score totals (`backend/app/domains/competition/daily/{__init__,wire,service,router}.py`, `backend/app/jobs/daily_scores/{__init__,processor}.py`, Alembic migration `s57_001` adding `observation_revision`, `usage_available`, nullable `usage_points`, `total_points` `0..60`, `policy_version`, and `closed_at`, `contracts/`, and `backend/tests/integration/competition/test_daily_scores_live.py`). Computes `floor(30 * max(0, 21600 - observed_seconds) / 21600)` for complete closed days, keeps incomplete/withheld/open days as `None` (`unavailable`), deduplicates stale observation revisions, and serves `GET /v1/me/scores/{date}?circle_id=...`. `test_daily_scores_live.py`, `test_wire.py`, `test_registry.py`, `ruff`, and `mypy` (6 files) passed locally. See [S57 evidence](quality/evidence/S57.txt).
+
 ## S56 - 14 December 2026 - PASS (backend/DB/credit-projection/lint/mypy)
 
 Auto-drafted `D18` and `D19` (`docs/decisions/D18.md`, `docs/decisions/D19.md`, pending owner review). Implemented best-three daily win projection (10 verified / 5 unreviewed, max 30/day) and lifetime XP/badge progression (`backend/app/domains/competition/{__init__,schema_v1}.py`, `backend/app/domains/competition/credits/{__init__,service}.py`, `backend/app/domains/challenges/hooks/{__init__,service}.py`, `backend/app/jobs/credit_rebuild/{__init__,processor}.py`, Alembic migration `s56_001` with `FORCE RLS`, and `backend/tests/integration/competition/test_credits_live.py`). Rebuilds counted top-3 under member advisory lock, records idempotent `credit_entries` including negative compensation, and updates `xp_balances` + `badge_grants`. `test_credits_live.py`, `test_registry.py`, `ruff`, and `mypy` (8 files) passed locally. See [S56 evidence](quality/evidence/S56.txt).

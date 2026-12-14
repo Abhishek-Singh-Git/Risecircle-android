@@ -1333,6 +1333,68 @@
         "title": "ContractView",
         "type": "object"
       },
+      "DailyScoreView": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "usage_available": {
+            "title": "Usage Available",
+            "type": "boolean"
+          },
+          "usage_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Points"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "win_points": {
+            "title": "Win Points",
+            "type": "integer"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "circle_id",
+          "wins",
+          "win_points",
+          "usage_available",
+          "total",
+          "version",
+          "provisional"
+        ],
+        "title": "DailyScoreView",
+        "type": "object"
+      },
       "DeviceBindRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8887,6 +8949,85 @@
         "summary": "Update Preferences",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/v1/me/scores/{score_date}": {
+      "get": {
+        "operationId": "get_my_scores_v1_me_scores__score_date__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "score_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Score Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyScoreView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get My Scores",
+        "tags": [
+          "competition"
         ]
       }
     },
