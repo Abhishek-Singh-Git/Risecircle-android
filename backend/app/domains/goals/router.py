@@ -11,6 +11,8 @@ from app.core.db.runtime import Database
 from app.core.http.wire import ERRORS
 from app.core.security.context import Actor, authorize
 from app.domains.goals import service
+from app.domains.goals.streaks import service as streaks_service
+from app.domains.goals.streaks.wire import GoalHistoryResponse
 from app.domains.goals.wire import (
     GoalCreateRequest,
     GoalListResponse,
@@ -96,3 +98,17 @@ async def get_me_today(
     actor: Annotated[Actor, Depends(authorize)],
 ) -> TodayResponse:
     return await service.get_today(_database(request), actor=actor)
+
+
+@router.get(
+    "/goals/{goal_id}/history",
+    status_code=200,
+    response_model=GoalHistoryResponse,
+    responses=_GOAL_ERRORS,
+)
+async def get_goal_history(
+    request: Request,
+    goal_id: UUID,
+    actor: Annotated[Actor, Depends(authorize)],
+) -> GoalHistoryResponse:
+    return await streaks_service.get_goal_history(_database(request), actor=actor, goal_id=goal_id)

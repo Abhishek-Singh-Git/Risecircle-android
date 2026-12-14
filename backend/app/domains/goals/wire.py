@@ -58,6 +58,8 @@ class GoalInstanceView(BaseModel):
     unit: GoalUnit
     logged_total: int
     kept: bool
+    current_streak: int = 0
+    projection_version: int = 1
 
 
 class TodayResponse(BaseModel):

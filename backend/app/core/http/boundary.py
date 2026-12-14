@@ -119,6 +119,9 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("GET", "/v1/goals/{goal_id}"): Action("goals.read", seconds=60, actor=120, ip=60),
     ("PATCH", "/v1/goals/{goal_id}"): Action("goals.update", seconds=60, actor=30, ip=60),
     ("DELETE", "/v1/goals/{goal_id}"): Action("goals.delete", seconds=60, actor=30, ip=60),
+    ("GET", "/v1/goals/{goal_id}/history"): Action(
+        "goals.history.read", seconds=60, actor=120, ip=60
+    ),
     ("GET", "/v1/me/today"): Action("goals.today", seconds=60, actor=120, ip=60),
     ("POST", "/v1/goals/{goal_id}/logs"): Action(
         "activity.log.create", seconds=60, actor=60, ip=60
@@ -194,6 +197,10 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             gid = tail.removesuffix("/logs")
             if _UUID_RE.fullmatch(gid):
                 return (method, "/v1/goals/{goal_id}/logs")
+        elif tail.endswith("/history"):
+            gid = tail.removesuffix("/history")
+            if _UUID_RE.fullmatch(gid):
+                return (method, "/v1/goals/{goal_id}/history")
         elif _UUID_RE.fullmatch(tail):
             return (method, "/v1/goals/{goal_id}")
     elif path.startswith("/v1/logs/"):

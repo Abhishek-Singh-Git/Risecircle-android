@@ -86,7 +86,7 @@ async def create_log(
                 version=int(row.version),
                 occurred_at=datetime.now(UTC),
             )
-            await enqueue(session, ev, ("activity.projection.sync",))
+            await enqueue(session, ev, ("activity.projection.sync", "goals.streaks.reconcile"))
     return _to_log_view(row)
 
 
@@ -136,7 +136,7 @@ async def patch_log(
             version=int(row.version),
             occurred_at=datetime.now(UTC),
         )
-        await enqueue(session, ev, ("activity.projection.sync",))
+        await enqueue(session, ev, ("activity.projection.sync", "goals.streaks.reconcile"))
     return _to_log_view(row)
 
 
@@ -171,7 +171,7 @@ async def delete_log(db: Database, *, actor: Actor, log_id: UUID) -> None:
             version=int(row.version),
             occurred_at=datetime.now(UTC),
         )
-        await enqueue(session, ev, ("activity.projection.sync",))
+        await enqueue(session, ev, ("activity.projection.sync", "goals.streaks.reconcile"))
 
 
 async def get_feed(

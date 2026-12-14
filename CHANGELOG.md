@@ -1,5 +1,9 @@
 # Changelog
 
+## S30 - 14 December 2026 - PARTIAL (backend verification PASS; Android Gradle pending owner run)
+
+Implemented per-goal closed-day streak reconciliation and kept-day history (`backend/app/domains/goals/streaks/`, `backend/app/jobs/streaks/processor.py`, Alembic migration `s30_001` with `goals.{goal_days,streak_state}` and `FORCE RLS`, `GET /v1/goals/{goal_id}/history`, additive `GoalInstanceView` / `GoalInstanceDto` fields, `contracts/openapi.json`, and `tests/integration/goals/test_streaks_live.py`). Ruff (185 files), mypy strict (144 source files), and 33 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S30 evidence](quality/evidence/S30.txt).
+
 ## S29 - 14 December 2026 - PARTIAL (Android Gradle/emulator verification pending owner run)
 
 Implemented Android Goals & Today repositories, ViewModels, and WorkManager offline activity log reconciliation (`android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/{GoalsWire,GoalsRepository,GoalsViewModel}.kt`, `feature/today/{TodayWire,PendingLogStore,TodayRepository,TodayViewModel}.kt`). Persists `clientUuid` before first send, purges on logout, and flags `409` server date-rollover conflicts explicitly. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S29 evidence](quality/evidence/S29.txt).

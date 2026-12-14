@@ -15,6 +15,7 @@ from app.domains.circles.membership.schema_v1 import tables as ownership_tables
 from app.domains.circles.schema_v1 import tables as circle_tables
 from app.domains.devices.schema_v1 import tables as device_tables
 from app.domains.goals.schema_v1 import tables as goal_tables
+from app.domains.goals.streaks.schema_v1 import tables as streak_tables
 from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
 from app.domains.identity.schema_v1 import tables as identity_tables
 from app.domains.notifications.schema_v1 import tables as notif_tables
@@ -55,6 +56,8 @@ if "chat.messages" not in metadata.tables:
     chat_tables(metadata)
 if "goals.goals" not in metadata.tables:
     goal_tables(metadata)
+if "goals.goal_days" not in metadata.tables:
+    streak_tables(metadata)
 if "activity.activity_logs" not in metadata.tables:
     activity_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)

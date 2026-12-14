@@ -15,6 +15,7 @@ from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
     session_invalidation_effect,
 )
+from app.jobs.streaks.processor import streak_reconcile_effect
 from app.jobs.sync.processor import sync_stream_effect
 
 
@@ -102,7 +103,7 @@ DOMAINS: dict[str, Domain] = {
         retention="goals.retention",
         authorization="goals.authz",
         moderation="goals.moderation",
-        jobs=("goals.boundary.materialize",),
+        jobs=("goals.boundary.materialize", "goals.streaks.reconcile"),
     ),
     "activity": Domain(
         deletion="activity.deletion",
@@ -135,7 +136,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "notifications.inbox.deliver",
         "devices.push.deliver",
     ),
-    "activity.log.revised": ("activity.projection.sync",),
+    "activity.log.revised": ("activity.projection.sync", "goals.streaks.reconcile"),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -153,6 +154,7 @@ JOBS: dict[str, Handler] = {
     "sync.stream.record": Handler(effect=sync_stream_effect),
     "chat.content.purge": Handler(effect=sync_stream_effect),
     "goals.boundary.materialize": Handler(effect=boundary_effect),
+    "goals.streaks.reconcile": Handler(effect=streak_reconcile_effect),
     "activity.projection.sync": Handler(effect=sync_stream_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}

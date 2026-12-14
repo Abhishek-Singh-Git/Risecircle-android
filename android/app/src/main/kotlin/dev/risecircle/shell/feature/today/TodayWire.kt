@@ -30,7 +30,9 @@ data class GoalInstanceDto(
     @SerialName("target_snapshot") val targetSnapshot: Int,
     val unit: String,
     @SerialName("logged_total") val loggedTotal: Int,
-    val kept: Boolean
+    val kept: Boolean,
+    @SerialName("current_streak") val currentStreak: Int = 0,
+    @SerialName("projection_version") val projectionVersion: Long = 1
 )
 
 @Serializable

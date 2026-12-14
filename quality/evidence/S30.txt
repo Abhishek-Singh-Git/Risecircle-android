@@ -1,0 +1,20 @@
+S30 - Reconcile streaks and kept-day history
+Status: PARTIAL (backend verification PASS; Android DTO extension pending owner Windows Gradle verification per PO-08)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests`): PASS (185 files formatted)
+- Mypy strict (`.\.venv\Scripts\mypy.exe app`): PASS (0 issues in 144 source files)
+- `.\.venv\Scripts\pytest.exe tests/integration/goals/test_streaks_live.py tests/integration/activity/test_activity_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q`: PASS (33 passed)
+
+Backend delivered:
+- `backend/app/domains/goals/streaks/` (`schema_v1.py`, `wire.py`, `service.py`) + `GET /v1/goals/{goal_id}/history` in `goals/router.py`
+- `backend/app/domains/goals/wire.py` (`GoalInstanceView` extended additively with `current_streak` and `projection_version`)
+- `backend/app/jobs/streaks/processor.py` (`streak_reconcile_effect` wired into `activity.log.revised`)
+- `backend/migrations/versions/s30_001.py` (`goals.{goal_days,streak_state}` with `FORCE RLS`, closed-day streak calculation, unfinished-today preservation, and late-correction repair; `down_revision = "s28_001"`)
+- `contracts/openapi.json` updated with `GET /v1/goals/{goal_id}/history`
+- `backend/tests/integration/goals/test_streaks_live.py`
+
+Android delivered (uncompiled in sandbox per PO-08):
+- `android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayWire.kt` (`GoalInstanceDto` extended additively with `currentStreak` and `projectionVersion`)
