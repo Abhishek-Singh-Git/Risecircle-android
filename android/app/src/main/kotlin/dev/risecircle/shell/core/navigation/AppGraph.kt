@@ -30,6 +30,8 @@ import androidx.navigation.toRoute
 import dev.risecircle.shell.feature.circles.CircleDetailScreen
 import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
+import dev.risecircle.shell.feature.recovery.RecoveryController
+import dev.risecircle.shell.feature.recovery.RecoveryScreen
 import dev.risecircle.shell.feature.safety.BlockedListScreen
 import dev.risecircle.shell.feature.safety.SafetyViewModel
 import dev.risecircle.shell.feature.support.SupportJourneyScreen
@@ -54,6 +56,7 @@ interface AppGraph {
 @Serializable internal data class CircleDetail(val circleId: String)
 @Serializable internal data object SafetyBlocks
 @Serializable internal data object SupportJourney
+@Serializable internal data object RecoveryRoute
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -269,6 +272,23 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onDismissToday = supportJourney::dismissForToday,
             onOverrideNow = supportJourney::overrideOfflineImmediately,
             onRevokeGrant = supportJourney::onGrantRevoked,
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<RecoveryRoute> {
+        val recovery = androidx.compose.runtime.remember {
+            RecoveryController(monotonicClockMs = android.os.SystemClock::elapsedRealtime)
+        }
+        val rState by recovery.state.collectAsStateWithLifecycle()
+        val rOffer by recovery.offer.collectAsStateWithLifecycle()
+        RecoveryScreen(
+            state = rState,
+            offer = rOffer,
+            onStartBreathing = { recovery.startBreathing() },
+            onStartFocus = { recovery.startFocus() },
+            onPause = recovery::pause,
+            onCancel = recovery::cancel,
+            onDismissOffer = recovery::dismissOffer,
             onBack = { controller.popBackStack() }
         )
     }

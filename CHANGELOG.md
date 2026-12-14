@@ -1,5 +1,9 @@
 # Changelog
 
+## S42 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
+
+Auto-drafted `D13` (`docs/decisions/D13.md`, pending owner review). Implemented device-private voluntary breathing (5 cycles × 4s inhale / 6s exhale, no holds) and 20-minute focus recovery (`android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/{RecoveryModels,RecoveryStore,RecoveryController,RecoveryScreen}.kt`, `RecoveryRoute` in `AppGraph.kt`, and `RecoveryTest.kt`). Enforces monotonic elapsed timing, at most 1 automatic prompt/day, reboot restart prompt, logout purge, and zero medical claims or scoring. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S42 evidence](quality/evidence/S42.txt).
+
 ## S41 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
 
 Connected the Android accountable support journey (`android/app/src/main/kotlin/dev/risecircle/shell/feature/support/{SupportJourneyViewModel,SupportJourneyScreen}.kt`, `core/navigation/AppGraph.kt`, and `androidTest/SupportJourneyTest.kt`). Displays requested, queued, active, unavailable, dismissed, and ended states, gates synthetic restriction previews behind explicit test-only flags, enforces grant version and duplicate-tap guards, clears volatile peer data on pause, and supports offline-safe immediate manual override against `FakeRestrictionAdapter`. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S41 evidence](quality/evidence/S41.txt).
