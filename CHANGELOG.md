@@ -1,5 +1,9 @@
 # Changelog
 
+## S37 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
+
+Auto-drafted `D12` (`docs/decisions/D12.md`, pending owner review). Implemented bounded helper-authored nudges, internal non-impersonating system reminders, and partner alerts (`backend/app/domains/support/`, `backend/app/jobs/notifications/support_sync.py`, Alembic migration `s37_001` with `FORCE RLS`, `contracts/openapi.json`, `tests/integration/support/test_support_live.py`, and Android `feature/support/{SupportWire,SupportRepository,SupportViewModel}.kt`). Enforces deterministic party-ID locking, atomic sender/target/contract daily counters (5/day sent, 3/day received ceiling, 5/min per target), `Retry-After` on 429, quiet hours, and block/revocation cleanup. Ruff (215 files), mypy strict (170 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S37 evidence](quality/evidence/S37.txt).
+
 ## S36 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
 
 Implemented isolated usage summary ingestion and scoped peer projection (`backend/app/domains/usage/{__init__,schema_v1,wire,service,router}.py`, Alembic migration `s36_001` with `FORCE RLS` and `SECURITY DEFINER` helpers, `quality/fixtures/usage/synthetic_usage_v1.json`, `backend/tests/integration/usage/test_usage_live.py`, and disconnected Android `feature/wellbeing/peer/{PeerUsageModels,PeerUsageViewModel}.kt`). Enforces release route exclusion on the public FastAPI app, monotonic revision checks, hidden-app exclusion in SQL projection, next-local-day source rebind, and policy-denial override. Ruff (208 files), mypy strict (164 source files), and backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S36 evidence](quality/evidence/S36.txt).

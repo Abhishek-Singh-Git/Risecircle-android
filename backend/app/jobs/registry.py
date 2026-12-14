@@ -9,6 +9,7 @@ from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
+from app.jobs.notifications.support_sync import support_revocation_effect
 from app.jobs.partners.processor import partner_rotation_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.revocation.processor import consent_revocation_effect
@@ -128,14 +129,32 @@ DOMAINS: dict[str, Domain] = {
         moderation="partners.moderation",
         jobs=("partners.rotation.sync",),
     ),
+    "support": Domain(
+        deletion="support.deletion",
+        retention="support.retention",
+        authorization="support.authz",
+        moderation="support.moderation",
+        jobs=("support.revocation.sync",),
+    ),
+    "usage": Domain(
+        deletion="usage.deletion",
+        retention="usage.retention",
+        authorization="usage.authz",
+        moderation="usage.moderation",
+        jobs=("usage.retention.purge",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
     "identity.reset_otp.requested": ("email.reset_otp.send",),
     "session.invalidated": ("session.invalidate.fanout",),
     "profile.boundary.scheduled": ("boundary.day.process",),
-    "safety.relationship.blocked": ("safety.block.cleanup", "consent.revocation.sync"),
-    "safety.report.created": ("safety.report.route",),
+    "safety.relationship.blocked": (
+        "safety.block.cleanup",
+        "consent.revocation.sync",
+        "support.revocation.sync",
+    ),
+    "safety.report.created": ("safety.report.route", "support.revocation.sync"),
     "circles.membership.revoked": (
         "circles.membership.cleanup",
         "notifications.inbox.deliver",
@@ -143,6 +162,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "sync.stream.record",
         "consent.revocation.sync",
         "partners.rotation.sync",
+        "support.revocation.sync",
     ),
     "circles.disbanded": (
         "circles.membership.cleanup",
@@ -151,6 +171,11 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "sync.stream.record",
         "consent.revocation.sync",
         "partners.rotation.sync",
+        "support.revocation.sync",
+    ),
+    "support.action.sent": (
+        "notifications.inbox.deliver",
+        "devices.push.deliver",
     ),
     "chat.message.created": (
         "notifications.inbox.deliver",
@@ -178,6 +203,8 @@ JOBS: dict[str, Handler] = {
     "activity.projection.sync": Handler(effect=sync_stream_effect),
     "consent.revocation.sync": Handler(effect=consent_revocation_effect),
     "partners.rotation.sync": Handler(effect=partner_rotation_effect),
+    "support.revocation.sync": Handler(effect=support_revocation_effect),
+    "usage.retention.purge": Handler(effect=boundary_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

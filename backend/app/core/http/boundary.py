@@ -152,6 +152,10 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("GET", "/v1/me/assignments"): Action(
         "partners.assignments.list", seconds=60, actor=120, ip=60
     ),
+    ("POST", "/v1/contracts/{contract_id}/nudges"): Action(
+        "support.nudge.send", seconds=60, actor=30, ip=60
+    ),
+    ("GET", "/v1/me/support"): Action("support.read", seconds=60, actor=120, ip=60),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -233,7 +237,7 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             return (method, "/v1/logs/{log_id}")
     elif path.startswith("/v1/contracts/"):
         tail = path.removeprefix("/v1/contracts/")
-        for suffix in ("/accept", "/decline", "/revoke", "/replace"):
+        for suffix in ("/accept", "/decline", "/revoke", "/replace", "/nudges"):
             if tail.endswith(suffix):
                 cid = tail.removesuffix(suffix)
                 if _UUID_RE.fullmatch(cid):
@@ -251,6 +255,8 @@ def failure(exc: Exception, request_id: UUID) -> JSONResponse:
     response = error(503 if isinstance(exc, TimeoutError) else code, request_id)
     if isinstance(exc, RateLimited):
         response.headers["Retry-After"] = str(exc.seconds)
+    elif isinstance(exc, HTTPException) and exc.headers and "Retry-After" in exc.headers:
+        response.headers["Retry-After"] = exc.headers["Retry-After"]
     return response
 
 

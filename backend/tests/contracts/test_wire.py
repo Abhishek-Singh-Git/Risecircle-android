@@ -84,6 +84,8 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("PUT", "/v1/me/hidden-apps"),
         ("PUT", "/v1/me/availability"),
         ("GET", "/v1/me/assignments"),
+        ("POST", "/v1/contracts/{contract_id}/nudges"),
+        ("GET", "/v1/me/support"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

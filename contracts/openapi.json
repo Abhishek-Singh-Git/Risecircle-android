@@ -2111,6 +2111,83 @@
         "title": "NotificationPrefsResponse",
         "type": "object"
       },
+      "NudgeCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "effect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect Id"
+          },
+          "message": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "version"
+        ],
+        "title": "NudgeCreateRequest",
+        "type": "object"
+      },
+      "NudgeSendResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "format": "uuid",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effect_id": {
+            "format": "uuid",
+            "title": "Effect Id",
+            "type": "string"
+          },
+          "remaining_sender_daily": {
+            "title": "Remaining Sender Daily",
+            "type": "integer"
+          },
+          "remaining_target_daily": {
+            "title": "Remaining Target Daily",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action_id",
+          "effect_id",
+          "contract_id",
+          "remaining_sender_daily",
+          "remaining_target_daily",
+          "created_at"
+        ],
+        "title": "NudgeSendResponse",
+        "type": "object"
+      },
       "OtpSendRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2882,6 +2959,117 @@
           "created_at"
         ],
         "title": "StreamChangeView",
+        "type": "object"
+      },
+      "SupportActionView": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "format": "uuid",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "contract_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effect_id": {
+            "format": "uuid",
+            "title": "Effect Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "nudge",
+              "reminder",
+              "partner_alert"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "local_date": {
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "sender_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Id"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action_id",
+          "effect_id",
+          "kind",
+          "circle_id",
+          "target_id",
+          "message",
+          "local_date",
+          "created_at"
+        ],
+        "title": "SupportActionView",
+        "type": "object"
+      },
+      "SupportListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/SupportActionView"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "remaining_nudge_receive_today": {
+            "title": "Remaining Nudge Receive Today",
+            "type": "integer"
+          },
+          "remaining_nudge_send_today": {
+            "title": "Remaining Nudge Send Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actions",
+          "remaining_nudge_receive_today",
+          "remaining_nudge_send_today"
+        ],
+        "title": "SupportListResponse",
         "type": "object"
       },
       "SyncResponse": {
@@ -4944,6 +5132,85 @@
         ]
       }
     },
+    "/v1/contracts/{contract_id}/nudges": {
+      "post": {
+        "operationId": "post_contract_nudge_v1_contracts__contract_id__nudges_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NudgeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NudgeSendResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Post Contract Nudge",
+        "tags": [
+          "support"
+        ]
+      }
+    },
     "/v1/contracts/{contract_id}/replace": {
       "post": {
         "operationId": "replace_contract_v1_contracts__contract_id__replace_post",
@@ -6725,6 +6992,63 @@
         "summary": "Update Preferences",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/v1/me/support": {
+      "get": {
+        "operationId": "get_my_support_v1_me_support_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get My Support",
+        "tags": [
+          "support"
         ]
       }
     },

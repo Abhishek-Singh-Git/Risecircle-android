@@ -37,6 +37,8 @@ from app.domains.partners.router import router as partners_router
 from app.domains.profile.router import router as profile_router
 from app.domains.safety.router import router as safety_router
 from app.domains.sessions.router import router as sessions_router
+from app.domains.support.router import router as support_router
+from app.domains.support.service import register_support_safety
 from app.domains.sync.router import router as sync_router
 
 type Probe = Callable[[], Coroutine[Any, Any, bool]]
@@ -162,9 +164,11 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(activity_router)
         v1.include_router(consent_router)
         v1.include_router(partners_router)
+        v1.include_router(support_router)
         register_device_invalidation_handler()
         register_realtime_invalidation_handler()
         register_chat_safety()
+        register_support_safety()
         app.include_router(v1)
         app.include_router(realtime_router)
         attach_contract(app)
