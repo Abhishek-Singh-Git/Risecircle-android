@@ -1,5 +1,9 @@
 # Changelog
 
+## S33 - 14 December 2026 - PARTIAL (Android Gradle/emulator verification pending owner run)
+
+Implemented Android doer/helper consent controls (`android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/{ConsentWire,ConsentRepository,ConsentViewModel}.kt`). Enforces default-off scopes, versioned accept/decline/replace with `409` refresh, and expedited WorkManager retry for pending revocations without reporting offline success. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S33 evidence](quality/evidence/S33.txt).
+
 ## S32 - 14 December 2026 - PASS (backend verification)
 
 Auto-drafted `D08` (`docs/decisions/D08.md`, pending owner review). Implemented versioned accountability contracts, 9 default-off scopes, timeout conditions, hidden-app overrides, centralized `evaluate_grant`, and automatic revocation on membership exit/removal or block (`backend/app/domains/consent/`, `backend/app/core/authorization/consent.py`, `backend/app/jobs/revocation/processor.py`, Alembic migration `s32_001` with `FORCE RLS`, `contracts/openapi.json`, and `tests/integration/consent/test_consent_live.py`). Ruff (194 files), mypy strict (152 source files), and 32 backend/DB/contract tests passed locally. See [S32 evidence](quality/evidence/S32.txt).

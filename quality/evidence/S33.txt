@@ -1,0 +1,10 @@
+S33 - Build the doer and helper consent controls
+Status: PARTIAL (Android consent repository, ViewModel, and priority revocation worker implemented; Gradle/emulator verification pending owner run per PO-08)
+Date: 2026-12-14
+
+Delivered (uncompiled in sandbox per PO-08):
+- `android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/` (`ConsentWire.kt`, `ConsentRepository.kt` + `ConsentRevokeWorker`, `ConsentViewModel.kt`)
+  - Default scopes off (`selectedScopes = emptySet()`), stale `409` refresh, local pending revocation ID persistence before remote call with expedited WorkManager retry, and honest offline state.
+
+Pending owner local run:
+- `.\scripts\verify-s02.ps1` (Gradle compilation, lint, JVM unit tests & emulator tests)
