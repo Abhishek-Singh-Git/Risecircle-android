@@ -1,5 +1,9 @@
 # Changelog
 
+## S51 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
+
+Implemented human review settlement and unanswered 12h timeout resolution (`backend/app/domains/challenges/resolution/{__init__,wire,service,router}.py`, Alembic migration `s51_001` with `FORCE RLS`, `challenges.has_confirmed_view`, `challenges.enqueue_media_purge_on_resolve`, `contracts/`, and `backend/tests/integration/challenges/test_resolution_live.py`). Shares `settle_attempt_result` between `POST /v1/attempts/{id}/review` and `settle_due_reviews`, enforces confirmed view before human verdict, gives deadline equality precedence (`>= 12h -> unreviewed_pass`), voids on eligibility loss, and atomically records `result_revisions` + media purge receipts. `test_resolution_live.py`, `test_wire.py`, `ruff`, and `mypy` (4 files) passed locally. See [S51 evidence](quality/evidence/S51.txt).
+
 ## S50 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
 
 Connected Android capture/picker, isolated upload, and transient one-time review (`android/app/src/main/kotlin/dev/risecircle/shell/core/network/upload/ProofUploadClient.kt`, `feature/proof/{ProofWire,ProofRepository,ProofViewModel,ProofScreen}.kt`, `ProofRoute` in `core/navigation/AppGraph.kt`, `ProofViewModelTest.kt`, and `ProofJourneyTest.kt`). Uses separate unauthenticated `ProofUploadClient` with host allowlist and no cache, stores only non-sensitive `intentId`/`viewConsumed` in `SavedStateHandle`, applies `FLAG_SECURE` while viewing with explicit screenshot-limit disclosure, requires explicit tap to open, acknowledges first frame, and clears transient bytes on dispose. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S50 evidence](quality/evidence/S50.txt).

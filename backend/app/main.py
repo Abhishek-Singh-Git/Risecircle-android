@@ -23,6 +23,7 @@ from app.core.limits.service import Admission
 from app.core.realtime.hub import register_realtime_invalidation_handler
 from app.core.realtime.router import router as realtime_router
 from app.domains.activity.router import router as activity_router
+from app.domains.challenges.resolution.router import router as resolution_router
 from app.domains.challenges.router import router as challenges_router
 from app.domains.challenges.service import register_challenge_notifications
 from app.domains.challenges.submissions.router import router as submissions_router
@@ -174,6 +175,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(support_router)
         v1.include_router(interventions_router)
         v1.include_router(challenges_router)
+        v1.include_router(resolution_router)
         v1.include_router(submissions_router)
         v1.include_router(media_intents_router)
         v1.include_router(media_view_router)

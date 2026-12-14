@@ -4,6 +4,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -184,4 +185,61 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         schema="challenges",
     )
 
-    return challenges, challenge_attempts, attempt_history, submissions
+    attempt_results = Table(
+        "attempt_results",
+        metadata,
+        Column(
+            "attempt_id",
+            UUID(as_uuid=True),
+            ForeignKey("challenges.challenge_attempts.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        Column("outcome", Text, nullable=False),
+        Column("reason", Text, nullable=False),
+        Column("source", Text, nullable=False),
+        Column("revision", BigInteger, nullable=False, server_default="1"),
+        Column("qualification_date", Date, nullable=True),
+        Column("resolved_at", DateTime(timezone=True), nullable=False),
+        CheckConstraint(
+            "outcome IN ('passed', 'unreviewed_pass', 'failed', 'voided')",
+            name="ck_attempt_results_outcome",
+        ),
+        CheckConstraint(
+            "source IN ('human_review', 'review_timeout', 'log_rule', "
+            "'system_void', 'appeal_reversal')",
+            name="ck_attempt_results_source",
+        ),
+        schema="challenges",
+    )
+    result_revisions = Table(
+        "result_revisions",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "attempt_id",
+            UUID(as_uuid=True),
+            ForeignKey("challenges.challenge_attempts.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("revision", BigInteger, nullable=False),
+        Column("outcome", Text, nullable=False),
+        Column("reason", Text, nullable=False),
+        Column("source", Text, nullable=False),
+        Column("actor_id", UUID(as_uuid=True), nullable=True),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        UniqueConstraint("attempt_id", "revision", name="uq_result_revisions_attempt_rev"),
+        CheckConstraint(
+            "outcome IN ('passed', 'unreviewed_pass', 'failed', 'voided')",
+            name="ck_result_revisions_outcome",
+        ),
+        schema="challenges",
+    )
+
+    return (
+        challenges,
+        challenge_attempts,
+        attempt_history,
+        submissions,
+        attempt_results,
+        result_revisions,
+    )

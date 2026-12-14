@@ -1,0 +1,11 @@
+S51 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, contracts, lint, typecheck)
+
+Checks executed:
+1. pytest tests/contracts/test_wire.py tests/integration/challenges/test_resolution_live.py -q -> 5 passed (8.23s)
+   - Verified 409 rejection on vote before confirmed first-frame view,
+     200 human pass verdict after confirmed view (outcome=passed, source=human_review),
+     200 late vote at >=12h deadline settling as unreviewed_pass (source=review_timeout),
+     and idempotent settle_due_reviews due job.
+2. ruff check & ruff format --check -> All checks passed
+3. mypy app/domains/challenges/resolution -> Success: no issues found in 4 source files
