@@ -71,6 +71,8 @@ dependencies {
     implementation(libs.hilt.runtime)
     implementation(libs.hilt.compose)
     ksp(libs.hilt.compiler)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     debugImplementation(libs.leakcanary)
 
     testImplementation(libs.junit)

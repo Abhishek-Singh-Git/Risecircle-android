@@ -9,6 +9,7 @@ from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
+from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.safety.processor import safety_block_effect, safety_report_effect
 from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
@@ -74,6 +75,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="notifications.moderation",
         jobs=("notifications.inbox.deliver",),
     ),
+    "devices": Domain(
+        deletion="devices.deletion",
+        retention="devices.retention",
+        authorization="devices.authz",
+        moderation="devices.moderation",
+        jobs=("devices.push.deliver",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -82,8 +90,16 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "profile.boundary.scheduled": ("boundary.day.process",),
     "safety.relationship.blocked": ("safety.block.cleanup",),
     "safety.report.created": ("safety.report.route",),
-    "circles.membership.revoked": ("circles.membership.cleanup", "notifications.inbox.deliver"),
-    "circles.disbanded": ("circles.membership.cleanup", "notifications.inbox.deliver"),
+    "circles.membership.revoked": (
+        "circles.membership.cleanup",
+        "notifications.inbox.deliver",
+        "devices.push.deliver",
+    ),
+    "circles.disbanded": (
+        "circles.membership.cleanup",
+        "notifications.inbox.deliver",
+        "devices.push.deliver",
+    ),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -97,6 +113,7 @@ JOBS: dict[str, Handler] = {
     "safety.report.route": Handler(effect=safety_report_effect),
     "circles.membership.cleanup": Handler(effect=membership_cleanup_effect),
     "notifications.inbox.deliver": Handler(effect=notification_delivery_effect),
+    "devices.push.deliver": Handler(effect=push_delivery_effect, deliver=make_push_deliver()),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

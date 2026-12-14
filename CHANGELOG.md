@@ -1,5 +1,9 @@
 # Changelog
 
+## S23 - 14 December 2026 - PARTIAL (backend verification PASS; Android Gradle/emulator pending owner run)
+
+Implemented push device registration, opaque FCM hint delivery, and Android `core/push` reconciliation (`backend/app/domains/devices/`, `backend/app/adapters/fcm/{port,http_v1}.py`, `backend/app/jobs/push/processor.py`, Alembic migration `s23_001` with `devices.{device_bindings,delivery_attempts}` and `FORCE RLS`, `PUT/DELETE /v1/me/devices/{installation}`, session invalidation unbinding handler, `contracts/openapi.json`, `tests/integration/devices/test_devices_live.py`; Android `core/push/{PushWire,NotificationChannels,PushRepository,PushSyncWorker,RiseFirebaseMessagingService}.kt`, `AndroidManifest.xml`, and `firebase-bom:34.1.0` + `firebase-messaging`). Ruff, mypy strict (110 source files), and 33 backend/DB/contract tests passed locally; Android Gradle `--write-locks` and emulator checks pending owner Windows run per `PO-08`. See [S23 evidence](quality/evidence/S23.txt).
+
 ## S22 - 14 December 2026 - PASS (backend verification)
 
 Auto-drafted `D05` (`docs/decisions/D05.md`, pending owner review). Implemented authorized in-app inbox and category delivery preferences (`backend/app/domains/notifications/`, `backend/app/jobs/notifications/processor.py`, Alembic migration `s22_001` with `notifications.{notification_prefs,inbox_items}` and `FORCE RLS`, `GET /v1/inbox`, `POST /v1/inbox/{item_id}/read`, `GET/PUT /v1/me/notification-preferences`, registered `notifications.inbox.deliver` job, updated `contracts/openapi.json`, and `tests/integration/notifications/test_notifications_live.py`). Ruff (160 files), mypy strict (159 files), and all 8 tests (`test_notifications_live.py`, `test_wire.py`, `test_registry.py`) passed locally. Android inbox UI deferred per `PO-13`. See [S22 evidence](quality/evidence/S22.txt).

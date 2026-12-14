@@ -93,6 +93,10 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("PUT", "/v1/me/notification-preferences"): Action(
         "notifications.prefs.write", seconds=60, actor=30, ip=60
     ),
+    ("PUT", "/v1/me/devices/{installation}"): Action("devices.bind", seconds=60, actor=30, ip=60),
+    ("DELETE", "/v1/me/devices/{installation}"): Action(
+        "devices.unbind", seconds=60, actor=30, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -142,6 +146,10 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             iid = tail.removesuffix("/read")
             if _UUID_RE.fullmatch(iid):
                 return (method, "/v1/inbox/{item_id}/read")
+    elif path.startswith("/v1/me/devices/"):
+        tail = path.removeprefix("/v1/me/devices/")
+        if tail and "/" not in tail and len(tail) <= 128:
+            return (method, "/v1/me/devices/{installation}")
     return (method, path)
 
 

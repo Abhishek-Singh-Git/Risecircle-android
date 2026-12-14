@@ -65,12 +65,19 @@ async def _membership_revoked_audience(
 register_audience_resolver("circles.membership.revoked", _membership_revoked_audience)
 
 
-async def dispatch_event_to_inbox(session: AsyncSession, event: Event) -> int:
-    """Materialize authorized, block-filtered inbox items idempotently for an event."""
+async def resolve_targets(session: AsyncSession, event: Event) -> list[InboxDeliveryTarget]:
+    """Resolve authorized audience targets for an outbox event."""
     resolver = _AUDIENCE_RESOLVERS.get(event.kind)
     if resolver is None:
+        return []
+    return await resolver(session, event)
+
+
+async def dispatch_event_to_inbox(session: AsyncSession, event: Event) -> int:
+    """Materialize authorized, block-filtered inbox items idempotently for an event."""
+    targets = await resolve_targets(session, event)
+    if not targets:
         return 0
-    targets = await resolver(session, event)
     inserted = 0
     now_at = datetime.now(UTC)
     for item in targets:

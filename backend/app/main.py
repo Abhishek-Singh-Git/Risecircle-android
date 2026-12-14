@@ -21,6 +21,8 @@ from app.core.http.wire import Health
 from app.core.limits.service import Admission
 from app.domains.circles.membership.router import router as membership_router
 from app.domains.circles.router import router as circles_router
+from app.domains.devices.events import register_device_invalidation_handler
+from app.domains.devices.router import router as devices_router
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
 from app.domains.notifications.router import router as notifications_router
@@ -143,6 +145,8 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(circles_router)
         v1.include_router(membership_router)
         v1.include_router(notifications_router)
+        v1.include_router(devices_router)
+        register_device_invalidation_handler()
         app.include_router(v1)
         attach_contract(app)
     return app

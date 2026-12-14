@@ -1,0 +1,24 @@
+S23 - Deliver and reconcile Android push
+Status: PARTIAL (backend verification PASS; Android Gradle/emulator verification pending owner run per PO-08)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests`): PASS (146 files formatted)
+- Mypy strict (`.\.venv\Scripts\mypy.exe app`): PASS (0 issues in 110 source files)
+- `.\.venv\Scripts\pytest.exe tests/integration/devices/test_devices_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q`: PASS (33 passed in 20.06s)
+
+Backend delivered:
+- `backend/app/domains/devices/` (`schema_v1.py`, `security.py`, `wire.py`, `service.py`, `router.py`, `events.py`)
+- `backend/app/adapters/fcm/` (`port.py` with `FakeFcmAdapter`, `http_v1.py` with `GoogleFcmHttpV1Adapter` JWT-bearer OAuth2 + FCM HTTP v1)
+- `backend/app/jobs/push/processor.py` (`push_delivery_effect`, `make_push_deliver` with policy recheck, quiet-hours suppression, and UNREGISTERED invalidation)
+- `backend/migrations/versions/s23_001.py` (`devices.{device_bindings,delivery_attempts}` with `FORCE RLS` and `SECURITY DEFINER` routines; `down_revision = "s22_001"`)
+- `contracts/openapi.json` updated with `PUT /v1/me/devices/{installation}` and `DELETE /v1/me/devices/{installation}`
+
+Android delivered (uncompiled in sandbox per PO-08):
+- `android/gradle/libs.versions.toml` + `android/app/build.gradle.kts` (`firebase-bom:34.1.0`, `firebase-messaging`)
+- `android/app/src/main/AndroidManifest.xml` (`POST_NOTIFICATIONS` permission + `RiseFirebaseMessagingService`)
+- `android/app/src/main/kotlin/dev/risecircle/shell/core/push/` (`PushWire.kt`, `NotificationChannels.kt`, `PushRepository.kt`, `PushSyncWorker.kt`, `RiseFirebaseMessagingService.kt`)
+
+Pending owner local run:
+- `.\android\gradlew.bat -p android --write-locks` and `.\scripts\verify-s02.ps1` (and live FCM delivery deferred to staging gate).

@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S22 (`quality/evidence/S22.txt`, backend verification PASS; `D05` auto-drafted pending owner review). S20 and S21 remain `PARTIAL` pending owner-run Windows Android/full verification per `PO-08`. S23 (Deliver and reconcile Android push) is next.
+**Latest verified step** is S22 (`quality/evidence/S22.txt`, backend verification PASS; `D05` auto-drafted pending owner review). S20, S21, and S23 remain `PARTIAL` pending owner-run Windows Android/Gradle/emulator verification per `PO-08`. S24 (Authorize live events and REST recovery) is next.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -38,7 +38,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S20 | Complete circle management on Android | PARTIAL | quality/evidence/S20.txt | Yes (S13, S17, S18, S19) | none | Android UI/ViewModels/Retrofit implemented; Gradle/emulator verification pending owner Windows run per PO-08. |
 | S21 | Checkpoint · role isolation and capacity | PARTIAL | quality/evidence/S21.txt | Yes (S14, S16, S17, S18, S19, S20) | none | Backend/security/E2E checkpoint passed (`test_role_isolation_matrix.py`, `test_roles_capacity_checkpoint.py`); Android/emulator verification pending owner run per PO-08. |
 | S22 | Create an authorized inbox and delivery preferences | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S22.txt | Yes (S06, S15, S17, S19, S21) | D05 (AUTO_DRAFTED) | PASS (backend verification). Android inbox UI deferred per PO-13. |
-| S23 | Deliver and reconcile Android push | NOT_STARTED | none | No (S08, S11, S22) | none | No corresponding delivery identified. |
+| S23 | Deliver and reconcile Android push | PARTIAL | quality/evidence/S23.txt | Yes (S08, S11, S22) | none | Backend/FCM HTTP v1/fake/DB/contracts verified (33 tests, Ruff, mypy); Android `core/push` + Firebase BoM pending owner Windows `--write-locks` & Gradle verification per PO-08. |
 | S24 | Authorize live events and REST recovery | NOT_STARTED | none | No (S06, S07, S11, S19, S22) | none | No corresponding delivery identified. |
 | S25 | Implement circle chat and reactions | BLOCKED_BY_OPEN_DECISION | none | No (S17, S19, S22, S24) | D07 | No corresponding delivery identified. |
 | S26 | Checkpoint · chat, push and reconnect | NOT_STARTED | none | No (S21, S22, S23, S24, S25) | none | No corresponding delivery identified. |

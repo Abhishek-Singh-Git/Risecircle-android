@@ -27,6 +27,7 @@ okhttp = "5.3.2"
 room = "2.8.4"
 datastore = "1.2.1"
 work = "2.11.1"
+firebaseBom = "34.1.0"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -69,3 +70,5 @@ ext-junit = { module = "androidx.test.ext:junit", version.ref = "extJunit" }
 runner = { module = "androidx.test:runner", version.ref = "runner" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
