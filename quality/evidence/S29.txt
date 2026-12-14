@@ -1,0 +1,11 @@
+S29 - Build Today, checklist and offline reconciliation
+Status: PARTIAL (Android repositories, ViewModels, and WorkManager offline reconciliation implemented; Gradle/emulator verification pending owner run per PO-08)
+Date: 2026-12-14
+
+Delivered (uncompiled in sandbox per PO-08):
+- `android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/` (`GoalsWire.kt`, `GoalsRepository.kt`, `GoalsViewModel.kt`)
+- `android/app/src/main/kotlin/dev/risecircle/shell/feature/today/` (`TodayWire.kt`, `PendingLogStore.kt` + `PendingLogSyncWorker`, `TodayRepository.kt`, `TodayViewModel.kt`)
+  - Persists `clientUuid` in session-namespaced `PendingLogStore` before first send, purges on logout, drains in order via WorkManager, and marks `staleDateConflict` on `409` rollover without silently changing local date.
+
+Pending owner local run:
+- `.\scripts\verify-s02.ps1` (Gradle compilation, lint, JVM unit tests & emulator tests)

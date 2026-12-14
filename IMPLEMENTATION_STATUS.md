@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S28 (`quality/evidence/S28.txt`, backend verification PASS). S20, S21, S23, S24, S25, and S26 remain `PARTIAL` pending owner-run Windows Android/Gradle/emulator verification per `PO-08` (`D04`, `D05`, `D07` auto-drafted pending owner review). S29 (Build Today, checklist and offline reconciliation) is next.
+**Latest verified step** is S28 (`quality/evidence/S28.txt`, backend verification PASS). S20, S21, S23, S24, S25, S26, and S29 remain `PARTIAL` pending owner-run Windows Android/Gradle/emulator verification per `PO-08` (`D04`, `D05`, `D07` auto-drafted pending owner review). S30 (Reconcile streaks and kept-day history) is next.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -44,7 +44,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S26 | Checkpoint · chat, push and reconnect | PARTIAL | quality/evidence/S26.txt | Yes (S21, S22, S23, S24, S25) | none | Backend/E2E checkpoint (`quality/e2e/delivery/test_delivery_checkpoint.py`) passed; Android emulator/Gradle verification pending owner Windows run per PO-08; live FCM deferred to staging. |
 | S27 | Model private goals and dated instances | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S27.txt | Yes (S05, S15, S21) | D04 (AUTO_DRAFTED) | PASS (backend verification: 32 tests, Ruff, mypy). Android UI deferred per PO-13. |
 | S28 | Commit and correct activity logs atomically | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S28.txt | Yes (S06, S15, S27) | none | PASS (backend verification: 32 tests, Ruff, mypy). Android Today/offline queue in S29. |
-| S29 | Build Today, checklist and offline reconciliation | NOT_STARTED | none | No (S08, S13, S15, S27, S28) | none | No corresponding delivery identified. |
+| S29 | Build Today, checklist and offline reconciliation | PARTIAL | quality/evidence/S29.txt | Yes (S08, S13, S15, S27, S28) | none | Android `feature/goals` + `feature/today` + `PendingLogStore` + `PendingLogSyncWorker` implemented; Gradle/emulator verification pending owner Windows run per PO-08. |
 | S30 | Reconcile streaks and kept-day history | NOT_STARTED | none | No (S06, S15, S27, S28, S29) | none | No corresponding delivery identified. |
 | S31 | Checkpoint · local days and offline writes | NOT_STARTED | none | No (S15, S26, S27, S28, S29, S30) | none | No corresponding delivery identified. |
 | S32 | Create versioned accountability contracts | BLOCKED_BY_OPEN_DECISION | none | No (S17, S19, S22, S24, S31) | D08 | No corresponding delivery identified. |

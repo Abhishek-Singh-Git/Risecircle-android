@@ -1,5 +1,9 @@
 # Changelog
 
+## S29 - 14 December 2026 - PARTIAL (Android Gradle/emulator verification pending owner run)
+
+Implemented Android Goals & Today repositories, ViewModels, and WorkManager offline activity log reconciliation (`android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/{GoalsWire,GoalsRepository,GoalsViewModel}.kt`, `feature/today/{TodayWire,PendingLogStore,TodayRepository,TodayViewModel}.kt`). Persists `clientUuid` before first send, purges on logout, and flags `409` server date-rollover conflicts explicitly. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S29 evidence](quality/evidence/S29.txt).
+
 ## S28 - 14 December 2026 - PASS (backend verification)
 
 Implemented atomic activity log commit/edit/soft-delete, server-side 24h edit cutoff, privacy deletion after cutoff, in-transaction credit reconciliation hook, and private `/v1/me/feed` (`backend/app/domains/goals/progress/registry.py`, `backend/app/domains/activity/`, Alembic migration `s28_001` with `activity.activity_logs` and `FORCE RLS`, `POST /v1/goals/{goal_id}/logs`, `PATCH/DELETE /v1/logs/{log_id}`, `GET /v1/me/feed`, `contracts/openapi.json`, and `tests/integration/activity/test_activity_live.py`). Ruff (178 files), mypy strict (138 source files), and 32 backend/DB/contract tests passed locally. See [S28 evidence](quality/evidence/S28.txt).
