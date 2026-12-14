@@ -247,14 +247,22 @@ async def _exercise_erasure_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 st2 = await execute_erasure_cascade(session, request_id=req_id)
                 assert st2 == "completed"
 
-                # Verify tombstone & purged tables
-                p_state = (
-                    await session.execute(
-                        text("SELECT state FROM identity.principals WHERE id = :pid"),
-                        {"pid": pid},
-                    )
-                ).scalar_one()
-                assert p_state == "tombstone"
+
+            # Verify tombstone via fresh admin connection (worker role lacks SELECT on principals)
+            with psycopg.connect(
+                host="127.0.0.1",
+                port=pg_port,
+                dbname="rise_test",
+                user="postgres",
+                password=secret,
+                autocommit=True,
+            ) as verify_admin:
+                verify_admin.execute("SET ROLE rise_owner")
+                row = verify_admin.execute(
+                    "SELECT state FROM identity.principals WHERE id = %s", (pid,)
+                ).fetchone()
+                verify_admin.execute("RESET ROLE")
+                assert row is not None and row[0] == "tombstone"
         finally:
             await worker_db.engine.dispose()
 
