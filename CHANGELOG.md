@@ -1,5 +1,9 @@
 # Changelog
 
+## S34 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
+
+Auto-drafted `D09` (`docs/decisions/D09.md`, pending owner review). Implemented helper daily availability opt-in, deterministic accountability partner rotation (max 2 doers per helper per day, least-recent -> lowest-load -> stable member UUID tie-break, doer-local midnight expiry, helper withdrawal reassignment), and withdrawal job hook (`backend/app/domains/partners/`, `backend/app/jobs/partners/processor.py`, Alembic migration `s34_001` with `FORCE RLS`, `contracts/openapi.json`, `tests/integration/partners/test_partners_live.py`, and Android `feature/partners/{PartnersWire,PartnersRepository,PartnersViewModel}.kt`). Ruff (202 files), mypy strict (159 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S34 evidence](quality/evidence/S34.txt).
+
 ## S33 - 14 December 2026 - PARTIAL (Android Gradle/emulator verification pending owner run)
 
 Implemented Android doer/helper consent controls (`android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/{ConsentWire,ConsentRepository,ConsentViewModel}.kt`). Enforces default-off scopes, versioned accept/decline/replace with `409` refresh, and expedited WorkManager retry for pending revocations without reporting offline success. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S33 evidence](quality/evidence/S33.txt).

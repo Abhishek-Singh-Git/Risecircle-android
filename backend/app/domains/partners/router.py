@@ -1,0 +1,65 @@
+"""REST router for partner availability and assignments."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from app.core.db.runtime import Database
+from app.core.http.wire import ERRORS
+from app.core.security.context import Actor, authorize
+from app.domains.partners import service
+from app.domains.partners.wire import (
+    AssignmentListResponse,
+    AvailabilityPutRequest,
+    AvailabilityResponse,
+)
+
+router = APIRouter(tags=["partners"])
+_COMMON_ERRORS = {
+    400: {"$ref": "#/components/responses/malformed"},
+    401: {"$ref": "#/components/responses/unauthorized"},
+    403: {"$ref": "#/components/responses/forbidden"},
+    422: {"$ref": "#/components/responses/invalid"},
+    429: {"$ref": "#/components/responses/rate_limited"},
+    500: {"$ref": "#/components/responses/internal_error"},
+    503: {"$ref": "#/components/responses/unavailable"},
+}
+_PARTNER_ERRORS: dict[int | str, dict[str, Any]] = {
+    code: desc for code, desc in _COMMON_ERRORS.items() if code in ERRORS or code == 429
+}
+
+
+def _database(request: Request) -> Database:
+    db = getattr(request.app.state, "database", None)
+    if not isinstance(db, Database):
+        raise HTTPException(503)
+    return db
+
+
+@router.put(
+    "/me/availability",
+    status_code=200,
+    response_model=AvailabilityResponse,
+    responses=_PARTNER_ERRORS,
+)
+async def put_availability(
+    request: Request,
+    payload: AvailabilityPutRequest,
+    actor: Annotated[Actor, Depends(authorize)],
+) -> AvailabilityResponse:
+    return await service.set_availability(_database(request), actor=actor, payload=payload)
+
+
+@router.get(
+    "/me/assignments",
+    status_code=200,
+    response_model=AssignmentListResponse,
+    responses=_PARTNER_ERRORS,
+)
+async def get_assignments(
+    request: Request,
+    actor: Annotated[Actor, Depends(authorize)],
+) -> AssignmentListResponse:
+    return await service.list_assignments(_database(request), actor=actor)

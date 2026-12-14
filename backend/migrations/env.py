@@ -20,6 +20,7 @@ from app.domains.goals.streaks.schema_v1 import tables as streak_tables
 from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
 from app.domains.identity.schema_v1 import tables as identity_tables
 from app.domains.notifications.schema_v1 import tables as notif_tables
+from app.domains.partners.schema_v1 import tables as partner_tables
 from app.domains.profile.schema_v1 import tables as profile_tables
 from app.domains.safety.schema_v1 import tables as safety_tables
 from app.domains.sessions.schema_v1 import tables as session_tables
@@ -61,6 +62,8 @@ if "goals.goal_days" not in metadata.tables:
     streak_tables(metadata)
 if "consent.contracts" not in metadata.tables:
     consent_tables(metadata)
+if "partners.helper_availability" not in metadata.tables:
+    partner_tables(metadata)
 if "activity.activity_logs" not in metadata.tables:
     activity_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)

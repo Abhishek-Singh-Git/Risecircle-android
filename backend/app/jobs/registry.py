@@ -9,6 +9,7 @@ from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
+from app.jobs.partners.processor import partner_rotation_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.revocation.processor import consent_revocation_effect
 from app.jobs.safety.processor import safety_block_effect, safety_report_effect
@@ -120,6 +121,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="consent.moderation",
         jobs=("consent.revocation.sync",),
     ),
+    "partners": Domain(
+        deletion="partners.deletion",
+        retention="partners.retention",
+        authorization="partners.authz",
+        moderation="partners.moderation",
+        jobs=("partners.rotation.sync",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -134,6 +142,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "devices.push.deliver",
         "sync.stream.record",
         "consent.revocation.sync",
+        "partners.rotation.sync",
     ),
     "circles.disbanded": (
         "circles.membership.cleanup",
@@ -141,6 +150,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "devices.push.deliver",
         "sync.stream.record",
         "consent.revocation.sync",
+        "partners.rotation.sync",
     ),
     "chat.message.created": (
         "notifications.inbox.deliver",
@@ -167,6 +177,7 @@ JOBS: dict[str, Handler] = {
     "goals.streaks.reconcile": Handler(effect=streak_reconcile_effect),
     "activity.projection.sync": Handler(effect=sync_stream_effect),
     "consent.revocation.sync": Handler(effect=consent_revocation_effect),
+    "partners.rotation.sync": Handler(effect=partner_rotation_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

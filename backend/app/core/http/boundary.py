@@ -146,6 +146,12 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
         "consent.contract.replace", seconds=60, actor=30, ip=60
     ),
     ("PUT", "/v1/me/hidden-apps"): Action("consent.hidden_apps.write", seconds=60, actor=30, ip=60),
+    ("PUT", "/v1/me/availability"): Action(
+        "partners.availability.write", seconds=60, actor=30, ip=60
+    ),
+    ("GET", "/v1/me/assignments"): Action(
+        "partners.assignments.list", seconds=60, actor=120, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
