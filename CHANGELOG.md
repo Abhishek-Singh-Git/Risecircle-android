@@ -1,5 +1,9 @@
 # Changelog
 
+## S44 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
+
+Auto-drafted `D14` and `D16` (`docs/decisions/D14.md`, `docs/decisions/D16.md`, pending owner review). Implemented challenges and single-table participation transitions (`backend/app/domains/challenges/{__init__,schema_v1,wire,service,router}.py`, `backend/app/jobs/challenges/{__init__,processor}.py`, Alembic migration `s44_001` with `FORCE RLS` and non-recursive `can_view_challenge`, `contracts/openapi.json`, and `backend/tests/integration/challenges/test_challenges_live.py`). Enforces 18+ circle membership, no self-review (`403`), mode/log_rule validation (`422`), owned goal binding without reviewer disclosure, terminal state guards (`409`), and worker membership-revocation voiding. `test_challenges_live.py`, `ruff`, and `mypy` (7 files) passed locally. Android UI deferred to S45 per `PO-13`. See [S44 evidence](quality/evidence/S44.txt).
+
 ## S43 - 14 December 2026 - PARTIAL (backend/security/E2E checkpoint PASS; P1 & P2 UNRESOLVED; Android Gradle/emulator pending owner run)
 
 Added S43 revocation & accountable support checkpoint (`backend/tests/security/consent/test_consent_security_matrix.py`, `quality/e2e/support/test_support_checkpoint.py`, registered in `backend/pyproject.toml`). Verified scopes × recipient × revocation points (including revocation while queued), hidden-app RLS isolation, partner rotation, 4-stage synthetic intervention, bounded nudges, release OpenAPI route exclusion, and Android manifest audit (`allowBackup=false`, no `QUERY_ALL_PACKAGES`). Explicitly records P1 (live usage telemetry) and P2 (live OS restriction enforcement) as UNRESOLVED; Android emulator verification pending owner Windows run per `PO-08`. See [S43 evidence](quality/evidence/S43.txt).

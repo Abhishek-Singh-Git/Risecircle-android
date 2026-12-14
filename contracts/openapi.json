@@ -398,6 +398,152 @@
         "title": "AssignmentListResponse",
         "type": "object"
       },
+      "AttemptDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "accept",
+              "decline"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "goal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Id"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "AttemptDecisionRequest",
+        "type": "object"
+      },
+      "AttemptView": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "bound_goal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound Goal Id"
+          },
+          "challenge_id": {
+            "format": "uuid",
+            "title": "Challenge Id",
+            "type": "string"
+          },
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "conditions": {
+            "title": "Conditions",
+            "type": "string"
+          },
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "mode": {
+            "enum": [
+              "log_rule",
+              "manual_proof"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "participant_id": {
+            "format": "uuid",
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "reviewer_id": {
+            "format": "uuid",
+            "title": "Reviewer Id",
+            "type": "string"
+          },
+          "stakes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stakes"
+          },
+          "state": {
+            "enum": [
+              "invited",
+              "accepted",
+              "declined",
+              "submitted",
+              "waiting_review",
+              "passed",
+              "unreviewed_pass",
+              "failed",
+              "expired",
+              "voided"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "challenge_id",
+          "circle_id",
+          "participant_id",
+          "reviewer_id",
+          "mode",
+          "state",
+          "version",
+          "conditions",
+          "deadline"
+        ],
+        "title": "AttemptView",
+        "type": "object"
+      },
       "AvailabilityPutRequest": {
         "additionalProperties": false,
         "properties": {
@@ -531,6 +677,153 @@
           "updated_at"
         ],
         "title": "BlockedPrincipalItem",
+        "type": "object"
+      },
+      "ChallengeCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Conditions",
+            "type": "string"
+          },
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "log_rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogRuleSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "enum": [
+              "log_rule",
+              "manual_proof"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "participant_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Participant Ids",
+            "type": "array"
+          },
+          "stakes": {
+            "anyOf": [
+              {
+                "maxLength": 140,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stakes"
+          }
+        },
+        "required": [
+          "conditions",
+          "deadline",
+          "participant_ids",
+          "mode"
+        ],
+        "title": "ChallengeCreateRequest",
+        "type": "object"
+      },
+      "ChallengeListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "challenges": {
+            "items": {
+              "$ref": "#/components/schemas/ChallengeView"
+            },
+            "title": "Challenges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "challenges"
+        ],
+        "title": "ChallengeListResponse",
+        "type": "object"
+      },
+      "ChallengeView": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptView"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "challenge_id": {
+            "format": "uuid",
+            "title": "Challenge Id",
+            "type": "string"
+          },
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "conditions": {
+            "title": "Conditions",
+            "type": "string"
+          },
+          "creator_id": {
+            "format": "uuid",
+            "title": "Creator Id",
+            "type": "string"
+          },
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "log_rule",
+              "manual_proof"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "stakes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stakes"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "circle_id",
+          "creator_id",
+          "conditions",
+          "deadline",
+          "mode",
+          "attempts"
+        ],
+        "title": "ChallengeView",
         "type": "object"
       },
       "CircleCreateRequest": {
@@ -1858,6 +2151,29 @@
           "created_at"
         ],
         "title": "JoinRequestView",
+        "type": "object"
+      },
+      "LogRuleSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "required_unit": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Required Unit",
+            "type": "string"
+          },
+          "target_amount": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Target Amount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "required_unit",
+          "target_amount"
+        ],
+        "title": "LogRuleSpec",
         "type": "object"
       },
       "LoginRequest": {
@@ -3423,6 +3739,154 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/attempts/{attempt_id}": {
+      "get": {
+        "operationId": "get_attempt_v1_attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Attempt",
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
+    "/v1/attempts/{attempt_id}/decision": {
+      "post": {
+        "operationId": "post_decide_attempt_v1_attempts__attempt_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttemptDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Post Decide Attempt",
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "operationId": "login_v1_auth_login_post",
@@ -4259,6 +4723,85 @@
         "summary": "Get Circle",
         "tags": [
           "circles"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/challenges": {
+      "post": {
+        "operationId": "post_create_challenge_v1_circles__circle_id__challenges_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Post Create Challenge",
+        "tags": [
+          "challenges"
         ]
       }
     },
@@ -6661,6 +7204,63 @@
         "summary": "Put Availability",
         "tags": [
           "partners"
+        ]
+      }
+    },
+    "/v1/me/challenges": {
+      "get": {
+        "operationId": "get_my_challenges_v1_me_challenges_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get My Challenges",
+        "tags": [
+          "challenges"
         ]
       }
     },

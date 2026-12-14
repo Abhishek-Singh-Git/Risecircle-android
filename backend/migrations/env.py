@@ -6,6 +6,7 @@ from sqlalchemy.pool import NullPool
 
 from app.admin.schema_v1 import tables as admin_tables
 from app.domains.activity.schema_v1 import tables as activity_tables
+from app.domains.challenges.schema_v1 import tables as challenges_tables
 from app.domains.chat.schema_v1 import tables as chat_tables
 from app.core.db.runtime import database_url, metadata
 from app.core.limits.schema_v1 import buckets
@@ -81,6 +82,8 @@ if "timeouts.timeout_leases" not in metadata.tables:
     timeouts_tables(metadata)
 if "timeouts.timeout_queue" not in metadata.tables:
     timeout_queue_tables(metadata)
+if "challenges.challenges" not in metadata.tables:
+    challenges_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

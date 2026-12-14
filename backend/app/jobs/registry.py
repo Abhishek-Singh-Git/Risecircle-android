@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
+from app.jobs.challenges.processor import challenge_lifecycle_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
 from app.jobs.interventions.processor import intervention_stage_effect
@@ -160,6 +161,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="timeouts.moderation",
         jobs=("timeouts.lease.expire", "timeouts.queue.promote"),
     ),
+    "challenges": Domain(
+        deletion="challenges.deletion",
+        retention="challenges.retention",
+        authorization="challenges.authz",
+        moderation="challenges.moderation",
+        jobs=("challenges.lifecycle.sync",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -180,6 +188,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "consent.revocation.sync",
         "partners.rotation.sync",
         "support.revocation.sync",
+        "challenges.lifecycle.sync",
     ),
     "circles.disbanded": (
         "circles.membership.cleanup",
@@ -189,6 +198,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "consent.revocation.sync",
         "partners.rotation.sync",
         "support.revocation.sync",
+        "challenges.lifecycle.sync",
     ),
     "support.action.sent": (
         "notifications.inbox.deliver",
@@ -201,6 +211,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "activity.log.revised": ("activity.projection.sync", "goals.streaks.reconcile"),
     "interventions.stage.evaluated": ("interventions.stage.process",),
     "timeouts.lease.activated": ("timeouts.lease.expire",),
+    "challenges.invited": ("notifications.inbox.deliver", "devices.push.deliver"),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -227,6 +238,7 @@ JOBS: dict[str, Handler] = {
     "interventions.stage.process": Handler(effect=intervention_stage_effect),
     "timeouts.lease.expire": Handler(effect=timeout_expiry_effect),
     "timeouts.queue.promote": Handler(effect=timeout_queue_promote_effect),
+    "challenges.lifecycle.sync": Handler(effect=challenge_lifecycle_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

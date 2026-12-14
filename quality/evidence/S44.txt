@@ -1,0 +1,16 @@
+S44 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, contracts, lint, typecheck)
+
+Gates:
+- D14 (AUTO-DRAFTED): docs/decisions/D14.md
+- D16 (AUTO-DRAFTED): docs/decisions/D16.md
+
+Checks executed after final edit:
+1. pytest tests/integration/challenges/test_challenges_live.py -q -> 1 passed (7.81s)
+   - Verified 403 self-review rejection, 422 log_rule/manual_proof mismatch, 201 challenge creation,
+     200 participant accept with owned goal_id, 200 decline + 409 terminal re-entry rejection,
+     200 reviewer read with private bound_goal_id withheld (None), and worker membership revocation voiding.
+2. ruff check app/domains/challenges app/jobs/challenges tests/integration/challenges migrations/versions/s44_001.py -> All checks passed!
+3. ruff format --check app/domains/challenges app/jobs/challenges tests/integration/challenges migrations/versions/s44_001.py -> 9 files already formatted
+4. mypy app/domains/challenges app/jobs/challenges -> Success: no issues found in 7 source files
+5. Prior S44 checks: test_database.py (alembic head s44_001) PASS; contracts/openapi.json updated.

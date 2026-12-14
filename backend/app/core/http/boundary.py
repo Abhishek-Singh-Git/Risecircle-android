@@ -162,6 +162,16 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/episodes/{episode_id}/dismiss"): Action(
         "interventions.episode.dismiss", seconds=60, actor=30, ip=60
     ),
+    ("POST", "/v1/circles/{circle_id}/challenges"): Action(
+        "challenges.create", seconds=60, actor=30, ip=60
+    ),
+    ("GET", "/v1/me/challenges"): Action("challenges.list", seconds=60, actor=120, ip=60),
+    ("GET", "/v1/attempts/{attempt_id}"): Action(
+        "challenges.attempt.read", seconds=60, actor=120, ip=60
+    ),
+    ("POST", "/v1/attempts/{attempt_id}/decision"): Action(
+        "challenges.decide", seconds=60, actor=30, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -186,6 +196,7 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             "/disband",
             "/messages",
             "/contracts",
+            "/challenges",
         ):
             if tail.endswith(suffix):
                 cid = tail.removesuffix(suffix)
@@ -254,6 +265,14 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             eid = tail.removesuffix("/dismiss")
             if _UUID_RE.fullmatch(eid):
                 return (method, "/v1/episodes/{episode_id}/dismiss")
+    elif path.startswith("/v1/attempts/"):
+        tail = path.removeprefix("/v1/attempts/")
+        if tail.endswith("/decision"):
+            aid = tail.removesuffix("/decision")
+            if _UUID_RE.fullmatch(aid):
+                return (method, "/v1/attempts/{attempt_id}/decision")
+        elif _UUID_RE.fullmatch(tail):
+            return (method, "/v1/attempts/{attempt_id}")
     return (method, path)
 
 
