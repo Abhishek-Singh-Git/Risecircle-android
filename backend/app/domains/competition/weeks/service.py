@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -11,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.runtime import Database
 from app.core.security.context import Actor, scoped
+from app.domains.competition.teams.service import recompute_format_standings
+from app.domains.competition.teams.wire import TeamStandingEntryView
 from app.domains.competition.weeks.wire import (
     BadgeGrantView,
     ProgressionView,
@@ -101,6 +104,16 @@ async def recompute_week_standings(
             },
         )
 
+    await recompute_format_standings(
+        session,
+        circle_id=circle_id,
+        week_id=week_id,
+        week_start=week_start,
+        revision=new_rev,
+        provisional=provisional,
+        as_of=ts,
+    )
+
     await session.execute(
         text(
             "UPDATE competition.competition_weeks "
@@ -119,6 +132,7 @@ async def get_circle_rankings(
     actor: Actor,
     circle_id: UUID,
     week_start: date | None = None,
+    fmt: Literal["individual", "pair", "team"] = "individual",
 ) -> RankingsResponse:
     target_ws = monday_for(week_start or datetime.now(UTC).date())
     async with scoped(db, actor, "competition.rankings.read", circle_id) as session:
@@ -148,7 +162,46 @@ async def get_circle_rankings(
                 week_key=iso_week_key(target_ws),
                 revision=0,
                 provisional=True,
+                format=fmt,
                 entries=[],
+                team_entries=[],
+            )
+
+        if fmt in ("pair", "team"):
+            team_rows = (
+                await session.execute(
+                    text(
+                        "SELECT ts.roster_id, wr.team_id, t.name AS team_name, "
+                        "       ts.rank, ts.display_score, ts.numerator, ts.denominator "
+                        "FROM competition.team_standings ts "
+                        "JOIN competition.week_rosters wr ON wr.id = ts.roster_id "
+                        "JOIN competition.teams t ON t.id = wr.team_id "
+                        "WHERE ts.week_id = :wid AND ts.revision = :rev AND ts.format = :fmt "
+                        "ORDER BY ts.rank ASC, ts.roster_id ASC"
+                    ),
+                    {"wid": UUID(str(week.id)), "rev": int(week.revision), "fmt": fmt},
+                )
+            ).all()
+            return RankingsResponse(
+                circle_id=circle_id,
+                week_start=week.week_start,
+                week_key=str(week.week_key),
+                revision=int(week.revision),
+                provisional=bool(week.provisional),
+                format=fmt,
+                entries=[],
+                team_entries=[
+                    TeamStandingEntryView(
+                        roster_id=UUID(str(r.roster_id)),
+                        team_id=UUID(str(r.team_id)),
+                        team_name=r.team_name,
+                        rank=int(r.rank),
+                        display_score=float(r.display_score),
+                        numerator=int(r.numerator),
+                        denominator=int(r.denominator),
+                    )
+                    for r in team_rows
+                ],
             )
 
         rows = (
@@ -169,6 +222,7 @@ async def get_circle_rankings(
             week_key=str(week.week_key),
             revision=int(week.revision),
             provisional=bool(week.provisional),
+            format="individual",
             entries=[
                 StandingEntryView(
                     principal_id=UUID(str(r.principal_id)),
@@ -177,6 +231,7 @@ async def get_circle_rankings(
                 )
                 for r in rows
             ],
+            team_entries=[],
         )
 
 

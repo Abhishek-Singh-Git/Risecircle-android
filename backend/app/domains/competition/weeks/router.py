@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -53,9 +53,14 @@ async def get_circle_rankings(
     circle_id: UUID,
     actor: Annotated[Actor, Depends(authorize)],
     week: Annotated[date | None, Query()] = None,
+    format: Annotated[Literal["individual", "pair", "team"], Query()] = "individual",
 ) -> RankingsResponse:
     return await service.get_circle_rankings(
-        _database(request), actor=actor, circle_id=circle_id, week_start=week
+        _database(request),
+        actor=actor,
+        circle_id=circle_id,
+        week_start=week,
+        fmt=format,
     )
 
 

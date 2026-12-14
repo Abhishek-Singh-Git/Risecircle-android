@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domains.competition.teams.wire import TeamStandingEntryView
 
 
 class StandingEntryView(BaseModel):
@@ -24,7 +27,9 @@ class RankingsResponse(BaseModel):
     week_key: str
     revision: int
     provisional: bool
+    format: Literal["individual", "pair", "team"] = "individual"
     entries: list[StandingEntryView]
+    team_entries: list[TeamStandingEntryView] = Field(default_factory=list)
 
 
 class WeekSummaryView(BaseModel):

@@ -1,0 +1,20 @@
+S59 Verification Evidence - 2026-12-14
+Status: PASS (backend/DB/contracts/lint/mypy)
+
+Implemented:
+- Migration: backend/migrations/versions/s59_001.py (down_revision=s58_001)
+  - competition.teams, competition.week_rosters, competition.team_invites, competition.roster_members (UNIQUE circle_id, week_start, principal_id), competition.team_standings (FORCE RLS)
+  - SECURITY DEFINER competition.fetch_roster_member_scores
+- Domain: backend/app/domains/competition/teams/{__init__,wire,service,router}.py
+  - Consent-based pair/team formation (no silent enrollment, cross-circle & blocked-pair rejection)
+  - Row-locked invite acceptance with double-enrollment 409 guard
+  - Exact rational sum/count (Fraction) ranking comparison, display-only rounding, locked_denominator preserved on withdrawal while removing withdrawn member points
+  - Endpoints: POST /v1/circles/{circle_id}/teams, GET /v1/me/team-invites, POST /v1/team-invites/{invite_id}/decision, GET /v1/circles/{circle_id}/rankings?format=individual|pair|team
+- Jobs: backend/app/jobs/rosters/{__init__,processor}.py registered in app/jobs/registry.py
+- Contracts: regenerated contracts/ (OpenAPI, wire, version)
+
+Checks executed locally:
+- pytest tests/integration/competition/test_teams_live.py -q -> 1 passed in 9.15s
+- pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -q -> 6 passed
+- ruff check & ruff format --check on all S59 files -> All checks passed
+- mypy app/domains/competition/teams app/domains/competition/weeks app/jobs/rosters -> Success: no issues found in 10 source files

@@ -1353,6 +1353,53 @@
         "title": "ContractView",
         "type": "object"
       },
+      "CreateTeamRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "pair",
+              "team"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "member_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Member Ids",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "week",
+          "member_ids"
+        ],
+        "title": "CreateTeamRequest",
+        "type": "object"
+      },
       "DailyScoreView": {
         "additionalProperties": false,
         "properties": {
@@ -3300,6 +3347,16 @@
             "title": "Entries",
             "type": "array"
           },
+          "format": {
+            "default": "individual",
+            "enum": [
+              "individual",
+              "pair",
+              "team"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
           "provisional": {
             "title": "Provisional",
             "type": "boolean"
@@ -3307,6 +3364,13 @@
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "team_entries": {
+            "items": {
+              "$ref": "#/components/schemas/TeamStandingEntryView"
+            },
+            "title": "Team Entries",
+            "type": "array"
           },
           "week_key": {
             "title": "Week Key",
@@ -4014,6 +4078,270 @@
           "next_cursor"
         ],
         "title": "SyncResponse",
+        "type": "object"
+      },
+      "TeamInviteDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "decline"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "TeamInviteDecisionRequest",
+        "type": "object"
+      },
+      "TeamInviteView": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "format": {
+            "enum": [
+              "pair",
+              "team"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "inviter_id": {
+            "format": "uuid",
+            "title": "Inviter Id",
+            "type": "string"
+          },
+          "roster_id": {
+            "format": "uuid",
+            "title": "Roster Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "roster_id",
+          "team_id",
+          "circle_id",
+          "week_start",
+          "format",
+          "team_name",
+          "inviter_id",
+          "status",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "TeamInviteView",
+        "type": "object"
+      },
+      "TeamInvitesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/TeamInviteView"
+            },
+            "title": "Invites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "invites"
+        ],
+        "title": "TeamInvitesResponse",
+        "type": "object"
+      },
+      "TeamRosterView": {
+        "additionalProperties": false,
+        "properties": {
+          "active_member_count": {
+            "title": "Active Member Count",
+            "type": "integer"
+          },
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "pair",
+              "team"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "locked_denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Denominator"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pending_invite_count": {
+            "title": "Pending Invite Count",
+            "type": "integer"
+          },
+          "roster_id": {
+            "format": "uuid",
+            "title": "Roster Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_size": {
+            "title": "Target Size",
+            "type": "integer"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "roster_id",
+          "circle_id",
+          "week_start",
+          "format",
+          "name",
+          "target_size",
+          "locked_denominator",
+          "status",
+          "active_member_count",
+          "pending_invite_count"
+        ],
+        "title": "TeamRosterView",
+        "type": "object"
+      },
+      "TeamStandingEntryView": {
+        "additionalProperties": false,
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "display_score": {
+            "title": "Display Score",
+            "type": "number"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "roster_id": {
+            "format": "uuid",
+            "title": "Roster Id",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          }
+        },
+        "required": [
+          "roster_id",
+          "team_id",
+          "team_name",
+          "rank",
+          "display_score",
+          "numerator",
+          "denominator"
+        ],
+        "title": "TeamStandingEntryView",
         "type": "object"
       },
       "TimeoutConditions": {
@@ -6427,6 +6755,21 @@
               ],
               "title": "Week"
             }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "individual",
+              "enum": [
+                "individual",
+                "pair",
+                "team"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6792,6 +7135,85 @@
         "summary": "Rotate Circle Secret",
         "tags": [
           "circles"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/teams": {
+      "post": {
+        "operationId": "create_team_v1_circles__circle_id__teams_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamRosterView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Team",
+        "tags": [
+          "competition"
         ]
       }
     },
@@ -9463,6 +9885,63 @@
         ]
       }
     },
+    "/v1/me/team-invites": {
+      "get": {
+        "operationId": "list_my_team_invites_v1_me_team_invites_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamInvitesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List My Team Invites",
+        "tags": [
+          "competition"
+        ]
+      }
+    },
     "/v1/me/today": {
       "get": {
         "operationId": "get_me_today_v1_me_today_get",
@@ -10004,6 +10483,85 @@
         "summary": "Get Sync",
         "tags": [
           "sync"
+        ]
+      }
+    },
+    "/v1/team-invites/{invite_id}/decision": {
+      "post": {
+        "operationId": "decide_team_invite_v1_team_invites__invite_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInviteDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamInviteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Decide Team Invite",
+        "tags": [
+          "competition"
         ]
       }
     },

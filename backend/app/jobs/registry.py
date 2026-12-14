@@ -25,6 +25,7 @@ from app.jobs.purge.processor import media_purge_effect
 from app.jobs.review_deadlines.processor import review_due_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.revocation.processor import consent_revocation_effect
+from app.jobs.rosters.processor import rosters_lock_effect
 from app.jobs.safety.processor import safety_block_effect, safety_report_effect
 from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
@@ -202,7 +203,12 @@ DOMAINS: dict[str, Domain] = {
         retention="competition.retention",
         authorization="competition.authz",
         moderation="competition.moderation",
-        jobs=("competition.credits.rebuild", "competition.daily.scores", "competition.week.close"),
+        jobs=(
+            "competition.credits.rebuild",
+            "competition.daily.scores",
+            "competition.week.close",
+            "competition.rosters.lock",
+        ),
     ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
@@ -289,6 +295,7 @@ JOBS: dict[str, Handler] = {
     "competition.credits.rebuild": Handler(effect=credit_rebuild_effect),
     "competition.daily.scores": Handler(effect=daily_scores_effect),
     "competition.week.close": Handler(effect=week_close_effect),
+    "competition.rosters.lock": Handler(effect=rosters_lock_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}
