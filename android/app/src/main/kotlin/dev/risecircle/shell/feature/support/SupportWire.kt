@@ -1,9 +1,20 @@
 package dev.risecircle.shell.feature.support
 
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dev.risecircle.shell.core.network.TestTransportTrust
+import dev.risecircle.shell.core.network.originRetrofit
+import javax.inject.Singleton
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 
@@ -48,10 +59,38 @@ data class SupportListResponseDto(
 interface SupportApi {
     @POST("/v1/contracts/{contractId}/nudges")
     suspend fun sendNudge(
+        @Header("Authorization") authorization: String,
         @Path("contractId") contractId: String,
         @Body body: NudgeCreateDto
-    ): NudgeSendResponseDto
+    ): Response<NudgeSendResponseDto>
 
     @GET("/v1/me/support")
-    suspend fun listSupport(): SupportListResponseDto
+    suspend fun listSupport(
+        @Header("Authorization") authorization: String
+    ): Response<SupportListResponseDto>
+}
+
+internal fun createSupportApi(
+    origin: HttpUrl,
+    allowTestLoopback: Boolean = false,
+    testTrust: TestTransportTrust? = null
+): SupportApi {
+    val loopback = origin.host == "127.0.0.1" || origin.host == "localhost"
+    require(origin.isHttps || allowTestLoopback && loopback)
+    if (testTrust != null) {
+        require(allowTestLoopback && origin.isHttps && loopback)
+    }
+    return originRetrofit(origin, transfer = false, testTrust = testTrust, authHeader = null)
+        .create(SupportApi::class.java)
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object SupportModule {
+    private val defaultOrigin = "https://127.0.0.1:8443".toHttpUrl()
+
+    @Provides
+    @Singleton
+    fun provideSupportApi(): SupportApi =
+        createSupportApi(defaultOrigin, allowTestLoopback = true)
 }

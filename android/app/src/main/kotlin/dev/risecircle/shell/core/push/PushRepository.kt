@@ -58,8 +58,8 @@ class PushRepository @Inject constructor(
                 nm?.cancelAll()
             }
         }
-        val outcome = sessions.withAuthenticatedCall { bearer ->
-            api.bindDevice(bearer, inst, DeviceBindRequest(token = token))
+        val outcome = sessions.withAuthenticatedCall { accessToken ->
+            api.bindDevice("Bearer $accessToken", inst, DeviceBindRequest(token = token))
         }
         if (outcome is Outcome.Received) {
             withContext(dispatchers.io) {
@@ -74,8 +74,8 @@ class PushRepository @Inject constructor(
 
     suspend fun unbindCurrentDevice(): Outcome<Unit> {
         val inst = installationId()
-        val outcome = sessions.withAuthenticatedCall { bearer ->
-            api.unbindDevice(bearer, inst)
+        val outcome = sessions.withAuthenticatedCall { token ->
+            api.unbindDevice("Bearer $token", inst)
         }
         withContext(dispatchers.io) {
             context.pushPrefs.edit { prefs ->
@@ -92,11 +92,11 @@ class PushRepository @Inject constructor(
         if (sessions.state.value !is SessionState.Authenticated) {
             return true
         }
-        val prefsOutcome = sessions.withAuthenticatedCall { bearer ->
-            api.getPreferences(bearer)
+        val prefsOutcome = sessions.withAuthenticatedCall { token ->
+            api.getPreferences("Bearer $token")
         }
-        val inboxOutcome = sessions.withAuthenticatedCall { bearer ->
-            api.listInbox(bearer, limit = 20)
+        val inboxOutcome = sessions.withAuthenticatedCall { token ->
+            api.listInbox("Bearer $token", limit = 20)
         }
         if (prefsOutcome is Outcome.Unavailable || inboxOutcome is Outcome.Unavailable) {
             return false
