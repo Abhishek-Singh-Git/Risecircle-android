@@ -34,6 +34,7 @@ from app.domains.circles.router import router as circles_router
 from app.domains.competition.daily.router import router as daily_scores_router
 from app.domains.competition.teams.router import router as teams_router
 from app.domains.competition.weeks.router import router as weeks_router
+from app.domains.rituals.router import router as rituals_router
 from app.domains.consent.router import router as consent_router
 from app.domains.devices.events import register_device_invalidation_handler
 from app.domains.devices.router import router as devices_router
@@ -187,6 +188,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(daily_scores_router)
         v1.include_router(teams_router)
         v1.include_router(weeks_router)
+        v1.include_router(rituals_router)
         app.state.storage = InMemoryStorageAdapter()
         register_device_invalidation_handler()
         register_realtime_invalidation_handler()

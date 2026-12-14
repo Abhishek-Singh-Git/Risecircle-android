@@ -912,6 +912,39 @@
         "title": "ChallengeView",
         "type": "object"
       },
+      "CheckinView": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_in_at": {
+            "format": "date-time",
+            "title": "Checked In At",
+            "type": "string"
+          },
+          "occurrence_id": {
+            "format": "uuid",
+            "title": "Occurrence Id",
+            "type": "string"
+          },
+          "principal_id": {
+            "format": "uuid",
+            "title": "Principal Id",
+            "type": "string"
+          },
+          "ritual_id": {
+            "format": "uuid",
+            "title": "Ritual Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurrence_id",
+          "ritual_id",
+          "principal_id",
+          "checked_in_at"
+        ],
+        "title": "CheckinView",
+        "type": "object"
+      },
       "CircleCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1351,6 +1384,82 @@
           "updated_at"
         ],
         "title": "ContractView",
+        "type": "object"
+      },
+      "CreateRitualRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_minutes": {
+            "maximum": 240.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "member_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Member Ids",
+            "type": "array"
+          },
+          "occurrence_count": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Occurrence Count",
+            "type": "integer"
+          },
+          "organizer_zone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Organizer Zone",
+            "type": "string"
+          },
+          "preset_kind": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Kind"
+          },
+          "recurrence": {
+            "default": "once",
+            "enum": [
+              "once",
+              "weekly"
+            ],
+            "title": "Recurrence",
+            "type": "string"
+          },
+          "starts_at_local": {
+            "maxLength": 32,
+            "minLength": 16,
+            "title": "Starts At Local",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "organizer_zone",
+          "starts_at_local",
+          "duration_minutes",
+          "member_ids"
+        ],
+        "title": "CreateRitualRequest",
         "type": "object"
       },
       "CreateTeamRequest": {
@@ -2963,6 +3072,53 @@
         "title": "NudgeSendResponse",
         "type": "object"
       },
+      "OccurrenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_in_count": {
+            "title": "Checked In Count",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "my_checked_in": {
+            "title": "My Checked In",
+            "type": "boolean"
+          },
+          "occurrence_id": {
+            "format": "uuid",
+            "title": "Occurrence Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurrence_id",
+          "seq",
+          "starts_at",
+          "ends_at",
+          "status",
+          "checked_in_count",
+          "my_checked_in"
+        ],
+        "title": "OccurrenceView",
+        "type": "object"
+      },
       "OtpSendRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3722,6 +3878,147 @@
           "expected_version"
         ],
         "title": "ReviewVoteRequest",
+        "type": "object"
+      },
+      "RitualDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "decline",
+              "withdraw"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "RitualDecisionRequest",
+        "type": "object"
+      },
+      "RitualMemberView": {
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {
+            "format": "uuid",
+            "title": "Principal Id",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "principal_id",
+          "role",
+          "status"
+        ],
+        "title": "RitualMemberView",
+        "type": "object"
+      },
+      "RitualView": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/RitualMemberView"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "occurrences": {
+            "items": {
+              "$ref": "#/components/schemas/OccurrenceView"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          },
+          "organizer_id": {
+            "format": "uuid",
+            "title": "Organizer Id",
+            "type": "string"
+          },
+          "organizer_zone": {
+            "title": "Organizer Zone",
+            "type": "string"
+          },
+          "preset_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Kind"
+          },
+          "recurrence": {
+            "title": "Recurrence",
+            "type": "string"
+          },
+          "ritual_id": {
+            "format": "uuid",
+            "title": "Ritual Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ritual_id",
+          "circle_id",
+          "organizer_id",
+          "title",
+          "preset_kind",
+          "organizer_zone",
+          "duration_minutes",
+          "recurrence",
+          "status",
+          "members",
+          "occurrences"
+        ],
+        "title": "RitualView",
+        "type": "object"
+      },
+      "RitualsListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "rituals": {
+            "items": {
+              "$ref": "#/components/schemas/RitualView"
+            },
+            "title": "Rituals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rituals"
+        ],
+        "title": "RitualsListResponse",
         "type": "object"
       },
       "RotateSecretRequest": {
@@ -7053,6 +7350,85 @@
         ]
       }
     },
+    "/v1/circles/{circle_id}/rituals": {
+      "post": {
+        "operationId": "create_ritual_v1_circles__circle_id__rituals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRitualRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RitualView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Ritual",
+        "tags": [
+          "rituals"
+        ]
+      }
+    },
     "/v1/circles/{circle_id}/rotate-secret": {
       "post": {
         "operationId": "rotate_circle_secret_v1_circles__circle_id__rotate_secret_post",
@@ -9749,6 +10125,63 @@
         ]
       }
     },
+    "/v1/me/rituals": {
+      "get": {
+        "operationId": "list_my_rituals_v1_me_rituals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RitualsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List My Rituals",
+        "tags": [
+          "rituals"
+        ]
+      }
+    },
     "/v1/me/scores/{score_date}": {
       "get": {
         "operationId": "get_my_scores_v1_me_scores__score_date__get",
@@ -10330,6 +10763,75 @@
         ]
       }
     },
+    "/v1/occurrences/{occurrence_id}/check-in": {
+      "post": {
+        "operationId": "check_in_occurrence_v1_occurrences__occurrence_id__check_in_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occurrence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Occurrence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckinView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Check In Occurrence",
+        "tags": [
+          "rituals"
+        ]
+      }
+    },
     "/v1/reports": {
       "post": {
         "operationId": "create_report_v1_reports_post",
@@ -10398,6 +10900,154 @@
         "summary": "Create Report",
         "tags": [
           "safety"
+        ]
+      }
+    },
+    "/v1/rituals/{ritual_id}/cancel": {
+      "post": {
+        "operationId": "cancel_ritual_v1_rituals__ritual_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ritual_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ritual Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RitualView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Cancel Ritual",
+        "tags": [
+          "rituals"
+        ]
+      }
+    },
+    "/v1/rituals/{ritual_id}/decision": {
+      "post": {
+        "operationId": "decide_ritual_v1_rituals__ritual_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ritual_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ritual Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RitualDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RitualView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Decide Ritual",
+        "tags": [
+          "rituals"
         ]
       }
     },

@@ -27,6 +27,7 @@ from app.domains.notifications.schema_v1 import tables as notif_tables
 from app.domains.media.schema_v1 import tables as media_tables
 from app.domains.partners.schema_v1 import tables as partner_tables
 from app.domains.profile.schema_v1 import tables as profile_tables
+from app.domains.rituals.schema_v1 import tables as rituals_tables
 from app.domains.safety.schema_v1 import tables as safety_tables
 from app.domains.sessions.schema_v1 import tables as session_tables
 from app.domains.support.schema_v1 import tables as support_tables
@@ -93,6 +94,8 @@ if "disputes.disputes" not in metadata.tables:
     disputes_tables(metadata)
 if "competition.member_days" not in metadata.tables:
     competition_tables(metadata)
+if "rituals.rituals" not in metadata.tables:
+    rituals_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

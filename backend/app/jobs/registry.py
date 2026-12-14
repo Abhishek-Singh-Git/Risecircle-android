@@ -25,6 +25,7 @@ from app.jobs.purge.processor import media_purge_effect
 from app.jobs.review_deadlines.processor import review_due_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.revocation.processor import consent_revocation_effect
+from app.jobs.rituals.processor import rituals_sync_effect
 from app.jobs.rosters.processor import rosters_lock_effect
 from app.jobs.safety.processor import safety_block_effect, safety_report_effect
 from app.jobs.sessions.invalidation import (
@@ -210,6 +211,13 @@ DOMAINS: dict[str, Domain] = {
             "competition.rosters.lock",
         ),
     ),
+    "rituals": Domain(
+        deletion="rituals.deletion",
+        retention="rituals.retention",
+        authorization="rituals.authz",
+        moderation="rituals.moderation",
+        jobs=("rituals.membership.sync",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -296,6 +304,7 @@ JOBS: dict[str, Handler] = {
     "competition.daily.scores": Handler(effect=daily_scores_effect),
     "competition.week.close": Handler(effect=week_close_effect),
     "competition.rosters.lock": Handler(effect=rosters_lock_effect),
+    "rituals.membership.sync": Handler(effect=rituals_sync_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

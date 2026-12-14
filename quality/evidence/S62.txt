@@ -1,0 +1,24 @@
+S62 Verification Evidence - 2026-12-14
+Status: PARTIAL (Backend/DB/DST/Contracts/Lint/Mypy PASS; Android Gradle/emulator verification pending owner Windows run per PO-08)
+
+Decision Gate:
+- docs/decisions/D20.md ([AUTO-GENERATED DURING AUTONOMOUS MODE - PENDING OWNER REVIEW])
+
+Implemented:
+- Migration: backend/migrations/versions/s62_001.py (down_revision=s59_001)
+  - rituals.{rituals, ritual_members, occurrences, checkins} with FORCE RLS and SECURITY DEFINER rituals.cancel_future
+- Backend: backend/app/domains/rituals/{__init__,schema_v1,wire,service,router}.py
+  - DST-safe UTC expansion (skips nonexistent spring-forward gap times, fold=0 for repeated hours)
+  - Consent-based invitations, withdraw/decline auto-cancel when <2 viable members or on organizer exit, active-window idempotent self-check-in
+  - Endpoints: POST /v1/circles/{id}/rituals, GET /v1/me/rituals, POST /v1/rituals/{id}/decision, POST /v1/rituals/{id}/cancel, POST /v1/occurrences/{id}/check-in
+- Jobs: backend/app/jobs/rituals/{__init__,processor}.py registered in app/jobs/registry.py
+- Contracts: regenerated contracts/
+- Android: feature/rituals/{RitualsWire,RitualsRepository,RitualsViewModel,RitualsScreen}.kt, RitualsRoute in AppGraph.kt, RitualsViewModelTest.kt
+
+Checks executed locally:
+- pytest tests/integration/rituals/test_rituals_live.py -q -> 2 passed in 8.23s
+- pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -q -> 6 passed
+- ruff check & ruff format --check & mypy on S62 files -> All checks passed
+
+Pending owner-run verification (PO-08):
+.\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest

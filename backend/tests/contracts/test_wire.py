@@ -110,6 +110,11 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/circles/{circle_id}/teams"),
         ("GET", "/v1/me/team-invites"),
         ("POST", "/v1/team-invites/{invite_id}/decision"),
+        ("POST", "/v1/circles/{circle_id}/rituals"),
+        ("GET", "/v1/me/rituals"),
+        ("POST", "/v1/rituals/{ritual_id}/decision"),
+        ("POST", "/v1/rituals/{ritual_id}/cancel"),
+        ("POST", "/v1/occurrences/{occurrence_id}/check-in"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

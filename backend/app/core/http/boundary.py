@@ -226,6 +226,19 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/team-invites/{invite_id}/decision"): Action(
         "competition.team_invites.decide", seconds=60, actor=30, ip=60
     ),
+    ("POST", "/v1/circles/{circle_id}/rituals"): Action(
+        "rituals.create", seconds=60, actor=20, ip=40
+    ),
+    ("GET", "/v1/me/rituals"): Action("rituals.list", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/rituals/{ritual_id}/decision"): Action(
+        "rituals.decide", seconds=60, actor=30, ip=60
+    ),
+    ("POST", "/v1/rituals/{ritual_id}/cancel"): Action(
+        "rituals.cancel", seconds=60, actor=20, ip=40
+    ),
+    ("POST", "/v1/occurrences/{occurrence_id}/check-in"): Action(
+        "rituals.checkin", seconds=60, actor=30, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -254,6 +267,7 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             "/rankings",
             "/rankings/weeks",
             "/teams",
+            "/rituals",
         ):
             if tail.endswith(suffix):
                 cid = tail.removesuffix(suffix)
@@ -267,6 +281,19 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             iid = tail.removesuffix("/decision")
             if _UUID_RE.fullmatch(iid):
                 return (method, "/v1/team-invites/{invite_id}/decision")
+    elif path.startswith("/v1/rituals/"):
+        tail = path.removeprefix("/v1/rituals/")
+        for suffix in ("/decision", "/cancel"):
+            if tail.endswith(suffix):
+                rid = tail.removesuffix(suffix)
+                if _UUID_RE.fullmatch(rid):
+                    return (method, f"/v1/rituals/{{ritual_id}}{suffix}")
+    elif path.startswith("/v1/occurrences/"):
+        tail = path.removeprefix("/v1/occurrences/")
+        if tail.endswith("/check-in"):
+            oid = tail.removesuffix("/check-in")
+            if _UUID_RE.fullmatch(oid):
+                return (method, "/v1/occurrences/{occurrence_id}/check-in")
     elif path.startswith("/v1/join-requests/"):
         tail = path.removeprefix("/v1/join-requests/")
         if tail.endswith("/decision"):

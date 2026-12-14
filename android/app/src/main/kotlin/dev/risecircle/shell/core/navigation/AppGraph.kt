@@ -39,6 +39,8 @@ import dev.risecircle.shell.feature.proof.ProofScreen
 import dev.risecircle.shell.feature.proof.ProofViewModel
 import dev.risecircle.shell.feature.rankings.RankingsScreen
 import dev.risecircle.shell.feature.rankings.RankingsViewModel
+import dev.risecircle.shell.feature.rituals.RitualsScreen
+import dev.risecircle.shell.feature.rituals.RitualsViewModel
 import dev.risecircle.shell.feature.recovery.RecoveryController
 import dev.risecircle.shell.feature.recovery.RecoveryScreen
 import dev.risecircle.shell.feature.safety.BlockedListScreen
@@ -71,6 +73,7 @@ interface AppGraph {
 @Serializable internal data object ChallengeHistoryRoute
 @Serializable internal data class DisputeRoute(val attemptId: String, val caseId: String? = null)
 @Serializable internal data class RankingsRoute(val circleId: String)
+@Serializable internal data object RitualsRoute
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -397,6 +400,19 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onSelectWeek = rankingsModel::selectWeek,
             onDecideInvite = rankingsModel::decideInvite,
             onRefresh = { rankingsModel.loadBoard(route.circleId) },
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<RitualsRoute> { entry ->
+        val ritualsModel: RitualsViewModel = hiltViewModel(entry)
+        val rUi by ritualsModel.ui.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { ritualsModel.refresh() }
+        RitualsScreen(
+            state = rUi,
+            onRefresh = ritualsModel::refresh,
+            onDecide = ritualsModel::decide,
+            onCancel = ritualsModel::cancel,
+            onCheckIn = ritualsModel::checkIn,
             onBack = { controller.popBackStack() }
         )
     }
