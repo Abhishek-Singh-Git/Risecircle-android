@@ -1,5 +1,9 @@
 # Changelog
 
+## S50 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
+
+Connected Android capture/picker, isolated upload, and transient one-time review (`android/app/src/main/kotlin/dev/risecircle/shell/core/network/upload/ProofUploadClient.kt`, `feature/proof/{ProofWire,ProofRepository,ProofViewModel,ProofScreen}.kt`, `ProofRoute` in `core/navigation/AppGraph.kt`, `ProofViewModelTest.kt`, and `ProofJourneyTest.kt`). Uses separate unauthenticated `ProofUploadClient` with host allowlist and no cache, stores only non-sensitive `intentId`/`viewConsumed` in `SavedStateHandle`, applies `FLAG_SECURE` while viewing with explicit screenshot-limit disclosure, requires explicit tap to open, acknowledges first frame, and clears transient bytes on dispose. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S50 evidence](quality/evidence/S50.txt).
+
 ## S49 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
 
 Implemented one-time proof viewing and hard deletion (`backend/app/domains/media/view/{__init__,wire,service,router}.py`, `backend/app/jobs/purge/{__init__,processor}.py`, Alembic migration `s49_001` with `FORCE RLS`, `media.get_review_asset`, `contracts/`, and `backend/tests/integration/media/test_media_view_live.py`). Mints reviewer-only 60s grants bound to `jti`/`sid`/`asset`/`attempt`/`reviewer`, rejects `Range` requests (`403`), atomically redeems once with `Cache-Control: no-store` (`410` on any second fetch or grant), hard-purges storage on first-frame `204` confirmation, and retries incomplete purge receipts or expired leases in `run_media_purge_sweep`. `test_media_view_live.py`, `test_wire.py`, `test_registry.py`, `ruff`, and `mypy` (6 files) passed locally. See [S49 evidence](quality/evidence/S49.txt).

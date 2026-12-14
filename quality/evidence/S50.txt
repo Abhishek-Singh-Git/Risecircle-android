@@ -1,0 +1,18 @@
+S50 Verification Evidence (14 December 2026)
+Status: PARTIAL (Android Gradle/emulator verification pending owner Windows run per PO-08)
+
+Implemented:
+- android/app/src/main/kotlin/dev/risecircle/shell/core/network/upload/ProofUploadClient.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofWire.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofRepository.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofViewModel.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofScreen.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt (ProofRoute)
+- android/app/src/test/kotlin/dev/risecircle/shell/feature/proof/ProofViewModelTest.kt
+- android/app/src/androidTest/kotlin/dev/risecircle/shell/ProofJourneyTest.kt
+
+Owner Windows PowerShell verification command:
+  $env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+  $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+  $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+  .\android\gradlew.bat -p android --no-daemon --console=plain :app:testDebugUnitTest :app:connectedDebugAndroidTest

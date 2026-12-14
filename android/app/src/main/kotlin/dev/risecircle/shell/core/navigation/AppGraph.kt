@@ -32,6 +32,8 @@ import dev.risecircle.shell.feature.challenges.ChallengesViewModel
 import dev.risecircle.shell.feature.circles.CircleDetailScreen
 import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
+import dev.risecircle.shell.feature.proof.ProofScreen
+import dev.risecircle.shell.feature.proof.ProofViewModel
 import dev.risecircle.shell.feature.recovery.RecoveryController
 import dev.risecircle.shell.feature.recovery.RecoveryScreen
 import dev.risecircle.shell.feature.safety.BlockedListScreen
@@ -60,6 +62,7 @@ interface AppGraph {
 @Serializable internal data object SupportJourney
 @Serializable internal data object RecoveryRoute
 @Serializable internal data class ChallengesRoute(val circleId: String = "")
+@Serializable internal data class ProofRoute(val attemptId: String, val isReviewer: Boolean = false)
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -318,6 +321,25 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onDecideAttempt = challengesModel::decideAttempt,
             onReportParty = { safetyModel.report("user", it, "challenge_abuse") },
             onBlockParty = safetyModel::block,
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<ProofRoute> { entry ->
+        val route = entry.toRoute<ProofRoute>()
+        val proofModel: ProofViewModel = hiltViewModel(entry)
+        val pUi by proofModel.ui.collectAsStateWithLifecycle()
+        ProofScreen(
+            state = pUi,
+            attemptId = route.attemptId,
+            isReviewer = route.isReviewer,
+            onSelectKind = proofModel::selectCaptureKind,
+            onPickerCancelled = proofModel::onPickerCancelled,
+            onUploadSynthetic = { mime, bytes ->
+                proofModel.uploadSyntheticOrPicked(route.attemptId, mime, bytes)
+            },
+            onOpenOneTimeProof = proofModel::openOneTimeProof,
+            onFirstFrameRendered = proofModel::acknowledgeFirstFrameRendered,
+            onDisposeViewer = proofModel::disposeTransientViewer,
             onBack = { controller.popBackStack() }
         )
     }
