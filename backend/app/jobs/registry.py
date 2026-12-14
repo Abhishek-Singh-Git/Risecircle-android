@@ -11,6 +11,7 @@ from app.jobs.challenges.processor import challenge_lifecycle_effect
 from app.jobs.credit_rebuild.processor import credit_rebuild_effect
 from app.jobs.daily_scores.processor import daily_scores_effect
 from app.jobs.disputes.processor import dispute_escalate_effect
+from app.jobs.erasure.processor import erasure_cascade_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
 from app.jobs.interventions.processor import intervention_stage_effect
@@ -218,10 +219,18 @@ DOMAINS: dict[str, Domain] = {
         moderation="rituals.moderation",
         jobs=("rituals.membership.sync",),
     ),
+    "erasure": Domain(
+        deletion="erasure.deletion",
+        retention="erasure.retention",
+        authorization="erasure.authz",
+        moderation="erasure.moderation",
+        jobs=("erasure.cascade.run",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
     "identity.reset_otp.requested": ("email.reset_otp.send",),
+    "erasure.cascade.requested": ("erasure.cascade.run",),
     "session.invalidated": ("session.invalidate.fanout",),
     "profile.boundary.scheduled": ("boundary.day.process",),
     "safety.relationship.blocked": (
@@ -305,6 +314,7 @@ JOBS: dict[str, Handler] = {
     "competition.week.close": Handler(effect=week_close_effect),
     "competition.rosters.lock": Handler(effect=rosters_lock_effect),
     "rituals.membership.sync": Handler(effect=rituals_sync_effect),
+    "erasure.cascade.run": Handler(effect=erasure_cascade_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

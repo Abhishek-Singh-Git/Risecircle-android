@@ -1571,6 +1571,93 @@
         "title": "DailyScoreView",
         "type": "object"
       },
+      "DeletionImpactView": {
+        "additionalProperties": false,
+        "properties": {
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "owned_circles": {
+            "items": {
+              "$ref": "#/components/schemas/OwnedCircleBlockerView"
+            },
+            "title": "Owned Circles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_delete",
+          "owned_circles"
+        ],
+        "title": "DeletionImpactView",
+        "type": "object"
+      },
+      "DeletionReceiptView": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "receipt_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Token"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "status",
+          "expires_at"
+        ],
+        "title": "DeletionReceiptView",
+        "type": "object"
+      },
+      "DeletionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "DeletionRequest",
+        "type": "object"
+      },
       "DeviceBindRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3139,6 +3226,31 @@
           "purpose"
         ],
         "title": "OtpSendRequest",
+        "type": "object"
+      },
+      "OwnedCircleBlockerView": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "circle_id",
+          "name",
+          "member_count"
+        ],
+        "title": "OwnedCircleBlockerView",
         "type": "object"
       },
       "PageRequest": {
@@ -8284,6 +8396,74 @@
         ]
       }
     },
+    "/v1/erasure/receipts/{receipt_token}": {
+      "get": {
+        "operationId": "get_erasure_receipt_v1_erasure_receipts__receipt_token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt_token",
+            "required": true,
+            "schema": {
+              "title": "Receipt Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionReceiptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Erasure Receipt",
+        "tags": [
+          "erasure"
+        ]
+      }
+    },
     "/v1/goals": {
       "get": {
         "operationId": "get_goals_v1_goals_get",
@@ -9571,6 +9751,130 @@
         "summary": "Get My Contracts",
         "tags": [
           "consent"
+        ]
+      }
+    },
+    "/v1/me/deletion": {
+      "post": {
+        "operationId": "request_deletion_v1_me_deletion_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionReceiptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Request Deletion",
+        "tags": [
+          "erasure"
+        ]
+      }
+    },
+    "/v1/me/deletion-impact": {
+      "get": {
+        "operationId": "get_deletion_impact_v1_me_deletion_impact_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionImpactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Deletion Impact",
+        "tags": [
+          "erasure"
         ]
       }
     },

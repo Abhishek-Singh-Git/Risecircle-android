@@ -26,6 +26,7 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/auth/password/request"),
         ("POST", "/v1/auth/password/verify"),
         ("POST", "/v1/auth/password/confirm"),
+        ("GET", "/v1/erasure/receipts/{receipt_token}"),
     }
     expected_protected = {
         ("POST", "/v1/auth/logout"),
@@ -115,6 +116,8 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/rituals/{ritual_id}/decision"),
         ("POST", "/v1/rituals/{ritual_id}/cancel"),
         ("POST", "/v1/occurrences/{occurrence_id}/check-in"),
+        ("GET", "/v1/me/deletion-impact"),
+        ("POST", "/v1/me/deletion"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

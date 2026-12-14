@@ -36,6 +36,7 @@ PUBLIC: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/password/request"): Action("auth.password.request", seconds=3600, ip=10),
     ("POST", "/v1/auth/password/verify"): Action("auth.password.verify", seconds=900, ip=20),
     ("POST", "/v1/auth/password/confirm"): Action("auth.password.confirm", seconds=900, ip=20),
+    ("GET", "/v1/erasure/receipts/{receipt_token}"): Action("erasure.receipt", seconds=60, ip=60),
 }
 PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/logout"): Withdrawal.REVOKE,
@@ -239,6 +240,8 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/occurrences/{occurrence_id}/check-in"): Action(
         "rituals.checkin", seconds=60, actor=30, ip=60
     ),
+    ("GET", "/v1/me/deletion-impact"): Action("erasure.impact", seconds=60, actor=30, ip=60),
+    ("POST", "/v1/me/deletion"): Action("erasure.request", seconds=3600, actor=5, ip=10),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -294,6 +297,10 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             oid = tail.removesuffix("/check-in")
             if _UUID_RE.fullmatch(oid):
                 return (method, "/v1/occurrences/{occurrence_id}/check-in")
+    elif path.startswith("/v1/erasure/receipts/"):
+        tail = path.removeprefix("/v1/erasure/receipts/")
+        if tail and "/" not in tail and len(tail) <= 128:
+            return (method, "/v1/erasure/receipts/{receipt_token}")
     elif path.startswith("/v1/join-requests/"):
         tail = path.removeprefix("/v1/join-requests/")
         if tail.endswith("/decision"):
