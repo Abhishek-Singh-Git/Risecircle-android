@@ -1,5 +1,9 @@
 # Changelog
 
+## S55 - 14 December 2026 - PARTIAL (backend/security/E2E checkpoint PASS; Android Gradle/emulator pending owner run)
+
+Added S55 evidence-through-dispute checkpoint (`backend/tests/security/media/test_media_security_matrix.py`, `quality/e2e/challenges/test_evidence_dispute_checkpoint.py`, `ops/runbooks/media/README.md`). Verified end-to-end challenge creation, conditional upload, Pillow sanitization, one-time view stream (`200` -> `410`), first-frame purge (`204`), review settlement, 12h list cleanup, appeal on archived item, admin reversal to `unreviewed_pass`, `restricted_admin` zero access to `media.*`, and Ruff checks. Android emulator/Gradle verification pending owner Windows run per `PO-08`. See [S55 evidence](quality/evidence/S55.txt).
+
 ## S54 - 14 December 2026 - PARTIAL (backend/DB/lint/mypy PASS; Android Gradle/emulator pending owner run)
 
 Implemented 12-hour challenge list cleanup and appeal history separation (`backend/app/domains/challenges/views/`, `backend/app/jobs/challenge_cleanup/`, Alembic migration `s54_001` adding `archived_at` + partial active/history indexes, `contracts/`, `backend/tests/integration/challenges/test_cleanup_live.py`, and Android `feature/challenges/history/ChallengeHistoryScreen.kt`, `feature/disputes/{DisputesWire,DisputesRepository,DisputesViewModel,DisputesScreen}.kt`, `ChallengeHistoryRoute`, `DisputeRoute`, `DisputesJourneyTest.kt`). Archives only terminal items with no open dispute while preserving history, appeal links, and `[Deleted User]` tombstones. Backend tests, `ruff`, and `mypy` passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S54 evidence](quality/evidence/S54.txt).

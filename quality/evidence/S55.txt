@@ -1,0 +1,13 @@
+S55 Verification Evidence (14 December 2026)
+Status: PARTIAL (backend/security/E2E checkpoint PASS; Android Gradle/emulator pending owner run per PO-08; real-provider S3 gate recorded separately in ops/runbooks/media/README.md)
+
+Checks executed:
+1. pytest tests/security/media/test_media_security_matrix.py ../quality/e2e/challenges/test_evidence_dispute_checkpoint.py -q -> 2 passed (13.88s)
+   - Security matrix: wrong user upload 403, tampered digest 422 + quarantine purge,
+     restricted_admin SQLSTATE 42501 permission denied on media.*, unassigned admin 404/403.
+   - E2E checkpoint: challenge create -> accept -> upload intent -> conditional PUT -> confirm ->
+     Pillow sanitization -> submit (waiting_review) -> one-time view stream (200 -> 410) ->
+     first-frame confirm (204 + purged) -> fail verdict -> 12h list cleanup -> appeal on archived
+     attempt -> admin reversal to unreviewed_pass.
+2. ruff check & ruff format -> All checks passed
+3. ops/runbooks/media/README.md created.
