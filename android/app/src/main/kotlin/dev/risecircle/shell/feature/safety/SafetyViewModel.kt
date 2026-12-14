@@ -42,10 +42,10 @@ class SafetyViewModel @Inject constructor(
                         busy = false
                     )
                 }
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Unable to load blocked people (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Unable to load blocked people (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Blocked list could not be refreshed.")
                 }
             }
@@ -64,10 +64,10 @@ class SafetyViewModel @Inject constructor(
                 is Outcome.Received -> _ui.update {
                     it.copy(busy = false, notice = "Report submitted for moderator review.")
                 }
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Report rejected (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Report rejected (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -81,10 +81,10 @@ class SafetyViewModel @Inject constructor(
         activeJob = viewModelScope.launch {
             when (val res = repository.blockPrincipal(principalId)) {
                 is Outcome.Received -> refreshBlocks()
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Block failed (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Block failed (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Safety block pending retry.")
                 }
             }
@@ -97,10 +97,10 @@ class SafetyViewModel @Inject constructor(
             _ui.update { it.copy(busy = true, error = null) }
             when (val res = repository.unblockPrincipal(principalId)) {
                 is Outcome.Received -> refreshBlocks()
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Unblock failed (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Unblock failed (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }

@@ -72,9 +72,11 @@ class CirclesViewModel @Inject constructor(
                     myTransfers = (tRes as? Outcome.Received)?.value?.items ?: prev.myTransfers,
                     busy = false,
                     error = when {
-                        cRes is Outcome.Offline || jRes is Outcome.Offline || tRes is Outcome.Offline ->
+                        cRes is Outcome.Unavailable || cRes is Outcome.Unknown ||
+                            jRes is Outcome.Unavailable || jRes is Outcome.Unknown ||
+                            tRes is Outcome.Unavailable || tRes is Outcome.Unknown ->
                             "Offline. Showing last known circle state."
-                        cRes is Outcome.Rejected -> "Unable to refresh circles (${cRes.problem.code})."
+                        cRes is Outcome.Denied -> "Unable to refresh circles (${cRes.problem.name})."
                         else -> null
                     }
                 )
@@ -100,10 +102,10 @@ class CirclesViewModel @Inject constructor(
                     }
                     refreshHub()
                 }
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Could not create circle (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Could not create circle (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -128,17 +130,17 @@ class CirclesViewModel @Inject constructor(
                     }
                     refreshHub()
                 }
-                is Outcome.Rejected -> _ui.update {
+                is Outcome.Denied -> _ui.update {
                     it.copy(
                         busy = false,
-                        error = if (res.problem.status == 401) {
+                        error = if (res.status == 401) {
                             "Check the circle name and invitation secret."
                         } else {
-                            "Join request rejected (${res.problem.code})."
+                            "Join request rejected (${res.problem.name})."
                         }
                     )
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -151,10 +153,10 @@ class CirclesViewModel @Inject constructor(
             _ui.update { it.copy(busy = true, error = null) }
             when (val res = repository.withdrawJoinRequest(requestId)) {
                 is Outcome.Received -> refreshHub()
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Could not withdraw (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Could not withdraw (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -170,14 +172,14 @@ class CirclesViewModel @Inject constructor(
                     _ui.update { it.copy(notice = "Leadership transfer accepted.") }
                     refreshHub()
                 }
-                is Outcome.Rejected -> _ui.update {
+                is Outcome.Denied -> _ui.update {
                     it.copy(
                         busy = false,
-                        conflictReloadNeeded = res.problem.status == 409,
-                        error = "Transfer unavailable (${res.problem.code})."
+                        conflictReloadNeeded = res.status == 409,
+                        error = "Transfer unavailable (${res.problem.name})."
                     )
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -191,7 +193,7 @@ class CirclesViewModel @Inject constructor(
                 it.copy(busy = true, error = null, conflictReloadNeeded = false, membershipLost = false)
             }
             val cRes = repository.getCircle(circleId)
-            if (cRes is Outcome.Rejected && (cRes.problem.status == 404 || cRes.problem.status == 403)) {
+            if (cRes is Outcome.Denied && (cRes.status == 404 || cRes.status == 403)) {
                 _ui.update {
                     it.copy(
                         activeCircle = null,
@@ -212,7 +214,10 @@ class CirclesViewModel @Inject constructor(
                     members = (mRes as? Outcome.Received)?.value?.items ?: emptyList(),
                     circleRequests = (rRes as? Outcome.Received)?.value?.items ?: emptyList(),
                     busy = false,
-                    error = if (cRes is Outcome.Offline || mRes is Outcome.Offline) {
+                    error = if (
+                        cRes is Outcome.Unavailable || cRes is Outcome.Unknown ||
+                        mRes is Outcome.Unavailable || mRes is Outcome.Unknown
+                    ) {
                         "Offline. Showing cached circle details."
                     } else null
                 )
@@ -226,18 +231,18 @@ class CirclesViewModel @Inject constructor(
             _ui.update { it.copy(busy = true, error = null, conflictReloadNeeded = false) }
             when (val res = repository.decideJoinRequest(requestId, decision)) {
                 is Outcome.Received -> openCircle(circleId)
-                is Outcome.Rejected -> _ui.update {
+                is Outcome.Denied -> _ui.update {
                     it.copy(
                         busy = false,
-                        conflictReloadNeeded = res.problem.status == 409,
-                        error = if (res.problem.status == 409) {
+                        conflictReloadNeeded = res.status == 409,
+                        error = if (res.status == 409) {
                             "Circle state changed (capacity full or request expired). Reload to sync."
                         } else {
-                            "Decision failed (${res.problem.code})."
+                            "Decision failed (${res.problem.name})."
                         }
                     )
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -258,10 +263,10 @@ class CirclesViewModel @Inject constructor(
                     }
                     openCircle(circleId)
                 }
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Rotation failed (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Rotation failed (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -274,14 +279,14 @@ class CirclesViewModel @Inject constructor(
             _ui.update { it.copy(busy = true, error = null) }
             when (val res = repository.removeMember(circleId, memberId)) {
                 is Outcome.Received -> openCircle(circleId)
-                is Outcome.Rejected -> _ui.update {
+                is Outcome.Denied -> _ui.update {
                     it.copy(
                         busy = false,
-                        conflictReloadNeeded = res.problem.status == 409,
-                        error = "Remove failed (${res.problem.code})."
+                        conflictReloadNeeded = res.status == 409,
+                        error = "Remove failed (${res.problem.name})."
                     )
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -297,14 +302,14 @@ class CirclesViewModel @Inject constructor(
                     _ui.update { it.copy(busy = false, notice = "Leadership transfer offer sent.") }
                     openCircle(circleId)
                 }
-                is Outcome.Rejected -> _ui.update {
+                is Outcome.Denied -> _ui.update {
                     it.copy(
                         busy = false,
-                        conflictReloadNeeded = res.problem.status == 409,
-                        error = "Transfer offer failed (${res.problem.code})."
+                        conflictReloadNeeded = res.status == 409,
+                        error = "Transfer offer failed (${res.problem.name})."
                     )
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -325,17 +330,17 @@ class CirclesViewModel @Inject constructor(
                         membershipLost = true
                     )
                 }
-                is Outcome.Rejected -> _ui.update {
+                is Outcome.Denied -> _ui.update {
                     it.copy(
                         busy = false,
-                        error = if (res.problem.status == 409) {
+                        error = if (res.status == 409) {
                             "Transfer leadership or disband before leaving."
                         } else {
-                            "Leave failed (${res.problem.code})."
+                            "Leave failed (${res.problem.name})."
                         }
                     )
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
@@ -356,10 +361,10 @@ class CirclesViewModel @Inject constructor(
                         membershipLost = true
                     )
                 }
-                is Outcome.Rejected -> _ui.update {
-                    it.copy(busy = false, error = "Disband failed (${res.problem.code}).")
+                is Outcome.Denied -> _ui.update {
+                    it.copy(busy = false, error = "Disband failed (${res.problem.name}).")
                 }
-                is Outcome.Offline -> _ui.update {
+                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
                 }
             }
