@@ -37,6 +37,8 @@ import dev.risecircle.shell.feature.disputes.DisputesScreen
 import dev.risecircle.shell.feature.disputes.DisputesViewModel
 import dev.risecircle.shell.feature.proof.ProofScreen
 import dev.risecircle.shell.feature.proof.ProofViewModel
+import dev.risecircle.shell.feature.rankings.RankingsScreen
+import dev.risecircle.shell.feature.rankings.RankingsViewModel
 import dev.risecircle.shell.feature.recovery.RecoveryController
 import dev.risecircle.shell.feature.recovery.RecoveryScreen
 import dev.risecircle.shell.feature.safety.BlockedListScreen
@@ -68,6 +70,7 @@ interface AppGraph {
 @Serializable internal data class ProofRoute(val attemptId: String, val isReviewer: Boolean = false)
 @Serializable internal data object ChallengeHistoryRoute
 @Serializable internal data class DisputeRoute(val attemptId: String, val caseId: String? = null)
+@Serializable internal data class RankingsRoute(val circleId: String)
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -259,6 +262,11 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onDisband = circlesModel::disbandCircle,
             onReport = safetyModel::report,
             onBlock = safetyModel::block,
+            onOpenRankings = {
+                controller.navigate(RankingsRoute(circleId = route.circleId)) {
+                    launchSingleTop = true
+                }
+            },
             onBack = {
                 circlesModel.consumeMembershipLost()
                 controller.popBackStack()
@@ -375,6 +383,20 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onUpdateStatement = disputesModel::updateStatement,
             onOpenAppeal = disputesModel::openAppeal,
             onSubmitStatement = disputesModel::submitStatement,
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<RankingsRoute> { entry ->
+        val route = entry.toRoute<RankingsRoute>()
+        val rankingsModel: RankingsViewModel = hiltViewModel(entry)
+        val rUi by rankingsModel.ui.collectAsStateWithLifecycle()
+        LaunchedEffect(route.circleId) { rankingsModel.loadBoard(route.circleId) }
+        RankingsScreen(
+            state = rUi,
+            onSelectFormat = rankingsModel::selectFormat,
+            onSelectWeek = rankingsModel::selectWeek,
+            onDecideInvite = rankingsModel::decideInvite,
+            onRefresh = { rankingsModel.loadBoard(route.circleId) },
             onBack = { controller.popBackStack() }
         )
     }

@@ -1,0 +1,14 @@
+S60 Verification Evidence - 2026-12-14
+Status: PARTIAL (Android Compose UI, ViewModel, Repository, Retrofit Wire, Navigation & Unit Test implemented; Gradle build/lint/test pending owner Windows execution per PO-08)
+
+Implemented:
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/RankingsWire.kt (RankingsApi, RankingsModule, DTOs)
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/RankingsRepository.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/RankingsViewModel.kt (CompetitionFormat, RankingsUiState, describeRankMovement)
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/RankingsScreen.kt (keyed LazyColumn/LazyRow, accessible daily progress indicator, best-three cap explanation, verified/unreviewed labels, explicit unavailable usage label, provisional/closed week status, 409 conflict recovery, pair/team invite accept/decline)
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt (RankingsRoute)
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesScreens.kt (Rankings & Badges button)
+- android/app/src/test/kotlin/dev/risecircle/shell/RankingsViewModelTest.kt
+
+Pending owner-run verification (PO-08):
+.\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest

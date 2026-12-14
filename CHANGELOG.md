@@ -1,5 +1,9 @@
 # Changelog
 
+## S60 - 14 December 2026 - PARTIAL (Android rankings UI implemented; Gradle/emulator pending owner run)
+
+Implemented S60 Android rankings, badges, and scoring explanations (`android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/{RankingsWire,RankingsRepository,RankingsViewModel,RankingsScreen}.kt`, `RankingsRoute` in `AppGraph.kt`, `Rankings & Badges` hook in `CircleDetailScreen`, and `RankingsViewModelTest.kt`). Uses keyed `LazyColumn`/`LazyRow`, accessible daily progress indicator, explicit best-three cap and verified/unreviewed labels, explicit unavailable usage label, word-based rank movement, provisional/closed week chips, `409` refresh conflict recovery, and pair/team invite decisions. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S60 evidence](quality/evidence/S60.txt).
+
 ## S59 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
 
 Implemented consenting pairs and teams (`backend/app/domains/competition/teams/{__init__,wire,service,router}.py`, `backend/app/jobs/rosters/{__init__,processor}.py`, Alembic migration `s59_001` adding `competition.teams`, `week_rosters`, `team_invites`, `roster_members` with `UNIQUE(circle_id, week_start, principal_id)`, and `team_standings` with `FORCE RLS`, `contracts/`, and `backend/tests/integration/competition/test_teams_live.py`). Enforces explicit invite consent, blocks cross-circle/blocked-pair rosters, prevents double enrollment via unique constraint + row lock, locks eligible rosters at week start, compares pair/team averages using exact `Fraction(numerator, denominator)` with display-only rounding, preserves `locked_denominator` on member withdrawal while removing withdrawn member points, and extends `GET /v1/circles/{circle_id}/rankings?format=individual|pair|team`. `test_teams_live.py`, `test_wire.py`, `test_registry.py`, `ruff`, and `mypy` (10 files) passed locally. See [S59 evidence](quality/evidence/S59.txt).

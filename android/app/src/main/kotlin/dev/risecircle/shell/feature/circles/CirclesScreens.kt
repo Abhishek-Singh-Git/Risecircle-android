@@ -224,6 +224,7 @@ fun CircleDetailScreen(
     onDisband: (String) -> Unit,
     onReport: (String, String, String) -> Unit,
     onBlock: (String) -> Unit,
+    onOpenRankings: () -> Unit = {},
     onBack: () -> Unit
 ) {
     LaunchedEffect(circleId) { onLoad(circleId) }
@@ -284,6 +285,10 @@ fun CircleDetailScreen(
                         "${circle.memberCount}/${circle.capacity} members · gen ${circle.inviteGeneration} · ${circle.role}",
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onOpenRankings) {
+                        Text("Rankings & Badges")
+                    }
                 }
             }
             if (state.busy) {
