@@ -1,5 +1,9 @@
 # Changelog
 
+## S38 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
+
+Auto-drafted `D11` (`docs/decisions/D11.md`, pending owner review). Implemented deterministic four-stage intervention state machine (`backend/app/domains/interventions/`, `backend/app/jobs/interventions/processor.py`, Alembic migration `s38_001` with `FORCE RLS`, `contracts/openapi.json`, `tests/integration/interventions/test_interventions_live.py`, and Android `feature/wellbeing/intervention/{InterventionWire,InterventionRepository,InterventionViewModel}.kt`). Enforces synthetic-only inputs before P1, monotonic revision and 10m cooldown (no catch-up burst), per-scope grant checks, episode dismissal, and stale/unknown suppression. Ruff (223 files), mypy strict (177 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S38 evidence](quality/evidence/S38.txt).
+
 ## S37 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
 
 Auto-drafted `D12` (`docs/decisions/D12.md`, pending owner review). Implemented bounded helper-authored nudges, internal non-impersonating system reminders, and partner alerts (`backend/app/domains/support/`, `backend/app/jobs/notifications/support_sync.py`, Alembic migration `s37_001` with `FORCE RLS`, `contracts/openapi.json`, `tests/integration/support/test_support_live.py`, and Android `feature/support/{SupportWire,SupportRepository,SupportViewModel}.kt`). Enforces deterministic party-ID locking, atomic sender/target/contract daily counters (5/day sent, 3/day received ceiling, 5/min per target), `Retry-After` on 429, quiet hours, and block/revocation cleanup. Ruff (215 files), mypy strict (170 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S37 evidence](quality/evidence/S37.txt).

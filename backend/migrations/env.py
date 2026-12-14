@@ -19,6 +19,7 @@ from app.domains.goals.schema_v1 import tables as goal_tables
 from app.domains.goals.streaks.schema_v1 import tables as streak_tables
 from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
 from app.domains.identity.schema_v1 import tables as identity_tables
+from app.domains.interventions.schema_v1 import tables as interventions_tables
 from app.domains.notifications.schema_v1 import tables as notif_tables
 from app.domains.partners.schema_v1 import tables as partner_tables
 from app.domains.profile.schema_v1 import tables as profile_tables
@@ -72,6 +73,8 @@ if "usage.usage_sources" not in metadata.tables:
     usage_tables(metadata)
 if "support.support_actions" not in metadata.tables:
     support_tables(metadata)
+if "interventions.intervention_rules" not in metadata.tables:
+    interventions_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

@@ -156,6 +156,12 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
         "support.nudge.send", seconds=60, actor=30, ip=60
     ),
     ("GET", "/v1/me/support"): Action("support.read", seconds=60, actor=120, ip=60),
+    ("PUT", "/v1/me/intervention-rules"): Action(
+        "interventions.rules.write", seconds=60, actor=30, ip=60
+    ),
+    ("POST", "/v1/episodes/{episode_id}/dismiss"): Action(
+        "interventions.episode.dismiss", seconds=60, actor=30, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -242,6 +248,12 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
                 cid = tail.removesuffix(suffix)
                 if _UUID_RE.fullmatch(cid):
                     return (method, f"/v1/contracts/{{contract_id}}{suffix}")
+    elif path.startswith("/v1/episodes/"):
+        tail = path.removeprefix("/v1/episodes/")
+        if tail.endswith("/dismiss"):
+            eid = tail.removesuffix("/dismiss")
+            if _UUID_RE.fullmatch(eid):
+                return (method, "/v1/episodes/{episode_id}/dismiss")
     return (method, path)
 
 
