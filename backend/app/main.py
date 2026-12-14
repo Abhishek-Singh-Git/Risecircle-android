@@ -38,6 +38,7 @@ from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
 from app.domains.interventions.router import router as interventions_router
 from app.domains.media.intents.router import router as media_intents_router
+from app.domains.media.view.router import router as media_view_router
 from app.domains.notifications.router import router as notifications_router
 from app.domains.partners.router import router as partners_router
 from app.domains.profile.router import router as profile_router
@@ -175,6 +176,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(challenges_router)
         v1.include_router(submissions_router)
         v1.include_router(media_intents_router)
+        v1.include_router(media_view_router)
         app.state.storage = InMemoryStorageAdapter()
         register_device_invalidation_handler()
         register_realtime_invalidation_handler()

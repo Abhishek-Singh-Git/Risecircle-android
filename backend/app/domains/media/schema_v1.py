@@ -133,4 +133,59 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         Index("ix_media_assets_unattached_exp", "attached_at", "expires_at"),
         schema="media",
     )
-    return (media_intents, delete_receipts, media_assets)
+    view_grants = Table(
+        "view_grants",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column("jti", UUID(as_uuid=True), nullable=False, unique=True),
+        Column("sid", UUID(as_uuid=True), nullable=False),
+        Column(
+            "asset_id",
+            UUID(as_uuid=True),
+            ForeignKey("media.media_assets.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "attempt_id",
+            UUID(as_uuid=True),
+            ForeignKey("challenges.challenge_attempts.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "reviewer_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("opaque_token", Text, nullable=False, unique=True),
+        Column("expires_at", DateTime(timezone=True), nullable=False),
+        Column("claimed_at", DateTime(timezone=True), nullable=True),
+        Column("lease_end", DateTime(timezone=True), nullable=True),
+        Column("confirmed_at", DateTime(timezone=True), nullable=True),
+        Column("revoked_at", DateTime(timezone=True), nullable=True),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        Index(
+            "uq_view_grants_active_asset",
+            "asset_id",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL AND confirmed_at IS NULL"),
+        ),
+        schema="media",
+    )
+    purge_receipts = Table(
+        "purge_receipts",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column("asset_id", UUID(as_uuid=True), nullable=False),
+        Column("sanitized_key", Text, nullable=False),
+        Column("reason", Text, nullable=False),
+        Column("completed_at", DateTime(timezone=True), nullable=True),
+        Column("attempts", Integer, nullable=False, server_default="0"),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        CheckConstraint(
+            "reason IN ('confirmed', 'expired', 'lease_expired', 'revoked', 'resolved', 'aborted')",
+            name="ck_purge_receipts_reason",
+        ),
+        schema="media",
+    )
+    return (media_intents, delete_receipts, media_assets, view_grants, purge_receipts)

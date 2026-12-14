@@ -96,6 +96,9 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/attempts/{attempt_id}/uploads"),
         ("POST", "/v1/uploads/{intent_id}/confirm"),
         ("GET", "/v1/uploads/{intent_id}"),
+        ("POST", "/v1/attempts/{attempt_id}/view-grants"),
+        ("GET", "/v1/media/view/{opaque}"),
+        ("POST", "/v1/views/{grant_id}/confirm"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

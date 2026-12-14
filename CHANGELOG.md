@@ -1,5 +1,9 @@
 # Changelog
 
+## S49 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
+
+Implemented one-time proof viewing and hard deletion (`backend/app/domains/media/view/{__init__,wire,service,router}.py`, `backend/app/jobs/purge/{__init__,processor}.py`, Alembic migration `s49_001` with `FORCE RLS`, `media.get_review_asset`, `contracts/`, and `backend/tests/integration/media/test_media_view_live.py`). Mints reviewer-only 60s grants bound to `jti`/`sid`/`asset`/`attempt`/`reviewer`, rejects `Range` requests (`403`), atomically redeems once with `Cache-Control: no-store` (`410` on any second fetch or grant), hard-purges storage on first-frame `204` confirmation, and retries incomplete purge receipts or expired leases in `run_media_purge_sweep`. `test_media_view_live.py`, `test_wire.py`, `test_registry.py`, `ruff`, and `mypy` (6 files) passed locally. See [S49 evidence](quality/evidence/S49.txt).
+
 ## S48 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
 
 Implemented atomic proof attachment and 12-hour review clock (`backend/app/domains/challenges/submissions/{__init__,wire,service,router}.py`, `backend/app/jobs/review_deadlines/{__init__,processor}.py`, Alembic migration `s48_001` with `FORCE RLS`, `ck_submissions_12h_due`, and `media.consume_ready_asset`, `contracts/`, and `backend/tests/integration/challenges/test_submissions_live.py`). Locks attempt then consumes matching unattached `ready` asset, samples single DB `clock_timestamp()`, transitions to `waiting_review`, sets `review_due_at = submitted_at + 12h`, and enqueues `challenges.review.due`. `test_submissions_live.py`, `ruff`, and `mypy` (6 files) passed locally. See [S48 evidence](quality/evidence/S48.txt).

@@ -1,0 +1,12 @@
+S49 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, contracts, lint, typecheck)
+
+Checks executed:
+1. pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -q -> 6 passed
+2. pytest tests/integration/media/test_media_view_live.py -q -> 1 passed (7.70s)
+   - Verified 403 non-reviewer grant denial, 201 single-use grant minting,
+     403 Range request rejection, 200 one-time stream with Cache-Control: no-store,
+     410 Gone on second GET & second grant attempt, 204 first-frame confirmation
+     with hard storage purge & completed media.purge_receipts record.
+3. ruff check & ruff format --check -> All checks passed
+4. mypy app/domains/media/view app/jobs/purge -> Success: no issues found in 6 source files

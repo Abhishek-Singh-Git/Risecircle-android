@@ -16,6 +16,7 @@ from app.jobs.notifications.processor import notification_delivery_effect
 from app.jobs.notifications.support_sync import support_revocation_effect
 from app.jobs.orphans.processor import media_orphan_effect
 from app.jobs.partners.processor import partner_rotation_effect
+from app.jobs.purge.processor import media_purge_effect
 from app.jobs.review_deadlines.processor import review_due_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.revocation.processor import consent_revocation_effect
@@ -176,7 +177,7 @@ DOMAINS: dict[str, Domain] = {
         retention="media.retention",
         authorization="media.authz",
         moderation="media.moderation",
-        jobs=("media.orphans.sweep", "media.validation.process"),
+        jobs=("media.orphans.sweep", "media.validation.process", "media.purge.sweep"),
     ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
@@ -255,6 +256,7 @@ JOBS: dict[str, Handler] = {
     "challenges.review.due": Handler(effect=review_due_effect),
     "media.orphans.sweep": Handler(effect=media_orphan_effect),
     "media.validation.process": Handler(effect=media_validation_effect),
+    "media.purge.sweep": Handler(effect=media_purge_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}
