@@ -65,6 +65,32 @@ async def _membership_revoked_audience(
 register_audience_resolver("circles.membership.revoked", _membership_revoked_audience)
 
 
+async def _chat_message_audience(session: AsyncSession, event: Event) -> list[InboxDeliveryTarget]:
+    rows = (
+        await session.execute(
+            text(
+                "SELECT principal_id, circle_id, sender_id "
+                "FROM chat.active_recipients_for_message(:p_msg)"
+            ),
+            {"p_msg": event.resource_id},
+        )
+    ).all()
+    return [
+        InboxDeliveryTarget(
+            principal_id=r.principal_id,
+            category="chat",
+            target_kind="circle",
+            target_id=r.circle_id,
+            actor_id=r.sender_id,
+            summary="New circle message.",
+        )
+        for r in rows
+    ]
+
+
+register_audience_resolver("chat.message.created", _chat_message_audience)
+
+
 async def resolve_targets(session: AsyncSession, event: Event) -> list[InboxDeliveryTarget]:
     """Resolve authorized audience targets for an outbox event."""
     resolver = _AUDIENCE_RESOLVERS.get(event.kind)

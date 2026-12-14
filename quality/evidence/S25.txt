@@ -1,0 +1,24 @@
+S25 - Implement circle chat and reactions
+Status: PARTIAL (backend verification PASS; Android Gradle/emulator verification pending owner run per PO-08; D07 auto-drafted pending owner review)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests`): PASS (164 files formatted)
+- Mypy strict (`.\.venv\Scripts\mypy.exe app`): PASS (0 issues in 126 source files)
+- `.\.venv\Scripts\pytest.exe tests/integration/chat/test_chat_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q`: PASS (32 passed)
+
+Backend delivered:
+- `docs/decisions/D07.md` (`[AUTO-GENERATED DURING AUTONOMOUS MODE - PENDING OWNER REVIEW]`)
+- `backend/app/domains/chat/` (`schema_v1.py`, `wire.py`, `service.py`, `router.py` for `GET/POST /v1/circles/{circle_id}/messages`, `DELETE /v1/messages/{message_id}`, `PUT/DELETE /v1/messages/{message_id}/reaction`)
+- `backend/app/domains/notifications/registry.py` (`chat.message.created` opaque audience resolver)
+- `backend/app/domains/safety/registry.py` (`message` report target resolver registered via `register_chat_safety()`)
+- `backend/app/core/http/boundary.py` (`30/min` actor throttles on chat message & reaction writes)
+- `backend/migrations/versions/s25_001.py` (`chat.{messages,reactions}` with `FORCE RLS`, join-epoch + block visibility, and `SECURITY DEFINER` routines; `down_revision = "s24_001"`)
+- `contracts/openapi.json` updated with all 5 chat endpoints
+
+Android delivered (non-UI repository/ViewModel per PO-13; uncompiled in sandbox per PO-08):
+- `android/app/src/main/kotlin/dev/risecircle/shell/feature/chat/` (`ChatWire.kt`, `ChatRepository.kt`, `ChatViewModel.kt`)
+
+Pending owner local run:
+- `.\scripts\verify-s02.ps1` (Gradle compilation & Android unit/emulator tests)

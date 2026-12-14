@@ -99,6 +99,21 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
         "devices.unbind", seconds=60, actor=30, ip=60
     ),
     ("GET", "/v1/sync"): Action("sync.read", seconds=60, actor=120, ip=60),
+    ("GET", "/v1/circles/{circle_id}/messages"): Action(
+        "chat.messages.list", seconds=60, actor=120, ip=60
+    ),
+    ("POST", "/v1/circles/{circle_id}/messages"): Action(
+        "chat.messages.create", seconds=60, actor=30, ip=60
+    ),
+    ("DELETE", "/v1/messages/{message_id}"): Action(
+        "chat.messages.delete", seconds=60, actor=30, ip=60
+    ),
+    ("PUT", "/v1/messages/{message_id}/reaction"): Action(
+        "chat.reactions.write", seconds=60, actor=30, ip=60
+    ),
+    ("DELETE", "/v1/messages/{message_id}/reaction"): Action(
+        "chat.reactions.write", seconds=60, actor=30, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -121,6 +136,7 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             "/remove",
             "/transfer",
             "/disband",
+            "/messages",
         ):
             if tail.endswith(suffix):
                 cid = tail.removesuffix(suffix)
@@ -152,6 +168,14 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
         tail = path.removeprefix("/v1/me/devices/")
         if tail and "/" not in tail and len(tail) <= 128:
             return (method, "/v1/me/devices/{installation}")
+    elif path.startswith("/v1/messages/"):
+        tail = path.removeprefix("/v1/messages/")
+        if tail.endswith("/reaction"):
+            mid = tail.removesuffix("/reaction")
+            if _UUID_RE.fullmatch(mid):
+                return (method, "/v1/messages/{message_id}/reaction")
+        elif _UUID_RE.fullmatch(tail):
+            return (method, "/v1/messages/{message_id}")
     return (method, path)
 
 

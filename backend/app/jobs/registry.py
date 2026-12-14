@@ -90,6 +90,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="sync.moderation",
         jobs=("sync.stream.record",),
     ),
+    "chat": Domain(
+        deletion="chat.deletion",
+        retention="chat.retention",
+        authorization="chat.authz",
+        moderation="chat.moderation",
+        jobs=("chat.content.purge",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -110,6 +117,10 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "devices.push.deliver",
         "sync.stream.record",
     ),
+    "chat.message.created": (
+        "notifications.inbox.deliver",
+        "devices.push.deliver",
+    ),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -125,6 +136,7 @@ JOBS: dict[str, Handler] = {
     "notifications.inbox.deliver": Handler(effect=notification_delivery_effect),
     "devices.push.deliver": Handler(effect=push_delivery_effect, deliver=make_push_deliver()),
     "sync.stream.record": Handler(effect=sync_stream_effect),
+    "chat.content.purge": Handler(effect=sync_stream_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}
