@@ -1,0 +1,20 @@
+S58 Verification Evidence - 2026-12-14
+Status: PASS (backend/DB/contracts/lint/mypy)
+
+Implemented:
+- Migration: backend/migrations/versions/s58_001.py (down_revision=s57_001)
+  - competition.competition_weeks, competition.week_members, competition.standings (FORCE RLS)
+  - SECURITY DEFINER competition.fetch_week_member_scores
+- Domain: backend/app/domains/competition/weeks/{__init__,wire,service,router}.py
+  - Weekly window calculation in circle timezone (Monday 00:00 local start)
+  - Dense rank (1, 1, 2) computation, weekly zero-reset on new week, prior-week correction bump without mutating current week or lifetime xp_balances
+  - Endpoints: GET /v1/circles/{circle_id}/standings, GET /v1/me/progression
+- Jobs: backend/app/jobs/week_close/{__init__,processor}.py registered in app/jobs/registry.py
+- Contracts: regenerated contracts/ (OpenAPI, wire, version)
+
+Checks executed locally:
+- pytest tests/integration/competition/test_weeks_live.py -q -> 1 passed in 8.05s
+- pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -> 6 passed
+- ruff check app/domains/competition/weeks app/jobs/week_close tests/integration/competition/test_weeks_live.py migrations/versions/s58_001.py -> All checks passed
+- ruff format --check app/domains/competition/weeks app/jobs/week_close tests/integration/competition/test_weeks_live.py migrations/versions/s58_001.py -> 8 files already formatted
+- mypy app/domains/competition/weeks app/jobs/week_close -> Success: no issues found in 6 source files

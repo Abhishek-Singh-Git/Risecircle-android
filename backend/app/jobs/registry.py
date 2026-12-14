@@ -33,6 +33,7 @@ from app.jobs.sessions.invalidation import (
 from app.jobs.streaks.processor import streak_reconcile_effect
 from app.jobs.sync.processor import sync_stream_effect
 from app.jobs.timeouts.processor import timeout_queue_promote_effect
+from app.jobs.week_close.processor import week_close_effect
 
 
 @dataclass(frozen=True)
@@ -201,7 +202,7 @@ DOMAINS: dict[str, Domain] = {
         retention="competition.retention",
         authorization="competition.authz",
         moderation="competition.moderation",
-        jobs=("competition.credits.rebuild", "competition.daily.scores"),
+        jobs=("competition.credits.rebuild", "competition.daily.scores", "competition.week.close"),
     ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
@@ -287,6 +288,7 @@ JOBS: dict[str, Handler] = {
     "disputes.case.escalate": Handler(effect=dispute_escalate_effect),
     "competition.credits.rebuild": Handler(effect=credit_rebuild_effect),
     "competition.daily.scores": Handler(effect=daily_scores_effect),
+    "competition.week.close": Handler(effect=week_close_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

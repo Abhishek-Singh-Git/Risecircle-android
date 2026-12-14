@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     Table,
@@ -142,4 +143,79 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         ),
         schema="competition",
     )
-    return member_days, counted_attempts, credit_entries, xp_balances, badge_grants
+    competition_weeks = Table(
+        "competition_weeks",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "circle_id",
+            UUID(as_uuid=True),
+            ForeignKey("circles.circles.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("week_start", Date, nullable=False),
+        Column("week_key", Text, nullable=False),
+        Column("revision", BigInteger, nullable=False, server_default="1"),
+        Column("provisional", Boolean, nullable=False, server_default=text("true")),
+        Column("closed_at", DateTime(timezone=True), nullable=True),
+        UniqueConstraint("circle_id", "week_start", name="uq_comp_weeks_circle_start"),
+        schema="competition",
+    )
+    week_members = Table(
+        "week_members",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "week_id",
+            UUID(as_uuid=True),
+            ForeignKey("competition.competition_weeks.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "principal_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("zone", Text, nullable=False),
+        Column("joined_local_date", Date, nullable=False),
+        UniqueConstraint("week_id", "principal_id", name="uq_week_members_week_pid"),
+        schema="competition",
+    )
+    standings = Table(
+        "standings",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "week_id",
+            UUID(as_uuid=True),
+            ForeignKey("competition.competition_weeks.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "principal_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("revision", BigInteger, nullable=False),
+        Column("score", Integer, nullable=False),
+        Column("rank", Integer, nullable=False),
+        Column("provisional", Boolean, nullable=False),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        UniqueConstraint("week_id", "principal_id", "revision", name="uq_standings_rev"),
+        CheckConstraint("score BETWEEN 0 AND 420", name="ck_standings_score"),
+        CheckConstraint("rank >= 1", name="ck_standings_rank"),
+        Index("ix_standings_board", "week_id", "revision", "score", "principal_id"),
+        schema="competition",
+    )
+    return (
+        member_days,
+        counted_attempts,
+        credit_entries,
+        xp_balances,
+        badge_grants,
+        competition_weeks,
+        week_members,
+        standings,
+    )

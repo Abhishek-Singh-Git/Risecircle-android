@@ -208,6 +208,15 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("GET", "/v1/me/scores/{score_date}"): Action(
         "competition.daily.read", seconds=60, actor=120, ip=60
     ),
+    ("GET", "/v1/circles/{circle_id}/rankings"): Action(
+        "competition.rankings.read", seconds=60, actor=120, ip=60
+    ),
+    ("GET", "/v1/circles/{circle_id}/rankings/weeks"): Action(
+        "competition.weeks.list", seconds=60, actor=120, ip=60
+    ),
+    ("GET", "/v1/me/progression"): Action(
+        "competition.progression.read", seconds=60, actor=120, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -233,6 +242,8 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             "/messages",
             "/contracts",
             "/challenges",
+            "/rankings",
+            "/rankings/weeks",
         ):
             if tail.endswith(suffix):
                 cid = tail.removesuffix(suffix)

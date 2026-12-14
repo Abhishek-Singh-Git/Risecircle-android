@@ -662,6 +662,26 @@
         "title": "AvailabilityResponse",
         "type": "object"
       },
+      "BadgeGrantView": {
+        "additionalProperties": false,
+        "properties": {
+          "badge_code": {
+            "title": "Badge Code",
+            "type": "string"
+          },
+          "granted_at": {
+            "format": "date-time",
+            "title": "Granted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "badge_code",
+          "granted_at"
+        ],
+        "title": "BadgeGrantView",
+        "type": "object"
+      },
       "BlockStateResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3238,6 +3258,77 @@
         "title": "ProfileView",
         "type": "object"
       },
+      "ProgressionView": {
+        "additionalProperties": false,
+        "properties": {
+          "badges": {
+            "items": {
+              "$ref": "#/components/schemas/BadgeGrantView"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
+          "verified_win_count": {
+            "title": "Verified Win Count",
+            "type": "integer"
+          },
+          "xp_total": {
+            "title": "Xp Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "xp_total",
+          "verified_win_count",
+          "badges"
+        ],
+        "title": "ProgressionView",
+        "type": "object"
+      },
+      "RankingsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "circle_id": {
+            "format": "uuid",
+            "title": "Circle Id",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/StandingEntryView"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "week_key": {
+            "title": "Week Key",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "circle_id",
+          "week_start",
+          "week_key",
+          "revision",
+          "provisional",
+          "entries"
+        ],
+        "title": "RankingsResponse",
+        "type": "object"
+      },
       "ReactionCounts": {
         "additionalProperties": false,
         "properties": {
@@ -3648,6 +3739,31 @@
           "session_id"
         ],
         "title": "SessionTokensResponse",
+        "type": "object"
+      },
+      "StandingEntryView": {
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {
+            "format": "uuid",
+            "title": "Principal Id",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "principal_id",
+          "rank",
+          "score"
+        ],
+        "title": "StandingEntryView",
         "type": "object"
       },
       "StreamChangeView": {
@@ -4305,6 +4421,53 @@
           "expires_at"
         ],
         "title": "ViewGrantResponse",
+        "type": "object"
+      },
+      "WeekSummaryView": {
+        "additionalProperties": false,
+        "properties": {
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "week_key": {
+            "title": "Week Key",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "week_key",
+          "revision",
+          "provisional"
+        ],
+        "title": "WeekSummaryView",
+        "type": "object"
+      },
+      "WeeksListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekSummaryView"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks"
+        ],
+        "title": "WeeksListResponse",
         "type": "object"
       }
     }
@@ -6231,6 +6394,161 @@
         "summary": "Post Circle Message",
         "tags": [
           "chat"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/rankings": {
+      "get": {
+        "operationId": "get_circle_rankings_v1_circles__circle_id__rankings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Circle Rankings",
+        "tags": [
+          "competition"
+        ]
+      }
+    },
+    "/v1/circles/{circle_id}/rankings/weeks": {
+      "get": {
+        "operationId": "get_circle_ranking_weeks_v1_circles__circle_id__rankings_weeks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "circle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Circle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeksListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Circle Ranking Weeks",
+        "tags": [
+          "competition"
         ]
       }
     },
@@ -8949,6 +9267,63 @@
         "summary": "Update Preferences",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/v1/me/progression": {
+      "get": {
+        "operationId": "get_my_progression_v1_me_progression_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get My Progression",
+        "tags": [
+          "competition"
         ]
       }
     },
