@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S19. [S19 backend verification evidence](quality/evidence/S19.txt). S20 (Complete circle management on Android) is `PARTIAL` pending owner-run Windows Android verification (`quality/evidence/S20.txt`). S21 (Checkpoint · role isolation and capacity) is next once S20 passes.
+**Latest verified step** is S19. [S19 backend verification evidence](quality/evidence/S19.txt). S20 and S21 (`quality/evidence/S21.txt`) are `PARTIAL` pending owner-run Windows Android/full verification per `PO-08`. S22 (Create an authorized inbox and delivery preferences) is in progress.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -36,7 +36,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S18 | Create circles and pending requests | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S18.txt | Yes (S05, S07, S15, S17) | none (D02 approved) | PASS (backend verification). No Android changes in S18. |
 | S19 | Serialize admission, transfer and exit | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S19.txt | Yes (S06, S17, S18) | none | PASS (backend verification). No Android changes in S19. |
 | S20 | Complete circle management on Android | PARTIAL | quality/evidence/S20.txt | Yes (S13, S17, S18, S19) | none | Android UI/ViewModels/Retrofit implemented; Gradle/emulator verification pending owner Windows run per PO-08. |
-| S21 | Checkpoint · role isolation and capacity | NOT_STARTED | none | No (S14, S16, S17, S18, S19, S20) | none | No corresponding delivery identified. |
+| S21 | Checkpoint · role isolation and capacity | PARTIAL | quality/evidence/S21.txt | Yes (S14, S16, S17, S18, S19, S20) | none | Backend/security/E2E checkpoint passed (`test_role_isolation_matrix.py`, `test_roles_capacity_checkpoint.py`); Android/emulator verification pending owner run per PO-08. |
 | S22 | Create an authorized inbox and delivery preferences | BLOCKED_BY_OPEN_DECISION | none | No (S06, S15, S17, S19, S21) | D05 | No corresponding delivery identified. |
 | S23 | Deliver and reconcile Android push | NOT_STARTED | none | No (S08, S11, S22) | none | No corresponding delivery identified. |
 | S24 | Authorize live events and REST recovery | NOT_STARTED | none | No (S06, S07, S11, S19, S22) | none | No corresponding delivery identified. |

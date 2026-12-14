@@ -22,6 +22,7 @@ SUITES = (
     "tests/security/test_actor.py",
     "tests/security/admin/test_admin_isolation.py",
     "tests/security/auth/test_auth_security_matrix.py",
+    "tests/security/circles/test_role_isolation_matrix.py",
     "tests/contracts/test_http.py",
     "tests/contracts/test_wire.py",
     "tests/jobs/test_registry.py",
@@ -44,6 +45,7 @@ SUITES = (
 )
 FOUNDATION_SUITE = "../quality/e2e/foundation/test_foundation.py"
 AUTH_E2E_SUITE = "../quality/e2e/auth/test_auth_checkpoint.py"
+CIRCLES_E2E_SUITE = "../quality/e2e/circles/test_roles_capacity_checkpoint.py"
 
 
 def check(label: str, *command: str, data: bytes = b"") -> bytes:
@@ -182,6 +184,8 @@ def main() -> None:
         raise SystemExit(f"FAIL missing required suite {FOUNDATION_SUITE}")
     if not (BACKEND / AUTH_E2E_SUITE).is_file():
         raise SystemExit(f"FAIL missing required suite {AUTH_E2E_SUITE}")
+    if not (BACKEND / CIRCLES_E2E_SUITE).is_file():
+        raise SystemExit(f"FAIL missing required suite {CIRCLES_E2E_SUITE}")
     discovered = {p.relative_to(BACKEND).as_posix() for p in (BACKEND / "tests").rglob("test_*.py")}
     if discovered != set(SUITES):
         raise SystemExit("FAIL unregistered test file in backend/tests")
@@ -191,6 +195,7 @@ def main() -> None:
         parser_suite = "../quality/test_instrumentation.py"
         foundation_dir = "../quality/e2e/foundation"
         auth_e2e_dir = "../quality/e2e/auth"
+        circles_e2e_dir = "../quality/e2e/circles"
         targets = (
             "app",
             "migrations",
@@ -200,6 +205,7 @@ def main() -> None:
             parser_suite,
             foundation_dir,
             auth_e2e_dir,
+            circles_e2e_dir,
         )
         check("Ruff lint", python, "-m", "ruff", "check", "--no-cache", *targets)
         check(
@@ -282,6 +288,25 @@ def main() -> None:
         if not a_match or int(a_match[1]) != 1:
             raise SystemExit("FAIL incomplete auth e2e checks")
         print(f"PASS {int(a_match[1])} auth e2e tests", flush=True)
+
+        circles_e2e_result = check(
+            "circles e2e",
+            python,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "pytest_asyncio.plugin",
+            "--tb=no",
+            "--show-capture=no",
+            CIRCLES_E2E_SUITE,
+        )
+        c_match = re.search(rb"(?m)^([1-9][0-9]*) passed in ", circles_e2e_result)
+        if not c_match or int(c_match[1]) != 1:
+            raise SystemExit("FAIL incomplete circles e2e checks")
+        print(f"PASS {int(c_match[1])} circles e2e tests", flush=True)
 
         parser_result = check(
             "instrumentation parser",

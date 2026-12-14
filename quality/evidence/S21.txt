@@ -1,0 +1,12 @@
+S21 — Checkpoint · role isolation and capacity
+Date: 2026-12-14
+Status: PARTIAL (backend/security/E2E checkpoint verified; Android/emulator verification pending owner Windows run per PO-08)
+
+Backend & E2E verification (`backend/.venv`):
+- PASS Ruff lint & Ruff format (150 files)
+- PASS mypy strict (149 source files)
+- PASS `tests/security/circles/test_role_isolation_matrix.py` (1 passed: overlapping circles, extra fields 422, path/body ID swaps 403, non-leader 403, stranger 403/404, secret/hash redaction, pooled actor-change FORCE RLS isolation)
+- PASS `quality/e2e/circles/test_roles_capacity_checkpoint.py` (1 passed: dual ASGI instances, 3 randomized last-slot races yielding 1 `200` + 1 `409` each, disband during pending approval with zero orphan owners)
+
+Pending owner-run verification:
+- `.\.venv\Scripts\python.exe scripts/verify --backend-only` (full locked-env rerun) and `.\scripts\verify-s02.ps1` (Android/emulator UI journey).

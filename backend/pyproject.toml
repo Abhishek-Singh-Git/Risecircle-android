@@ -57,6 +57,7 @@ select = ["E", "F", "I", "B", "UP", "S"]
 "tests/**/*.py" = ["S101"]
 "../quality/e2e/foundation/test_*.py" = ["S101"]
 "../quality/e2e/auth/test_*.py" = ["S101"]
+"../quality/e2e/circles/test_*.py" = ["S101"]
 
 [tool.mypy]
 python_version = "3.12"

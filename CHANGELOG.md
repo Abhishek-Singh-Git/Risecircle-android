@@ -1,5 +1,9 @@
 # Changelog
 
+## S21 - 14 December 2026 - PARTIAL (backend/E2E checkpoint verified; Android pending owner run)
+
+Added S21 role isolation & capacity checkpoint (`backend/tests/security/circles/test_role_isolation_matrix.py`, `quality/e2e/circles/test_roles_capacity_checkpoint.py`), registered in `scripts/verify` and `backend/pyproject.toml`. Ruff (150 files), mypy strict (149 files), and both S21 suites passed locally. Android/emulator verification pending owner Windows run per `PO-08`. See [S21 evidence](quality/evidence/S21.txt).
+
 ## S20 - 14 December 2026 - PARTIAL (Android verification pending owner run)
 
 Implemented Android circle management and safety controls (`core/network/Circles{Wire,Transport}.kt`, `core/session/SessionManager.kt` Hilt providers, `feature/circles/{CirclesRepository,CirclesViewModel,CirclesScreens}.kt`, `feature/safety/{SafetyRepository,SafetyViewModel,SafetyScreens}.kt`, `feature/auth/AuthScreens.kt` profile navigation links, `core/navigation/AppGraph.kt` typed routes `CirclesHub`, `CircleDetail`, `SafetyBlocks`). Added `CirclesWireTest.kt` and `CirclesUiTest.kt` and registered them in `scripts/android_verify.py`. Backend/script checks passed (`scripts/verify --backend-only`); Gradle build, lint, JVM, and emulator verification pending owner Windows run per `PO-08`. See [S20 evidence](quality/evidence/S20.txt).
