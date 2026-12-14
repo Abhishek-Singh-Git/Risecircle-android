@@ -200,9 +200,9 @@ def upgrade() -> None:
       END IF;
       IF v_c.state IN ('pending', 'active') THEN
         UPDATE consent.contracts SET state = 'revoked', updated_at = v_now WHERE id = p_id;
-        UPDATE consent.contract_versions
-           SET state = 'revoked', decided_at = COALESCE(decided_at, v_now)
-         WHERE contract_id = p_id AND version = v_c.current_version;
+        UPDATE consent.contract_versions AS cv
+           SET state = 'revoked', decided_at = COALESCE(cv.decided_at, v_now)
+         WHERE cv.contract_id = p_id AND cv.version = v_c.current_version;
         INSERT INTO consent.consent_events(id, contract_id, actor_id, event_kind, version, created_at)
         VALUES (gen_random_uuid(), p_id, p_actor, 'revoked', v_c.current_version, v_now);
       END IF;

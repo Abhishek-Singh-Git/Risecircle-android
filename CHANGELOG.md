@@ -1,5 +1,9 @@
 # Changelog
 
+## S43 - 14 December 2026 - PARTIAL (backend/security/E2E checkpoint PASS; P1 & P2 UNRESOLVED; Android Gradle/emulator pending owner run)
+
+Added S43 revocation & accountable support checkpoint (`backend/tests/security/consent/test_consent_security_matrix.py`, `quality/e2e/support/test_support_checkpoint.py`, registered in `backend/pyproject.toml`). Verified scopes × recipient × revocation points (including revocation while queued), hidden-app RLS isolation, partner rotation, 4-stage synthetic intervention, bounded nudges, release OpenAPI route exclusion, and Android manifest audit (`allowBackup=false`, no `QUERY_ALL_PACKAGES`). Explicitly records P1 (live usage telemetry) and P2 (live OS restriction enforcement) as UNRESOLVED; Android emulator verification pending owner Windows run per `PO-08`. See [S43 evidence](quality/evidence/S43.txt).
+
 ## S42 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
 
 Auto-drafted `D13` (`docs/decisions/D13.md`, pending owner review). Implemented device-private voluntary breathing (5 cycles × 4s inhale / 6s exhale, no holds) and 20-minute focus recovery (`android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/{RecoveryModels,RecoveryStore,RecoveryController,RecoveryScreen}.kt`, `RecoveryRoute` in `AppGraph.kt`, and `RecoveryTest.kt`). Enforces monotonic elapsed timing, at most 1 automatic prompt/day, reboot restart prompt, logout purge, and zero medical claims or scoring. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S42 evidence](quality/evidence/S42.txt).
