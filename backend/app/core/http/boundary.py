@@ -114,6 +114,12 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("DELETE", "/v1/messages/{message_id}/reaction"): Action(
         "chat.reactions.write", seconds=60, actor=30, ip=60
     ),
+    ("POST", "/v1/goals"): Action("goals.create", seconds=60, actor=30, ip=60),
+    ("GET", "/v1/goals"): Action("goals.list", seconds=60, actor=120, ip=60),
+    ("GET", "/v1/goals/{goal_id}"): Action("goals.read", seconds=60, actor=120, ip=60),
+    ("PATCH", "/v1/goals/{goal_id}"): Action("goals.update", seconds=60, actor=30, ip=60),
+    ("DELETE", "/v1/goals/{goal_id}"): Action("goals.delete", seconds=60, actor=30, ip=60),
+    ("GET", "/v1/me/today"): Action("goals.today", seconds=60, actor=120, ip=60),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -176,6 +182,10 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
                 return (method, "/v1/messages/{message_id}/reaction")
         elif _UUID_RE.fullmatch(tail):
             return (method, "/v1/messages/{message_id}")
+    elif path.startswith("/v1/goals/"):
+        tail = path.removeprefix("/v1/goals/")
+        if _UUID_RE.fullmatch(tail):
+            return (method, "/v1/goals/{goal_id}")
     return (method, path)
 
 

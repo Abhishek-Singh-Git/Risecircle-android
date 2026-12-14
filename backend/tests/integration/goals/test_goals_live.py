@@ -1,0 +1,233 @@
+"""Live PostgreSQL + Redis + FastAPI integration tests for S27 private goals."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import secrets
+import time
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from httpx import ASGITransport, AsyncClient
+from psycopg import sql
+from testcontainers.core.container import DockerContainer
+
+from app.core.db.runtime import Database
+from app.core.security.jwt import JwtKeySet
+from app.jobs.boundaries.processor import process_due_boundaries_tick
+from app.main import create_app
+
+ROOT = Path(__file__).resolve().parents[4]
+
+
+def _rsa_pem_pair() -> tuple[str, str]:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    priv = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode()
+    pub = (
+        key.public_key()
+        .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+    return priv, pub
+
+
+def test_goals_and_today_live(monkeypatch: pytest.MonkeyPatch) -> None:
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        runner.run(_exercise_goals(monkeypatch))
+
+
+async def _exercise_goals(monkeypatch: pytest.MonkeyPatch) -> None:
+    secret = secrets.token_hex(32)
+    redis_secret = secrets.token_hex(32)
+    app_secret = secrets.token_hex(32)
+    priv, pub = _rsa_pem_pair()
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("APP_SECRET", app_secret)
+    monkeypatch.setenv("DB_HOST", "127.0.0.1")
+    monkeypatch.setenv("REDIS_HOST", "127.0.0.1")
+    monkeypatch.setenv("REDIS_PASSWORD", redis_secret)
+    monkeypatch.setenv("LIMIT_HMAC_KEY", secrets.token_hex(32))
+    monkeypatch.setenv("OTP_HMAC_KEY", secrets.token_hex(32))
+    monkeypatch.setenv("REFRESH_HMAC_KEY", secrets.token_hex(32))
+    monkeypatch.setenv("SAFETY_LIMIT_PER_MINUTE", "120")
+    monkeypatch.setenv("JWT_ISSUER", "risecircle-test")
+    monkeypatch.setenv("JWT_AUDIENCE", "risecircle-api")
+    monkeypatch.setenv("JWT_PRIVATE_KEY", priv)
+    monkeypatch.setenv("JWT_PUBLIC_KEYS", json.dumps({"s27-kid": pub}))
+    monkeypatch.setenv("JWT_ACTIVE_KID", "s27-kid")
+
+    pg_box = (
+        DockerContainer("postgres:17.6-bookworm")
+        .with_exposed_ports(5432)
+        .with_env("POSTGRES_PASSWORD", secret)
+        .with_env("POSTGRES_DB", "rise_test")
+    )
+    redis_box = (
+        DockerContainer("redis:7.4.12-bookworm")
+        .with_exposed_ports(6379)
+        .with_command(f"redis-server --requirepass {redis_secret}")
+    )
+
+    with pg_box, redis_box:
+        db_port = int(pg_box.get_exposed_port(5432))
+        redis_port = int(redis_box.get_exposed_port(6379))
+        monkeypatch.setenv("DB_PORT", str(db_port))
+        monkeypatch.setenv("REDIS_PORT", str(redis_port))
+
+        for _ in range(60):
+            try:
+                admin = psycopg.connect(
+                    host="127.0.0.1",
+                    port=db_port,
+                    user="postgres",
+                    password=secret,
+                    dbname="rise_test",
+                    connect_timeout=2,
+                    autocommit=True,
+                )
+                break
+            except psycopg.OperationalError:
+                time.sleep(0.5)
+        else:
+            pytest.fail("database unavailable")
+
+        with admin:
+            admin.execute((ROOT / "ops/compose/bootstrap.sql").read_text())
+            for role in ("api", "worker", "restricted_admin", "migrator"):
+                pwd = secrets.token_hex(32)
+                monkeypatch.setenv("DB_" + role.upper() + "_PASSWORD", pwd)
+                admin.execute(
+                    sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                        sql.Identifier(role), sql.Literal(pwd)
+                    )
+                )
+
+        cfg = Config(str(ROOT / "backend/alembic.ini"))
+        cfg.set_main_option("script_location", str(ROOT / "backend/migrations"))
+        command.upgrade(cfg, "s27_001")
+        monkeypatch.delenv("DB_MIGRATOR_PASSWORD", raising=False)
+
+        alice, bob = uuid4(), uuid4()
+        s_alice, s_bob = uuid4(), uuid4()
+        keys = JwtKeySet.from_env()
+
+        with (
+            psycopg.connect(
+                host="127.0.0.1",
+                port=db_port,
+                user="postgres",
+                password=secret,
+                dbname="rise_test",
+            ) as owner_conn,
+            owner_conn.transaction(),
+        ):
+            owner_conn.execute("SET LOCAL ROLE rise_owner")
+            for pid, sid in ((alice, s_alice), (bob, s_bob)):
+                owner_conn.execute(
+                    "INSERT INTO identity.principals(id, kind, state, created_at, activated_at) "
+                    "VALUES (%s, 'user', 'active', clock_timestamp(), clock_timestamp())",
+                    (pid,),
+                )
+                owner_conn.execute(
+                    "INSERT INTO profile.zone_periods("
+                    "id, principal_id, zone, effective_from, week_key"
+                    ") VALUES (%s, %s, 'UTC', clock_timestamp(), '2026-W50')",
+                    (uuid4(), pid),
+                )
+                owner_conn.execute(
+                    "INSERT INTO sessions.sessions("
+                    "id, principal_id, family_id, device_id, created_at, expires_at, last_seen_at"
+                    ") VALUES (%s, %s, %s, 'dev', clock_timestamp(), "
+                    "clock_timestamp() + interval '1 day', clock_timestamp())",
+                    (sid, pid, uuid4()),
+                )
+
+        h_alice = {"Authorization": f"Bearer {keys.issue_access(alice, s_alice)[0]}"}
+        h_bob = {"Authorization": f"Bearer {keys.issue_access(bob, s_bob)[0]}"}
+
+        app = create_app()
+        worker_db = Database("worker")
+        try:
+            async with (
+                app.router.lifespan_context(app),
+                AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as cli,
+            ):
+                # 1. Create two goals same day.
+                g1 = await cli.post(
+                    "/v1/goals",
+                    headers=h_alice,
+                    json={"title": "Read pages", "target": 10, "unit": "count"},
+                )
+                assert g1.status_code == 201
+                g1_id = g1.json()["id"]
+
+                g2 = await cli.post(
+                    "/v1/goals",
+                    headers=h_alice,
+                    json={"title": "Meditate", "target": 15, "unit": "minutes"},
+                )
+                assert g2.status_code == 201
+                g2_id = g2.json()["id"]
+
+                # 2. Target change applies next day; today keeps original target_snapshot.
+                upd = await cli.patch(
+                    f"/v1/goals/{g1_id}",
+                    headers=h_alice,
+                    json={"target": 25, "version": 1},
+                )
+                assert upd.status_code == 200
+                assert upd.json()["target"] == 10
+                assert upd.json()["next_day_target"] == 25
+                assert upd.json()["version"] == 2
+
+                # Stale version -> 409.
+                stale = await cli.patch(
+                    f"/v1/goals/{g1_id}",
+                    headers=h_alice,
+                    json={"title": "Stale", "version": 1},
+                )
+                assert stale.status_code == 409
+
+                # 3. Race scheduler with GET /v1/me/today -> no duplicate instances.
+                today_res, _ = await asyncio.gather(
+                    cli.get("/v1/me/today", headers=h_alice),
+                    process_due_boundaries_tick(worker_db),
+                )
+                assert today_res.status_code == 200
+                insts = today_res.json()["instances"]
+                assert len(insts) == 2
+                by_goal = {i["goal_id"]: i for i in insts}
+                assert by_goal[g1_id]["target_snapshot"] == 10
+                assert by_goal[g2_id]["target_snapshot"] == 15
+
+                # 4. Cross-owner isolation: Bob cannot read/patch/delete Alice's goals.
+                assert (await cli.get(f"/v1/goals/{g1_id}", headers=h_bob)).status_code == 404
+                assert (
+                    await cli.patch(
+                        f"/v1/goals/{g1_id}",
+                        headers=h_bob,
+                        json={"title": "Hijack", "version": 2},
+                    )
+                ).status_code == 404
+                assert (await cli.delete(f"/v1/goals/{g1_id}", headers=h_bob)).status_code == 404
+                assert (await cli.get("/v1/me/today", headers=h_bob)).json()["instances"] == []
+
+                # 5. Soft-delete g2 -> hidden from /goals, /me/today, and scheduler.
+                assert (await cli.delete(f"/v1/goals/{g2_id}", headers=h_alice)).status_code == 204
+                assert (await cli.get(f"/v1/goals/{g2_id}", headers=h_alice)).status_code == 404
+                await process_due_boundaries_tick(worker_db)
+                today_after = await cli.get("/v1/me/today", headers=h_alice)
+                assert [i["goal_id"] for i in today_after.json()["instances"]] == [g1_id]
+        finally:
+            await worker_db.engine.dispose()

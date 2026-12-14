@@ -1,5 +1,9 @@
 # Changelog
 
+## S27 - 14 December 2026 - PASS (backend verification)
+
+Auto-drafted `D04` (`docs/decisions/D04.md`, pending owner review). Implemented private daily goals, next-day target revisions, soft-delete, and shared guarded `goal_instances` materialization (`backend/app/domains/goals/`, `backend/app/jobs/boundaries/processor.py`, Alembic migration `s27_001` with `goals.{goals,goal_revisions,goal_instances}` and `FORCE RLS`, `POST/GET /v1/goals`, `GET/PATCH/DELETE /v1/goals/{goal_id}`, `GET /v1/me/today`, `contracts/openapi.json`, and `tests/integration/goals/test_goals_live.py`). Ruff (170 files), mypy strict (131 source files), and 32 backend/DB/contract tests passed locally. Android UI deferred per `PO-13`. See [S27 evidence](quality/evidence/S27.txt).
+
 ## S26 - 14 December 2026 - PARTIAL (backend/E2E checkpoint PASS; Android emulator/Gradle pending owner run)
 
 Added S26 delivery, push, and reconnect E2E checkpoint (`quality/e2e/delivery/test_delivery_checkpoint.py`), registered in `backend/pyproject.toml`. Verified two ASGI replicas + real PostgreSQL 17 + Redis 7.4 Pub/Sub, post-revocation WebSocket `4403` close, duplicate inbox & `FakeFcmAdapter` push deduplication, soft-delete tombstone sync, and REST convergence. Android Gradle/emulator verification pending owner Windows run per `PO-08`; live FCM delivery deferred to staging gate. See [S26 evidence](quality/evidence/S26.txt).

@@ -64,6 +64,12 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("DELETE", "/v1/messages/{message_id}"),
         ("PUT", "/v1/messages/{message_id}/reaction"),
         ("DELETE", "/v1/messages/{message_id}/reaction"),
+        ("POST", "/v1/goals"),
+        ("GET", "/v1/goals"),
+        ("GET", "/v1/goals/{goal_id}"),
+        ("PATCH", "/v1/goals/{goal_id}"),
+        ("DELETE", "/v1/goals/{goal_id}"),
+        ("GET", "/v1/me/today"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

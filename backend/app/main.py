@@ -27,6 +27,7 @@ from app.domains.circles.membership.router import router as membership_router
 from app.domains.circles.router import router as circles_router
 from app.domains.devices.events import register_device_invalidation_handler
 from app.domains.devices.router import router as devices_router
+from app.domains.goals.router import router as goals_router
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
 from app.domains.notifications.router import router as notifications_router
@@ -154,6 +155,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(devices_router)
         v1.include_router(sync_router)
         v1.include_router(chat_router)
+        v1.include_router(goals_router)
         register_device_invalidation_handler()
         register_realtime_invalidation_handler()
         register_chat_safety()

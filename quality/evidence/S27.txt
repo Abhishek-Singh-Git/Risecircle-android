@@ -1,0 +1,17 @@
+S27 - Model private goals and dated instances
+Status: PASS (backend verification; Android UI deferred per PO-13; D04 auto-drafted pending owner review)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests`): PASS (170 files formatted)
+- Mypy strict (`.\.venv\Scripts\mypy.exe app`): PASS (0 issues in 131 source files)
+- `.\.venv\Scripts\pytest.exe tests/integration/goals/test_goals_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q`: PASS (32 passed in 23.28s)
+
+Delivered:
+- `docs/decisions/D04.md` (`[AUTO-GENERATED DURING AUTONOMOUS MODE - PENDING OWNER REVIEW]`)
+- `backend/app/domains/goals/` (`schema_v1.py`, `wire.py`, `service.py`, `router.py` for `POST/GET /v1/goals`, `GET/PATCH/DELETE /v1/goals/{goal_id}`, `GET /v1/me/today`)
+- `backend/app/jobs/boundaries/processor.py` (`goals.materialize_active_owners_today` wired into `boundary_effect` and `process_due_boundaries_tick`)
+- `backend/migrations/versions/s27_001.py` (`goals.{goals,goal_revisions,goal_instances}` with composite owner FKs, `FORCE RLS`, and `SECURITY DEFINER` routines; `down_revision = "s25_001"`)
+- `contracts/openapi.json` updated with all 6 goals/today endpoints
+- `backend/tests/integration/goals/test_goals_live.py`
