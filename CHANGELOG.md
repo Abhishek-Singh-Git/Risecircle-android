@@ -1,5 +1,9 @@
 # Changelog
 
+## S26 - 14 December 2026 - PARTIAL (backend/E2E checkpoint PASS; Android emulator/Gradle pending owner run)
+
+Added S26 delivery, push, and reconnect E2E checkpoint (`quality/e2e/delivery/test_delivery_checkpoint.py`), registered in `backend/pyproject.toml`. Verified two ASGI replicas + real PostgreSQL 17 + Redis 7.4 Pub/Sub, post-revocation WebSocket `4403` close, duplicate inbox & `FakeFcmAdapter` push deduplication, soft-delete tombstone sync, and REST convergence. Android Gradle/emulator verification pending owner Windows run per `PO-08`; live FCM delivery deferred to staging gate. See [S26 evidence](quality/evidence/S26.txt).
+
 ## S25 - 14 December 2026 - PARTIAL (backend verification PASS; Android Gradle/emulator pending owner run)
 
 Auto-drafted `D07` (`docs/decisions/D07.md`, pending owner review). Implemented text-only circle chat (1-2000 chars), single-per-actor reactions (`heart`, `clap`, `thumbs_up`), sender soft-delete with reaction cleanup & content-free tombstone sync, join-epoch & block visibility, `message` safety report resolver, and opaque `chat.message.created` inbox/push notifications (`backend/app/domains/chat/`, `backend/migrations/versions/s25_001.py`, `contracts/openapi.json`, `tests/integration/chat/test_chat_live.py`, and Android `feature/chat/{ChatWire,ChatRepository,ChatViewModel}.kt`). Ruff (164 files), mypy strict (126 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S25 evidence](quality/evidence/S25.txt).

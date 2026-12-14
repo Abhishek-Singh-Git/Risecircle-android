@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S22 (`quality/evidence/S22.txt`, backend verification PASS; `D05` auto-drafted pending owner review). S20, S21, S23, S24, and S25 remain `PARTIAL` pending owner-run Windows Android/Gradle/emulator verification per `PO-08` (`D07` auto-drafted pending owner review). S26 (Checkpoint · chat, push and reconnect) is next.
+**Latest verified step** is S22 (`quality/evidence/S22.txt`, backend verification PASS; `D05` auto-drafted pending owner review). S20, S21, S23, S24, S25, and S26 remain `PARTIAL` pending owner-run Windows Android/Gradle/emulator verification per `PO-08` (`D07` auto-drafted pending owner review). S27 (Model private goals and dated instances, gated on `D04`) is next.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -41,7 +41,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S23 | Deliver and reconcile Android push | PARTIAL | quality/evidence/S23.txt | Yes (S08, S11, S22) | none | Backend/FCM HTTP v1/fake/DB/contracts verified (33 tests, Ruff, mypy); Android `core/push` + Firebase BoM pending owner Windows `--write-locks` & Gradle verification per PO-08. |
 | S24 | Authorize live events and REST recovery | PARTIAL | quality/evidence/S24.txt | Yes (S06, S07, S11, S19, S22) | none | Backend two-replica ASGI + Redis Pub/Sub + Postgres `sync` + `GET /v1/sync` + `WSS /v1/events` verified (32 tests, Ruff, mypy); Android `core/realtime` pending owner Windows Gradle verification per PO-08. |
 | S25 | Implement circle chat and reactions | PARTIAL | quality/evidence/S25.txt | Yes (S17, S19, S22, S24) | D07 (AUTO_DRAFTED) | Backend chat, reactions, join-epoch isolation, safety report resolver, opaque notifications, and tombstone sync verified (32 tests, Ruff, mypy); Android `feature/chat` non-UI logic pending owner Windows Gradle verification per PO-08. |
-| S26 | Checkpoint · chat, push and reconnect | NOT_STARTED | none | No (S21, S22, S23, S24, S25) | none | No corresponding delivery identified. |
+| S26 | Checkpoint · chat, push and reconnect | PARTIAL | quality/evidence/S26.txt | Yes (S21, S22, S23, S24, S25) | none | Backend/E2E checkpoint (`quality/e2e/delivery/test_delivery_checkpoint.py`) passed; Android emulator/Gradle verification pending owner Windows run per PO-08; live FCM deferred to staging. |
 | S27 | Model private goals and dated instances | BLOCKED_BY_OPEN_DECISION | none | No (S05, S15, S21) | D04 | No corresponding delivery identified. |
 | S28 | Commit and correct activity logs atomically | NOT_STARTED | none | No (S06, S15, S27) | none | No corresponding delivery identified. |
 | S29 | Build Today, checklist and offline reconciliation | NOT_STARTED | none | No (S08, S13, S15, S27, S28) | none | No corresponding delivery identified. |

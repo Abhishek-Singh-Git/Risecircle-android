@@ -1,0 +1,13 @@
+S26 - Checkpoint · chat, push and reconnect
+Status: PARTIAL (backend/E2E checkpoint PASS; Android emulator/Gradle verification pending owner run per PO-08; live FCM deferred to staging gate)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests ../quality/e2e/delivery`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests ../quality/e2e/delivery`): PASS (165 files formatted)
+- `.\backend\.venv\Scripts\pytest.exe -c backend/pyproject.toml quality/e2e/delivery/test_delivery_checkpoint.py -q`: PASS (1 passed in 6.35s)
+  - Exercised two ASGI replicas + real PostgreSQL 17 + real Redis 7.4 Pub/Sub, post-revocation `4403` WS close, re-admission epoch isolation, duplicate inbox/FCM push deduplication (`FakeFcmAdapter`), soft-delete tombstone sync (`chat.message.deleted`), and REST `/v1/inbox` + `/v1/sync` + `/v1/circles/{id}/messages` convergence.
+
+Pending owner local run:
+- `.\scripts\verify-s02.ps1` (Gradle compilation, Android unit & emulator tests)
+- Live FCM delivery deferred to staging gate.
