@@ -1,0 +1,16 @@
+S54 Verification Evidence (14 December 2026)
+Status: PARTIAL (backend/DB/contracts/lint/mypy PASS; Android Gradle/emulator pending owner Windows run per PO-08)
+
+Backend checks executed:
+1. pytest tests/integration/challenges/test_cleanup_live.py -q -> 1 passed (8.03s)
+   - Verified 12h list cleanup archives terminal items only, leaves waiting_review visible,
+     is idempotent on second sweep, GET /v1/me/challenges?view=active vs ?view=history,
+     and appeal creation on archived item.
+2. ruff check & ruff format --check -> All checks passed
+3. mypy app/domains/challenges/views app/domains/challenges/router.py app/jobs/challenge_cleanup -> Success: no issues found in 5 source files
+
+Android implemented (pending owner Windows Gradle/emulator run):
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/challenges/history/ChallengeHistoryScreen.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/disputes/{DisputesWire,DisputesRepository,DisputesViewModel,DisputesScreen}.kt
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt (ChallengeHistoryRoute, DisputeRoute)
+- android/app/src/androidTest/kotlin/dev/risecircle/shell/DisputesJourneyTest.kt

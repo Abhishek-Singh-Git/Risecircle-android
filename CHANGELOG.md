@@ -1,5 +1,9 @@
 # Changelog
 
+## S54 - 14 December 2026 - PARTIAL (backend/DB/lint/mypy PASS; Android Gradle/emulator pending owner run)
+
+Implemented 12-hour challenge list cleanup and appeal history separation (`backend/app/domains/challenges/views/`, `backend/app/jobs/challenge_cleanup/`, Alembic migration `s54_001` adding `archived_at` + partial active/history indexes, `contracts/`, `backend/tests/integration/challenges/test_cleanup_live.py`, and Android `feature/challenges/history/ChallengeHistoryScreen.kt`, `feature/disputes/{DisputesWire,DisputesRepository,DisputesViewModel,DisputesScreen}.kt`, `ChallengeHistoryRoute`, `DisputeRoute`, `DisputesJourneyTest.kt`). Archives only terminal items with no open dispute while preserving history, appeal links, and `[Deleted User]` tombstones. Backend tests, `ruff`, and `mypy` passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S54 evidence](quality/evidence/S54.txt).
+
 ## S53 - 14 December 2026 - PASS (backend/admin/DB/contracts/lint/mypy)
 
 Auto-drafted `D17` (`docs/decisions/D17.md`, pending owner review). Implemented disputes without retained evidence (`backend/app/domains/disputes/{__init__,schema_v1,wire,service,router}.py`, `backend/app/admin/disputes.py`, `backend/app/jobs/disputes/{__init__,processor}.py`, Alembic migration `s53_001` with `FORCE RLS` and `disputes.apply_appeal_reversal`, `contracts/`, and `backend/tests/integration/disputes/test_disputes_live.py`). Enforces 48h appeal window, 1000-char escaped plain-text statements, provisional result status, impartial admin assignment checks, `restricted_admin` zero access to `media.*`, and `appeal_reversal` settling `failed -> unreviewed_pass`. `test_disputes_live.py`, `test_wire.py`, `test_registry.py`, `ruff`, and `mypy` (8 files) passed locally. See [S53 evidence](quality/evidence/S53.txt).

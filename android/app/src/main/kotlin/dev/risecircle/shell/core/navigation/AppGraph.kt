@@ -29,9 +29,12 @@ import dev.risecircle.shell.feature.auth.VerifyOtpScreen
 import androidx.navigation.toRoute
 import dev.risecircle.shell.feature.challenges.ChallengesScreen
 import dev.risecircle.shell.feature.challenges.ChallengesViewModel
+import dev.risecircle.shell.feature.challenges.history.ChallengeHistoryScreen
 import dev.risecircle.shell.feature.circles.CircleDetailScreen
 import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
+import dev.risecircle.shell.feature.disputes.DisputesScreen
+import dev.risecircle.shell.feature.disputes.DisputesViewModel
 import dev.risecircle.shell.feature.proof.ProofScreen
 import dev.risecircle.shell.feature.proof.ProofViewModel
 import dev.risecircle.shell.feature.recovery.RecoveryController
@@ -63,6 +66,8 @@ interface AppGraph {
 @Serializable internal data object RecoveryRoute
 @Serializable internal data class ChallengesRoute(val circleId: String = "")
 @Serializable internal data class ProofRoute(val attemptId: String, val isReviewer: Boolean = false)
+@Serializable internal data object ChallengeHistoryRoute
+@Serializable internal data class DisputeRoute(val attemptId: String, val caseId: String? = null)
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -340,6 +345,36 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onOpenOneTimeProof = proofModel::openOneTimeProof,
             onFirstFrameRendered = proofModel::acknowledgeFirstFrameRendered,
             onDisposeViewer = proofModel::disposeTransientViewer,
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<ChallengeHistoryRoute> { entry ->
+        val challengesModel: ChallengesViewModel = hiltViewModel(entry)
+        val cUi by challengesModel.ui.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { challengesModel.refreshChallenges() }
+        ChallengeHistoryScreen(
+            items = cUi.resolvedAttempts,
+            partyNames = emptyMap(),
+            onOpenAppeal = { aid ->
+                controller.navigate(DisputeRoute(attemptId = aid)) { launchSingleTop = true }
+            },
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<DisputeRoute> { entry ->
+        val route = entry.toRoute<DisputeRoute>()
+        val disputesModel: DisputesViewModel = hiltViewModel(entry)
+        val dUi by disputesModel.ui.collectAsStateWithLifecycle()
+        LaunchedEffect(route.caseId) {
+            route.caseId?.let { disputesModel.loadDispute(it) }
+        }
+        DisputesScreen(
+            state = dUi,
+            attemptId = route.attemptId,
+            caseId = route.caseId,
+            onUpdateStatement = disputesModel::updateStatement,
+            onOpenAppeal = disputesModel::openAppeal,
+            onSubmitStatement = disputesModel::submitStatement,
             onBack = { controller.popBackStack() }
         )
     }

@@ -5,12 +5,13 @@ from __future__ import annotations
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.core.db.runtime import Database
 from app.core.http.wire import ERRORS
 from app.core.security.context import Actor, authorize
 from app.domains.challenges import service
+from app.domains.challenges.views.service import ChallengeViewFilter, list_challenges_by_view
 from app.domains.challenges.wire import (
     AttemptDecisionRequest,
     AttemptView,
@@ -69,8 +70,9 @@ async def post_create_challenge(
 async def get_my_challenges(
     request: Request,
     actor: Annotated[Actor, Depends(authorize)],
+    view: Annotated[ChallengeViewFilter | None, Query()] = None,
 ) -> ChallengeListResponse:
-    return await service.list_my_challenges(_database(request), actor=actor)
+    return await list_challenges_by_view(_database(request), actor=actor, view=view)
 
 
 @router.get(

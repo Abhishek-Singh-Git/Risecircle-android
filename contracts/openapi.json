@@ -8261,6 +8261,30 @@
     "/v1/me/challenges": {
       "get": {
         "operationId": "get_my_challenges_v1_me_challenges_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "pending",
+                    "resolved",
+                    "history"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "View"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

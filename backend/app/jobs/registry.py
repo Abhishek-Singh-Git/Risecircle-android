@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
+from app.jobs.challenge_cleanup.processor import challenge_cleanup_effect
 from app.jobs.challenges.processor import challenge_lifecycle_effect
 from app.jobs.disputes.processor import dispute_escalate_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
@@ -172,7 +173,12 @@ DOMAINS: dict[str, Domain] = {
         retention="challenges.retention",
         authorization="challenges.authz",
         moderation="challenges.moderation",
-        jobs=("challenges.lifecycle.sync", "challenges.review.due", "challenges.logs.evaluate"),
+        jobs=(
+            "challenges.lifecycle.sync",
+            "challenges.review.due",
+            "challenges.logs.evaluate",
+            "challenges.list.cleanup",
+        ),
     ),
     "media": Domain(
         deletion="media.deletion",
@@ -265,6 +271,7 @@ JOBS: dict[str, Handler] = {
     "challenges.lifecycle.sync": Handler(effect=challenge_lifecycle_effect),
     "challenges.review.due": Handler(effect=review_due_effect),
     "challenges.logs.evaluate": Handler(effect=log_evaluation_effect),
+    "challenges.list.cleanup": Handler(effect=challenge_cleanup_effect),
     "media.orphans.sweep": Handler(effect=media_orphan_effect),
     "media.validation.process": Handler(effect=media_validation_effect),
     "media.purge.sweep": Handler(effect=media_purge_effect),

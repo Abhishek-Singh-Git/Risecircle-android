@@ -99,6 +99,7 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         Column("deadline", DateTime(timezone=True), nullable=False),
         Column("decided_at", DateTime(timezone=True), nullable=True),
         Column("settled_at", DateTime(timezone=True), nullable=True),
+        Column("archived_at", DateTime(timezone=True), nullable=True),
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         UniqueConstraint(
             "challenge_id", "participant_id", name="uq_attempts_challenge_participant"
@@ -117,6 +118,19 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         ),
         Index("ix_attempts_participant_state_dl", "participant_id", "state", "deadline"),
         Index("ix_attempts_reviewer_state", "reviewer_id", "state"),
+        Index(
+            "ix_attempts_active_view",
+            "participant_id",
+            "deadline",
+            postgresql_where=text("archived_at IS NULL"),
+        ),
+        Index(
+            "ix_attempts_history_view",
+            "participant_id",
+            "settled_at",
+            "id",
+            postgresql_where=text("archived_at IS NOT NULL"),
+        ),
         schema="challenges",
     )
 
