@@ -1,0 +1,11 @@
+S48 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, contracts, lint, typecheck)
+
+Checks executed:
+1. pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -q -> 6 passed
+2. pytest tests/integration/challenges/test_submissions_live.py -q -> 1 passed (7.65s)
+   - Verified 409 rejection on another user's asset, 200 atomic attach & waiting_review transition
+     with exact +12h review_due_at sampled from DB clock_timestamp(), 409 double submit rejection,
+     and reviewer-safe GET /v1/attempts/{id} without media key disclosure.
+3. ruff check & ruff format --check -> All checks passed
+4. mypy app/domains/challenges/submissions app/jobs/review_deadlines -> Success: no issues found in 6 source files

@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
@@ -138,4 +139,49 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         schema="challenges",
     )
 
-    return challenges, challenge_attempts, attempt_history
+    submissions = Table(
+        "submissions",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "attempt_id",
+            UUID(as_uuid=True),
+            ForeignKey("challenges.challenge_attempts.id", ondelete="CASCADE"),
+            nullable=False,
+            unique=True,
+        ),
+        Column(
+            "asset_id",
+            UUID(as_uuid=True),
+            ForeignKey("media.media_assets.id", ondelete="RESTRICT"),
+            nullable=False,
+            unique=True,
+        ),
+        Column(
+            "participant_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "reviewer_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("submitted_at", DateTime(timezone=True), nullable=False),
+        Column("review_due_at", DateTime(timezone=True), nullable=False),
+        Column("resolved_at", DateTime(timezone=True), nullable=True),
+        CheckConstraint(
+            "review_due_at = submitted_at + interval '12 hours'",
+            name="ck_submissions_12h_due",
+        ),
+        Index(
+            "ix_submissions_waiting_due",
+            "review_due_at",
+            postgresql_where=text("resolved_at IS NULL"),
+        ),
+        schema="challenges",
+    )
+
+    return challenges, challenge_attempts, attempt_history, submissions

@@ -3361,6 +3361,65 @@
         "title": "StreamChangeView",
         "type": "object"
       },
+      "SubmitProofRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id"
+        ],
+        "title": "SubmitProofRequest",
+        "type": "object"
+      },
+      "SubmitProofResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "review_due_at": {
+            "format": "date-time",
+            "title": "Review Due At",
+            "type": "string"
+          },
+          "state": {
+            "const": "waiting_review",
+            "title": "State",
+            "type": "string"
+          },
+          "submission_id": {
+            "format": "uuid",
+            "title": "Submission Id",
+            "type": "string"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "submission_id",
+          "attempt_id",
+          "state",
+          "version",
+          "submitted_at",
+          "review_due_at"
+        ],
+        "title": "SubmitProofResponse",
+        "type": "object"
+      },
       "SupportActionView": {
         "additionalProperties": false,
         "properties": {
@@ -4041,6 +4100,85 @@
           }
         },
         "summary": "Post Decide Attempt",
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
+    "/v1/attempts/{attempt_id}/submit": {
+      "post": {
+        "operationId": "post_submit_proof_v1_attempts__attempt_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitProofRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitProofResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "$ref": "#/components/responses/malformed",
+            "description": "Bad Request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found",
+            "description": "Not Found"
+          },
+          "409": {
+            "$ref": "#/components/responses/conflict",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/invalid",
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited",
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error",
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable",
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Post Submit Proof",
         "tags": [
           "challenges"
         ]

@@ -16,6 +16,7 @@ from app.jobs.notifications.processor import notification_delivery_effect
 from app.jobs.notifications.support_sync import support_revocation_effect
 from app.jobs.orphans.processor import media_orphan_effect
 from app.jobs.partners.processor import partner_rotation_effect
+from app.jobs.review_deadlines.processor import review_due_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.revocation.processor import consent_revocation_effect
 from app.jobs.safety.processor import safety_block_effect, safety_report_effect
@@ -168,7 +169,7 @@ DOMAINS: dict[str, Domain] = {
         retention="challenges.retention",
         authorization="challenges.authz",
         moderation="challenges.moderation",
-        jobs=("challenges.lifecycle.sync",),
+        jobs=("challenges.lifecycle.sync", "challenges.review.due"),
     ),
     "media": Domain(
         deletion="media.deletion",
@@ -221,6 +222,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "interventions.stage.evaluated": ("interventions.stage.process",),
     "timeouts.lease.activated": ("timeouts.lease.expire",),
     "challenges.invited": ("notifications.inbox.deliver", "devices.push.deliver"),
+    "challenges.review.due": ("challenges.review.due",),
     "media.validation.requested": ("media.validation.process",),
     "media.asset.ready": ("notifications.inbox.deliver",),
 }
@@ -250,6 +252,7 @@ JOBS: dict[str, Handler] = {
     "timeouts.lease.expire": Handler(effect=timeout_expiry_effect),
     "timeouts.queue.promote": Handler(effect=timeout_queue_promote_effect),
     "challenges.lifecycle.sync": Handler(effect=challenge_lifecycle_effect),
+    "challenges.review.due": Handler(effect=review_due_effect),
     "media.orphans.sweep": Handler(effect=media_orphan_effect),
     "media.validation.process": Handler(effect=media_validation_effect),
 }

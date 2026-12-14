@@ -25,6 +25,7 @@ from app.core.realtime.router import router as realtime_router
 from app.domains.activity.router import router as activity_router
 from app.domains.challenges.router import router as challenges_router
 from app.domains.challenges.service import register_challenge_notifications
+from app.domains.challenges.submissions.router import router as submissions_router
 from app.domains.chat.router import router as chat_router
 from app.domains.chat.service import register_chat_safety
 from app.domains.circles.membership.router import router as membership_router
@@ -172,6 +173,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(support_router)
         v1.include_router(interventions_router)
         v1.include_router(challenges_router)
+        v1.include_router(submissions_router)
         v1.include_router(media_intents_router)
         app.state.storage = InMemoryStorageAdapter()
         register_device_invalidation_handler()

@@ -172,6 +172,9 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/attempts/{attempt_id}/decision"): Action(
         "challenges.decide", seconds=60, actor=30, ip=60
     ),
+    ("POST", "/v1/attempts/{attempt_id}/submit"): Action(
+        "challenges.attempt.submit", seconds=60, actor=30, ip=60
+    ),
     ("POST", "/v1/attempts/{attempt_id}/uploads"): Action(
         "media.intent.create", seconds=60, actor=5, ip=20
     ),
@@ -284,6 +287,10 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             aid = tail.removesuffix("/uploads")
             if _UUID_RE.fullmatch(aid):
                 return (method, "/v1/attempts/{attempt_id}/uploads")
+        elif tail.endswith("/submit"):
+            aid = tail.removesuffix("/submit")
+            if _UUID_RE.fullmatch(aid):
+                return (method, "/v1/attempts/{attempt_id}/submit")
         elif _UUID_RE.fullmatch(tail):
             return (method, "/v1/attempts/{attempt_id}")
     elif path.startswith("/v1/uploads/"):

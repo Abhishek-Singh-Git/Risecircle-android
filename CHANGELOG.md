@@ -1,5 +1,9 @@
 # Changelog
 
+## S48 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
+
+Implemented atomic proof attachment and 12-hour review clock (`backend/app/domains/challenges/submissions/{__init__,wire,service,router}.py`, `backend/app/jobs/review_deadlines/{__init__,processor}.py`, Alembic migration `s48_001` with `FORCE RLS`, `ck_submissions_12h_due`, and `media.consume_ready_asset`, `contracts/`, and `backend/tests/integration/challenges/test_submissions_live.py`). Locks attempt then consumes matching unattached `ready` asset, samples single DB `clock_timestamp()`, transitions to `waiting_review`, sets `review_due_at = submitted_at + 12h`, and enqueues `challenges.review.due`. `test_submissions_live.py`, `ruff`, and `mypy` (6 files) passed locally. See [S48 evidence](quality/evidence/S48.txt).
+
 ## S47 - 14 December 2026 - PASS (backend/DB/Pillow/FFmpeg/lint/mypy)
 
 Implemented isolated media inspection and sanitization (`backend/app/adapters/media/{__init__,sanitizer}.py`, `backend/app/domains/media/assets/{__init__,service}.py`, `backend/app/jobs/media_validation/{__init__,processor}.py`, `ops/compose/validator.yaml`, `ops/compose/validator/Dockerfile`, Alembic migration `s47_001` with `FORCE RLS`, pinned `pillow==13.0.0` in `pyproject.toml`/`uv.lock`, and `backend/tests/integration/media/test_media_validation_live.py`). Decodes/re-encodes JPEG/PNG without EXIF/GPS (<=20 MP, <=8 MiB) and MP4 H.264 without metadata/extra streams (<=10.000 s, <=25 MiB), purges raw quarantine objects, and sweeps unattached sanitized assets after 15m. `test_media_validation_live.py`, `ruff`, and `mypy` (6 files) passed locally. See [S47 evidence](quality/evidence/S47.txt).

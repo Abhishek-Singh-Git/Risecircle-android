@@ -92,6 +92,7 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("GET", "/v1/me/challenges"),
         ("GET", "/v1/attempts/{attempt_id}"),
         ("POST", "/v1/attempts/{attempt_id}/decision"),
+        ("POST", "/v1/attempts/{attempt_id}/submit"),
         ("POST", "/v1/attempts/{attempt_id}/uploads"),
         ("POST", "/v1/uploads/{intent_id}/confirm"),
         ("GET", "/v1/uploads/{intent_id}"),
