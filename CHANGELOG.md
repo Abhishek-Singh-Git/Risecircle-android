@@ -1,5 +1,9 @@
 # Changelog
 
+## S28 - 14 December 2026 - PASS (backend verification)
+
+Implemented atomic activity log commit/edit/soft-delete, server-side 24h edit cutoff, privacy deletion after cutoff, in-transaction credit reconciliation hook, and private `/v1/me/feed` (`backend/app/domains/goals/progress/registry.py`, `backend/app/domains/activity/`, Alembic migration `s28_001` with `activity.activity_logs` and `FORCE RLS`, `POST /v1/goals/{goal_id}/logs`, `PATCH/DELETE /v1/logs/{log_id}`, `GET /v1/me/feed`, `contracts/openapi.json`, and `tests/integration/activity/test_activity_live.py`). Ruff (178 files), mypy strict (138 source files), and 32 backend/DB/contract tests passed locally. See [S28 evidence](quality/evidence/S28.txt).
+
 ## S27 - 14 December 2026 - PASS (backend verification)
 
 Auto-drafted `D04` (`docs/decisions/D04.md`, pending owner review). Implemented private daily goals, next-day target revisions, soft-delete, and shared guarded `goal_instances` materialization (`backend/app/domains/goals/`, `backend/app/jobs/boundaries/processor.py`, Alembic migration `s27_001` with `goals.{goals,goal_revisions,goal_instances}` and `FORCE RLS`, `POST/GET /v1/goals`, `GET/PATCH/DELETE /v1/goals/{goal_id}`, `GET /v1/me/today`, `contracts/openapi.json`, and `tests/integration/goals/test_goals_live.py`). Ruff (170 files), mypy strict (131 source files), and 32 backend/DB/contract tests passed locally. Android UI deferred per `PO-13`. See [S27 evidence](quality/evidence/S27.txt).

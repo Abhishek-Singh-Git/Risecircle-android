@@ -104,6 +104,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="goals.moderation",
         jobs=("goals.boundary.materialize",),
     ),
+    "activity": Domain(
+        deletion="activity.deletion",
+        retention="activity.retention",
+        authorization="activity.authz",
+        moderation="activity.moderation",
+        jobs=("activity.projection.sync",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -128,6 +135,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "notifications.inbox.deliver",
         "devices.push.deliver",
     ),
+    "activity.log.revised": ("activity.projection.sync",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -145,6 +153,7 @@ JOBS: dict[str, Handler] = {
     "sync.stream.record": Handler(effect=sync_stream_effect),
     "chat.content.purge": Handler(effect=sync_stream_effect),
     "goals.boundary.materialize": Handler(effect=boundary_effect),
+    "activity.projection.sync": Handler(effect=sync_stream_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

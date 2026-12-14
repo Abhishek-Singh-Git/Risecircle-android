@@ -120,6 +120,12 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("PATCH", "/v1/goals/{goal_id}"): Action("goals.update", seconds=60, actor=30, ip=60),
     ("DELETE", "/v1/goals/{goal_id}"): Action("goals.delete", seconds=60, actor=30, ip=60),
     ("GET", "/v1/me/today"): Action("goals.today", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/goals/{goal_id}/logs"): Action(
+        "activity.log.create", seconds=60, actor=60, ip=60
+    ),
+    ("PATCH", "/v1/logs/{log_id}"): Action("activity.log.patch", seconds=60, actor=60, ip=60),
+    ("DELETE", "/v1/logs/{log_id}"): Action("activity.log.delete", seconds=60, actor=60, ip=60),
+    ("GET", "/v1/me/feed"): Action("activity.feed.read", seconds=60, actor=120, ip=60),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -184,8 +190,16 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             return (method, "/v1/messages/{message_id}")
     elif path.startswith("/v1/goals/"):
         tail = path.removeprefix("/v1/goals/")
-        if _UUID_RE.fullmatch(tail):
+        if tail.endswith("/logs"):
+            gid = tail.removesuffix("/logs")
+            if _UUID_RE.fullmatch(gid):
+                return (method, "/v1/goals/{goal_id}/logs")
+        elif _UUID_RE.fullmatch(tail):
             return (method, "/v1/goals/{goal_id}")
+    elif path.startswith("/v1/logs/"):
+        tail = path.removeprefix("/v1/logs/")
+        if _UUID_RE.fullmatch(tail):
+            return (method, "/v1/logs/{log_id}")
     return (method, path)
 
 

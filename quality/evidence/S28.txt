@@ -1,0 +1,16 @@
+S28 - Commit and correct activity logs atomically
+Status: PASS (backend verification; Android UI/offline queue is S29)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests`): PASS (178 files formatted)
+- Mypy strict (`.\.venv\Scripts\mypy.exe app`): PASS (0 issues in 138 source files)
+- `.\.venv\Scripts\pytest.exe tests/integration/activity/test_activity_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q`: PASS (32 passed)
+
+Delivered:
+- `backend/app/domains/goals/progress/registry.py` (`register_credit_reconciler`, `run_credit_reconciliation`)
+- `backend/app/domains/activity/` (`schema_v1.py`, `wire.py`, `service.py`, `router.py` for `POST /v1/goals/{goal_id}/logs`, `PATCH/DELETE /v1/logs/{log_id}`, `GET /v1/me/feed`)
+- `backend/migrations/versions/s28_001.py` (`activity.activity_logs` with `FORCE RLS`, `uq_activity_logs_owner_client_uuid`, `< 24h` edit cutoff, privacy deletion after cutoff, and atomic `recalc_instance`; `down_revision = "s27_001"`)
+- `contracts/openapi.json` updated with all 4 activity/feed endpoints
+- `backend/tests/integration/activity/test_activity_live.py`

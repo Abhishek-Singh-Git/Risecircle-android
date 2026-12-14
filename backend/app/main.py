@@ -21,6 +21,7 @@ from app.core.http.wire import Health
 from app.core.limits.service import Admission
 from app.core.realtime.hub import register_realtime_invalidation_handler
 from app.core.realtime.router import router as realtime_router
+from app.domains.activity.router import router as activity_router
 from app.domains.chat.router import router as chat_router
 from app.domains.chat.service import register_chat_safety
 from app.domains.circles.membership.router import router as membership_router
@@ -156,6 +157,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(sync_router)
         v1.include_router(chat_router)
         v1.include_router(goals_router)
+        v1.include_router(activity_router)
         register_device_invalidation_handler()
         register_realtime_invalidation_handler()
         register_chat_safety()
