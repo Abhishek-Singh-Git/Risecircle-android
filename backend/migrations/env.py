@@ -16,6 +16,7 @@ from app.domains.circles.membership.schema_v1 import tables as ownership_tables
 from app.domains.circles.schema_v1 import tables as circle_tables
 from app.domains.consent.schema_v1 import tables as consent_tables
 from app.domains.devices.schema_v1 import tables as device_tables
+from app.domains.disputes.schema_v1 import tables as disputes_tables
 from app.domains.goals.schema_v1 import tables as goal_tables
 from app.domains.goals.streaks.schema_v1 import tables as streak_tables
 from app.domains.identity.recovery.schema_v1 import tables as recovery_tables
@@ -87,6 +88,8 @@ if "challenges.challenges" not in metadata.tables:
     challenges_tables(metadata)
 if "media.media_intents" not in metadata.tables:
     media_tables(metadata)
+if "disputes.disputes" not in metadata.tables:
+    disputes_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

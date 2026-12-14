@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.challenges.processor import challenge_lifecycle_effect
+from app.jobs.disputes.processor import dispute_escalate_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
 from app.jobs.interventions.processor import intervention_stage_effect
@@ -180,6 +181,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="media.moderation",
         jobs=("media.orphans.sweep", "media.validation.process", "media.purge.sweep"),
     ),
+    "disputes": Domain(
+        deletion="disputes.deletion",
+        retention="disputes.retention",
+        authorization="disputes.authz",
+        moderation="disputes.moderation",
+        jobs=("disputes.case.escalate",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -227,6 +235,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "challenges.review.due": ("challenges.review.due",),
     "media.validation.requested": ("media.validation.process",),
     "media.asset.ready": ("notifications.inbox.deliver",),
+    "disputes.case.opened": ("disputes.case.escalate",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -259,6 +268,7 @@ JOBS: dict[str, Handler] = {
     "media.orphans.sweep": Handler(effect=media_orphan_effect),
     "media.validation.process": Handler(effect=media_validation_effect),
     "media.purge.sweep": Handler(effect=media_purge_effect),
+    "disputes.case.escalate": Handler(effect=dispute_escalate_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

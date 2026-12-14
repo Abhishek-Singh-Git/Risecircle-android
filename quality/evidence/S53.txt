@@ -1,0 +1,16 @@
+S53 Verification Evidence (14 December 2026)
+Status: PASS (backend, admin, DB, contracts, lint, typecheck)
+
+Gates:
+- D17 (AUTO-DRAFTED): docs/decisions/D17.md
+
+Checks executed:
+1. pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -q -> 6 passed
+2. pytest tests/integration/disputes/test_disputes_live.py -q -> 1 passed (7.73s)
+   - Verified 403 non-party appeal denial, 201 appeal open + provisional state,
+     200 respondent written statement, 403/404 stranger read denial,
+     restricted_admin SQLSTATE 42501 permission denied on media.media_assets,
+     403 unassigned admin decision denial, reversal of failed -> unreviewed_pass
+     (source=appeal_reversal), and 409 duplicate decision rejection.
+3. ruff check & ruff format --check -> All checks passed
+4. mypy app/domains/disputes app/admin/disputes.py app/jobs/disputes -> Success: no issues found in 8 source files

@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException
 from starlette.templating import Jinja2Templates
 
 from app.admin.config import AdminSettings, load_admin_settings
+from app.admin.disputes import admin_disputes_router
 from app.admin.router import _SECURITY_HEADERS, build_admin_router
 from app.admin.safety.router import build_safety_admin_router
 from app.core.config import ConfigurationError
@@ -70,5 +71,6 @@ def create_admin_app(
         return resp
 
     app.include_router(build_safety_admin_router(resolved))
+    app.include_router(admin_disputes_router)
     app.include_router(build_admin_router(resolved, oidc_transport=oidc_transport))
     return app
