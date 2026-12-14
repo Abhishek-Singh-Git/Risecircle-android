@@ -27,6 +27,7 @@ from app.domains.safety.schema_v1 import tables as safety_tables
 from app.domains.sessions.schema_v1 import tables as session_tables
 from app.domains.support.schema_v1 import tables as support_tables
 from app.domains.sync.schema_v1 import tables as sync_tables
+from app.domains.timeouts.queue.schema_v1 import tables as timeout_queue_tables
 from app.domains.timeouts.schema_v1 import tables as timeouts_tables
 from app.domains.usage.schema_v1 import tables as usage_tables
 
@@ -78,6 +79,8 @@ if "interventions.intervention_rules" not in metadata.tables:
     interventions_tables(metadata)
 if "timeouts.timeout_leases" not in metadata.tables:
     timeouts_tables(metadata)
+if "timeouts.timeout_queue" not in metadata.tables:
+    timeout_queue_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:

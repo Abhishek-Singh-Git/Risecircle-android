@@ -22,6 +22,7 @@ from app.jobs.sessions.invalidation import (
 )
 from app.jobs.streaks.processor import streak_reconcile_effect
 from app.jobs.sync.processor import sync_stream_effect
+from app.jobs.timeouts.processor import timeout_queue_promote_effect
 
 
 @dataclass(frozen=True)
@@ -157,7 +158,7 @@ DOMAINS: dict[str, Domain] = {
         retention="timeouts.retention",
         authorization="timeouts.authz",
         moderation="timeouts.moderation",
-        jobs=("timeouts.lease.expire",),
+        jobs=("timeouts.lease.expire", "timeouts.queue.promote"),
     ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
@@ -225,6 +226,7 @@ JOBS: dict[str, Handler] = {
     "usage.retention.purge": Handler(effect=boundary_effect),
     "interventions.stage.process": Handler(effect=intervention_stage_effect),
     "timeouts.lease.expire": Handler(effect=timeout_expiry_effect),
+    "timeouts.queue.promote": Handler(effect=timeout_queue_promote_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

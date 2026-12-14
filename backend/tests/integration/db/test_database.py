@@ -61,7 +61,7 @@ async def exercise_database(monkeypatch: pytest.MonkeyPatch) -> None:
                     )
                 )
             cfg = Config("alembic.ini")
-            assert ScriptDirectory.from_config(cfg).get_heads() == ["s39_001"]
+            assert ScriptDirectory.from_config(cfg).get_heads() == ["s40_001"]
             command.upgrade(cfg, "head")
             command.check(cfg)
             with admin.transaction():

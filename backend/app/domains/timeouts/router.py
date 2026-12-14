@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.core.db.runtime import Database
 from app.core.security.context import Actor, authorize, scoped
+from app.domains.timeouts.queue.service import cancel_queued_timeout, enqueue_or_activate_timeout
 from app.domains.timeouts.service import (
-    create_timeout_lease,
     list_my_timeouts,
     override_timeout_lease,
 )
@@ -45,7 +45,7 @@ def isolated_timeouts_router() -> APIRouter:
     ) -> TimeoutLeaseOut:
         response.headers["Cache-Control"] = "no-store"
         async with scoped(_database(request), actor, "timeouts.create", contract_id) as session:
-            return await create_timeout_lease(
+            return await enqueue_or_activate_timeout(
                 session, helper_id=actor.subject, contract_id=contract_id, payload=body
             )
 
@@ -69,5 +69,16 @@ def isolated_timeouts_router() -> APIRouter:
         response.headers["Cache-Control"] = "no-store"
         async with scoped(_database(request), actor, "timeouts.override", lease_id) as session:
             return await override_timeout_lease(session, doer_id=actor.subject, lease_id=lease_id)
+
+    @router.post("/timeouts/{queue_id}/cancel", status_code=204)
+    async def post_cancel_queued_timeout(
+        queue_id: UUID,
+        request: Request,
+        response: Response,
+        actor: Annotated[Actor, Depends(authorize)],
+    ) -> None:
+        response.headers["Cache-Control"] = "no-store"
+        async with scoped(_database(request), actor, "timeouts.cancel", queue_id) as session:
+            await cancel_queued_timeout(session, actor_id=actor.subject, queue_id=queue_id)
 
     return router

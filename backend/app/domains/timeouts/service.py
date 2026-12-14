@@ -270,13 +270,22 @@ async def override_timeout_lease(
                 "UPDATE timeouts.timeout_leases "
                 "SET status = 'overridden', ended_at = :ts "
                 "WHERE id = :lid AND doer_id = :did AND status = 'active' "
-                "RETURNING id, status, ended_at"
+                "RETURNING id, status, ended_at, app_package"
             ),
             {"lid": lease_id, "did": doer_id, "ts": ts},
         )
     ).first()
     if row is None:
         raise HTTPException(status_code=404, detail="active_timeout_not_found")
+    # Cancel any waiting queue entry for (doer_id, app_package) on override.
+    await session.execute(
+        text(
+            "UPDATE timeouts.timeout_queue "
+            "SET status = 'cancelled', cancel_reason = 'overridden' "
+            "WHERE doer_id = :did AND app_package = :app AND status = 'waiting'"
+        ),
+        {"did": doer_id, "app": str(row.app_package)},
+    )
     return TimeoutOverrideOut(
         lease_id=UUID(str(row.id)),
         status=str(row.status),

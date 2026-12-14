@@ -1,5 +1,9 @@
 # Changelog
 
+## S40 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
+
+Implemented bounded FIFO timeout queue with full revalidation on promotion (`backend/app/domains/timeouts/queue/`, `backend/app/jobs/timeouts/processor.py`, Alembic migration `s40_001` with `FORCE RLS`, partial unique `waiting(doer_id, app_package)`, and Android `feature/support/TimeoutQueueViewModel.kt`). Enforces 1 waiting entry per `(doer, app)` up to 5m TTL, no quota debit until activation, cancellation on override, and `POST /timeouts/{id}/cancel` in the isolated test router. Ruff (237 files), mypy strict (189 source files), and 33 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S40 evidence](quality/evidence/S40.txt).
+
 ## S39 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
 
 Implemented bounded server timeout leases (`backend/app/domains/timeouts/`, `backend/app/jobs/expiry/processor.py`, Alembic migration `s39_001` with `FORCE RLS`, partial unique active `(doer_id, app_package)`, and `SECURITY DEFINER` helpers) and Android isolated `FakeRestrictionAdapter` (`android/app/src/main/kotlin/dev/risecircle/shell/core/restrictions/RestrictionPort.kt`, `RestrictionControllerTest.kt`). Enforces release route exclusion, forbidden-package protection, idempotent `activation_id`, 2/day cap, midnight/grant expiry clamping, and immediate override. Ruff (231 files), mypy strict (184 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S39 evidence](quality/evidence/S39.txt).
