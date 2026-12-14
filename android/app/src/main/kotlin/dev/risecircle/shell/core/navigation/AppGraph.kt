@@ -27,6 +27,8 @@ import dev.risecircle.shell.feature.auth.SignInScreen
 import dev.risecircle.shell.feature.auth.SignUpScreen
 import dev.risecircle.shell.feature.auth.VerifyOtpScreen
 import androidx.navigation.toRoute
+import dev.risecircle.shell.feature.challenges.ChallengesScreen
+import dev.risecircle.shell.feature.challenges.ChallengesViewModel
 import dev.risecircle.shell.feature.circles.CircleDetailScreen
 import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
@@ -57,6 +59,7 @@ interface AppGraph {
 @Serializable internal data object SafetyBlocks
 @Serializable internal data object SupportJourney
 @Serializable internal data object RecoveryRoute
+@Serializable internal data class ChallengesRoute(val circleId: String = "")
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -289,6 +292,32 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onPause = recovery::pause,
             onCancel = recovery::cancel,
             onDismissOffer = recovery::dismissOffer,
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<ChallengesRoute> { entry ->
+        val route = entry.toRoute<ChallengesRoute>()
+        val challengesModel: ChallengesViewModel = hiltViewModel(entry)
+        val safetyModel: SafetyViewModel = hiltViewModel(entry)
+        val cUi by challengesModel.ui.collectAsStateWithLifecycle()
+        LaunchedEffect(route.circleId) {
+            challengesModel.refreshChallenges()
+        }
+        ChallengesScreen(
+            state = cUi,
+            circleId = route.circleId,
+            availableMembers = emptyList(),
+            availableGoals = emptyList(),
+            remainingSecondsProvider = challengesModel::remainingSeconds,
+            onUpdateDraft = { cond, stakes, hours, mode ->
+                challengesModel.updateDraft(conditions = cond, stakes = stakes, hoursAhead = hours, mode = mode)
+            },
+            onToggleParticipant = challengesModel::toggleParticipant,
+            onSelectGoal = challengesModel::selectGoal,
+            onCreateChallenge = challengesModel::createChallenge,
+            onDecideAttempt = challengesModel::decideAttempt,
+            onReportParty = { safetyModel.report("user", it, "challenge_abuse") },
+            onBlockParty = safetyModel::block,
             onBack = { controller.popBackStack() }
         )
     }

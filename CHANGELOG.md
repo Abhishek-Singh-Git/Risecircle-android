@@ -1,5 +1,9 @@
 # Changelog
 
+## S45 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
+
+Implemented Android challenge creation and participation UI (`android/app/src/main/kotlin/dev/risecircle/shell/feature/challenges/{ChallengesWire,ChallengesRepository,ChallengesViewModel,ChallengesScreen}.kt`, `ChallengesRoute` in `core/navigation/AppGraph.kt`, `ChallengesViewModelTest.kt`, and `ChallengesJourneyTest.kt`). Uses keyed lists, `SavedStateHandle` for benign draft metadata only, server-time countdown that reloads authority at 0s, mode-specific proof requirement vs private goal selector, hidden unfinished modes, and report/block safety hooks. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S45 evidence](quality/evidence/S45.txt).
+
 ## S44 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
 
 Auto-drafted `D14` and `D16` (`docs/decisions/D14.md`, `docs/decisions/D16.md`, pending owner review). Implemented challenges and single-table participation transitions (`backend/app/domains/challenges/{__init__,schema_v1,wire,service,router}.py`, `backend/app/jobs/challenges/{__init__,processor}.py`, Alembic migration `s44_001` with `FORCE RLS` and non-recursive `can_view_challenge`, `contracts/openapi.json`, and `backend/tests/integration/challenges/test_challenges_live.py`). Enforces 18+ circle membership, no self-review (`403`), mode/log_rule validation (`422`), owned goal binding without reviewer disclosure, terminal state guards (`409`), and worker membership-revocation voiding. `test_challenges_live.py`, `ruff`, and `mypy` (7 files) passed locally. Android UI deferred to S45 per `PO-13`. See [S44 evidence](quality/evidence/S44.txt).
