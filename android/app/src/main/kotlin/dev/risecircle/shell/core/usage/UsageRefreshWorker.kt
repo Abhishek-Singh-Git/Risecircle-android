@@ -27,7 +27,7 @@ class UsageRefreshWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val gen = (sessionManager.state.value as? SessionState.SignedIn)?.sessionId ?: "device-local"
+        val gen = (sessionManager.state.value as? SessionState.Authenticated)?.sessionId ?: "device-local"
         if (!accessChecker.hasUsageAccess()) {
             usageReader.purgeOnRevocation(gen)
             cancel(applicationContext)

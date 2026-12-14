@@ -5,7 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.risecircle.shell.core.network.TestTransportTrust
-import dev.risecircle.shell.core.network.Transport
+import dev.risecircle.shell.core.network.originRetrofit
 import javax.inject.Singleton
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -82,7 +82,8 @@ internal fun createDisputesApi(
     if (testTrust != null) {
         require(allowTestLoopback && origin.isHttps && loopback)
     }
-    return Transport.build(origin, testTrust).create(DisputesApi::class.java)
+    return originRetrofit(origin, transfer = false, testTrust = testTrust, authHeader = null)
+        .create(DisputesApi::class.java)
 }
 
 @Module

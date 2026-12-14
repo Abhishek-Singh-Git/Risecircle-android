@@ -79,14 +79,14 @@ class ProofViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val intentRes = repo.createUploadIntent(attemptId, mime, bytes.size.toLong(), sha256)) {
-                is Outcome.Ok -> {
+                is Outcome.Received -> {
                     val intent = intentRes.value
                     savedState[KEY_INTENT_ID] = intent.intentId
                     _ui.update { it.copy(intentId = intent.intentId, uploadState = "uploading") }
                     when (val putRes = repo.uploadToQuarantine(intent.url, intent.requiredHeaders, bytes)) {
                         UploadPutResult.Uploaded -> {
                             when (val confRes = repo.confirmUpload(intent.intentId)) {
-                                is Outcome.Ok -> {
+                                is Outcome.Received -> {
                                     _ui.update {
                                         it.copy(
                                             loading = false,
@@ -117,7 +117,7 @@ class ProofViewModel @Inject constructor(
         val iid = _ui.value.intentId ?: return
         viewModelScope.launch {
             when (val res = repo.getUploadStatus(iid)) {
-                is Outcome.Ok -> _ui.update {
+                is Outcome.Received -> _ui.update {
                     it.copy(
                         uploadState = res.value.state,
                         error = res.value.rejectionReason?.let { code -> "Validation rejected: $code" }
@@ -132,7 +132,7 @@ class ProofViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val res = repo.submitProof(attemptId, assetId)) {
-                is Outcome.Ok -> _ui.update {
+                is Outcome.Received -> _ui.update {
                     it.copy(
                         loading = false,
                         submissionState = res.value.state,
@@ -152,10 +152,10 @@ class ProofViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val grantRes = repo.createViewGrant(attemptId)) {
-                is Outcome.Ok -> {
+                is Outcome.Received -> {
                     val opaque = grantRes.value.path.substringAfterLast("/")
                     when (val bytesRes = repo.fetchOneTimeBytes(opaque)) {
-                        is Outcome.Ok -> {
+                        is Outcome.Received -> {
                             savedState[KEY_VIEW_CONSUMED] = true
                             _ui.update {
                                 it.copy(
@@ -178,7 +178,7 @@ class ProofViewModel @Inject constructor(
     fun acknowledgeFirstFrameRendered(grantId: String) {
         viewModelScope.launch {
             when (repo.confirmView(grantId)) {
-                is Outcome.Ok -> _ui.update { it.copy(confirmationUncertain = false) }
+                is Outcome.Received -> _ui.update { it.copy(confirmationUncertain = false) }
                 else -> _ui.update { it.copy(confirmationUncertain = true) }
             }
         }
@@ -195,12 +195,10 @@ class ProofViewModel @Inject constructor(
     }
 
     private fun outcomeMessage(outcome: Outcome<*>): String = when (outcome) {
-        is Outcome.Offline -> "Offline — reconnect to continue."
-        is Outcome.Rejected -> outcome.problem.detail ?: outcome.problem.title ?: "Rejected (${outcome.code})."
-        is Outcome.Denied -> "Access denied or proof no longer available."
-        is Outcome.Unavailable -> "Service temporarily unavailable."
-        is Outcome.Unknown -> "Unexpected network error."
-        is Outcome.Ok -> ""
+        is Outcome.Denied -> "Rejected (${outcome.status}): ${outcome.problem.name.lowercase().replace('_', ' ')}."
+        is Outcome.Unavailable -> "Offline or service temporarily unavailable."
+        Outcome.Unknown -> "Unexpected network error."
+        is Outcome.Received -> ""
     }
 
     companion object {

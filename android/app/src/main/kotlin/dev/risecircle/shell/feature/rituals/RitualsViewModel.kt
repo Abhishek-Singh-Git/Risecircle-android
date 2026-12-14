@@ -51,7 +51,7 @@ class RitualsViewModel @Inject constructor(
                     it.copy(rituals = out.value.rituals, loading = false, delayedSync = false)
                 }
                 is Outcome.Denied -> _ui.update {
-                    it.copy(loading = false, error = out.problem.detail ?: "Access denied")
+                    it.copy(loading = false, error = out.problem.name.lowercase().replace('_', ' '))
                 }
                 is Outcome.Unavailable -> _ui.update {
                     it.copy(loading = false, delayedSync = true, error = "Delayed sync — offline")
@@ -68,7 +68,7 @@ class RitualsViewModel @Inject constructor(
             when (val out = repo.decideRitual(ritualId, decision)) {
                 is Outcome.Received -> refresh()
                 is Outcome.Denied -> _ui.update {
-                    it.copy(error = out.problem.detail ?: "Could not update ritual")
+                    it.copy(error = out.problem.name.lowercase().replace('_', ' '))
                 }
                 is Outcome.Unavailable -> _ui.update { it.copy(delayedSync = true) }
                 Outcome.Unknown -> _ui.update { it.copy(error = "Unexpected error") }
@@ -81,7 +81,7 @@ class RitualsViewModel @Inject constructor(
             when (val out = repo.cancelRitual(ritualId)) {
                 is Outcome.Received -> refresh()
                 is Outcome.Denied -> _ui.update {
-                    it.copy(error = out.problem.detail ?: "Could not cancel ritual")
+                    it.copy(error = out.problem.name.lowercase().replace('_', ' '))
                 }
                 is Outcome.Unavailable -> _ui.update { it.copy(delayedSync = true) }
                 Outcome.Unknown -> _ui.update { it.copy(error = "Unexpected error") }
@@ -94,7 +94,7 @@ class RitualsViewModel @Inject constructor(
             when (val out = repo.checkIn(occurrenceId)) {
                 is Outcome.Received -> refresh()
                 is Outcome.Denied -> _ui.update {
-                    it.copy(error = out.problem.detail ?: "Check-in closed or unavailable")
+                    it.copy(error = out.problem.name.lowercase().replace('_', ' '))
                 }
                 is Outcome.Unavailable -> _ui.update {
                     it.copy(delayedSync = true, error = "Offline — check-in not confirmed")

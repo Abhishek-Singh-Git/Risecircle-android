@@ -73,12 +73,13 @@ class ProofRepository @Inject constructor(
                 api.fetchOneTimeStream("Bearer $token", "no-store", opaque)
             }
         ) {
-            is Outcome.Ok -> Outcome.Ok(res.value.use { it.bytes() })
-            is Outcome.Offline -> res
-            is Outcome.Rejected -> res
-            is Outcome.Denied -> res
-            is Outcome.Unavailable -> res
-            is Outcome.Unknown -> res
+            is Outcome.Received -> {
+                val bytes: ByteArray = res.value.use { it.bytes() }
+                Outcome.Received<ByteArray>(bytes)
+            }
+            is Outcome.Denied -> Outcome.Denied(res.status, res.problem)
+            is Outcome.Unavailable -> Outcome.Unavailable(res.retryAfterSeconds)
+            Outcome.Unknown -> Outcome.Unknown
         }
     }
 

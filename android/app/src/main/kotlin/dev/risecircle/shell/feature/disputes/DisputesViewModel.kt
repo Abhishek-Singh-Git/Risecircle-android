@@ -40,7 +40,7 @@ class DisputesViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val res = repo.getDispute(caseId)) {
-                is Outcome.Ok -> _ui.update { it.copy(loading = false, dispute = res.value) }
+                is Outcome.Received -> _ui.update { it.copy(loading = false, dispute = res.value) }
                 else -> _ui.update { it.copy(loading = false, error = outcomeError(res)) }
             }
         }
@@ -55,7 +55,7 @@ class DisputesViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val res = repo.openDispute(attemptId, stmt)) {
-                is Outcome.Ok -> {
+                is Outcome.Received -> {
                     savedState[KEY_STMT] = ""
                     _ui.update { it.copy(loading = false, dispute = res.value, draftStatement = "") }
                 }
@@ -73,7 +73,7 @@ class DisputesViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val res = repo.putStatement(caseId, stmt)) {
-                is Outcome.Ok -> {
+                is Outcome.Received -> {
                     savedState[KEY_STMT] = ""
                     _ui.update { it.copy(loading = false, dispute = res.value, draftStatement = "") }
                 }
@@ -83,12 +83,10 @@ class DisputesViewModel @Inject constructor(
     }
 
     private fun outcomeError(outcome: Outcome<*>): String = when (outcome) {
-        is Outcome.Offline -> "Offline — reconnect to update dispute."
-        is Outcome.Rejected -> outcome.problem.detail ?: outcome.problem.title ?: "Rejected (${outcome.code})."
-        is Outcome.Denied -> "Access denied."
-        is Outcome.Unavailable -> "Service unavailable."
-        is Outcome.Unknown -> "Unexpected error."
-        is Outcome.Ok -> ""
+        is Outcome.Denied -> "Rejected (${outcome.status}): ${outcome.problem.name.lowercase().replace('_', ' ')}."
+        is Outcome.Unavailable -> "Offline or service unavailable."
+        Outcome.Unknown -> "Unexpected error."
+        is Outcome.Received -> ""
     }
 
     companion object {

@@ -78,7 +78,7 @@ class RankingsViewModel @Inject constructor(
                 val invites = (invitesOutcome as? Outcome.Received)?.value?.invites ?: cur.invites
 
                 val err = when (boardOutcome) {
-                    is Outcome.Denied -> boardOutcome.problem.detail ?: "Access denied"
+                    is Outcome.Denied -> boardOutcome.problem.name.lowercase().replace('_', ' ')
                     is Outcome.Unavailable -> "Offline or server unavailable — showing last synced board"
                     Outcome.Unknown -> "Unable to load rankings"
                     is Outcome.Received -> null
@@ -124,7 +124,7 @@ class RankingsViewModel @Inject constructor(
                     val msg = if (out.status == 409) {
                         "Roster is already locked or you are enrolled in another roster this week."
                     } else {
-                        out.problem.detail ?: "Could not update invitation."
+                        out.problem.name.lowercase().replace('_', ' ')
                     }
                     _ui.update { it.copy(conflictMessage = msg) }
                 }

@@ -38,11 +38,11 @@ class InterventionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, errorMessage = null)
             when (val res = repository.saveRules(rules)) {
-                is Outcome.Ok -> _uiState.value = _uiState.value.copy(
+                is Outcome.Received -> _uiState.value = _uiState.value.copy(
                     loading = false,
                     rules = res.value.rules
                 )
-                is Outcome.Offline -> _uiState.value = _uiState.value.copy(
+                is Outcome.Unavailable -> _uiState.value = _uiState.value.copy(
                     loading = false,
                     errorMessage = "Offline"
                 )
@@ -58,7 +58,7 @@ class InterventionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, errorMessage = null)
             when (repository.dismissEpisode(episodeId)) {
-                is Outcome.Ok -> _uiState.value = _uiState.value.copy(
+                is Outcome.Received -> _uiState.value = _uiState.value.copy(
                     loading = false,
                     dismissedToday = true
                 )

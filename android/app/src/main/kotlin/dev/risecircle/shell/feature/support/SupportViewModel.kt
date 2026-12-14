@@ -30,7 +30,7 @@ class SupportViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, conflictOrQuotaMessage = null)
             when (val res = repository.loadSupport()) {
-                is Outcome.Ok -> {
+                is Outcome.Received -> {
                     _uiState.value = _uiState.value.copy(
                         loading = false,
                         actions = res.value.actions,
@@ -38,7 +38,7 @@ class SupportViewModel @Inject constructor(
                         remainingSendToday = res.value.remainingNudgeSendToday
                     )
                 }
-                is Outcome.Offline -> _uiState.value = _uiState.value.copy(
+                is Outcome.Unavailable -> _uiState.value = _uiState.value.copy(
                     loading = false,
                     conflictOrQuotaMessage = "Offline"
                 )
@@ -54,22 +54,22 @@ class SupportViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, conflictOrQuotaMessage = null)
             when (val res = repository.sendNudge(contractId, message, version)) {
-                is Outcome.Ok -> {
+                is Outcome.Received -> {
                     _uiState.value = _uiState.value.copy(
                         loading = false,
                         remainingSendToday = res.value.remainingSenderDaily
                     )
                     refresh()
                 }
-                is Outcome.Rejected -> _uiState.value = _uiState.value.copy(
+                is Outcome.Denied -> _uiState.value = _uiState.value.copy(
                     loading = false,
-                    conflictOrQuotaMessage = res.problem.detail ?: "Nudge rejected (${res.problem.status})"
+                    conflictOrQuotaMessage = "Nudge rejected (${res.status}): ${res.problem.name.lowercase().replace('_', ' ')}"
                 )
-                is Outcome.Offline -> _uiState.value = _uiState.value.copy(
+                is Outcome.Unavailable -> _uiState.value = _uiState.value.copy(
                     loading = false,
                     conflictOrQuotaMessage = "Offline"
                 )
-                else -> _uiState.value = _uiState.value.copy(
+                Outcome.Unknown -> _uiState.value = _uiState.value.copy(
                     loading = false,
                     conflictOrQuotaMessage = "Nudge failed"
                 )

@@ -37,7 +37,7 @@ class WellbeingViewModel @Inject constructor(
     val uiState: StateFlow<WellbeingUiState> = _uiState.asStateFlow()
 
     private fun currentGeneration(): String =
-        (sessionManager.state.value as? SessionState.SignedIn)?.sessionId ?: "device-local"
+        (sessionManager.state.value as? SessionState.Authenticated)?.sessionId ?: "device-local"
 
     fun onResumeCheck() {
         val granted = accessChecker.hasUsageAccess()

@@ -132,7 +132,7 @@ class ChallengesViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val res = repo.listMyChallenges()) {
-                is Outcome.Ok -> _ui.update {
+                is Outcome.Received -> _ui.update {
                     it.copy(
                         loading = false,
                         challenges = res.value.challenges,
@@ -171,7 +171,7 @@ class ChallengesViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val res = repo.createChallenge(circleId, req)) {
-                is Outcome.Ok -> {
+                is Outcome.Received -> {
                     savedState[KEY_CONDITIONS] = ""
                     savedState[KEY_STAKES] = ""
                     savedState[KEY_PARTICIPANTS] = emptyList<String>()
@@ -201,19 +201,17 @@ class ChallengesViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null) }
             when (val res = repo.decideAttempt(attemptId, choice, goalId)) {
-                is Outcome.Ok -> refreshChallenges()
+                is Outcome.Received -> refreshChallenges()
                 else -> _ui.update { it.copy(loading = false, error = outcomeMessage(res)) }
             }
         }
     }
 
     private fun outcomeMessage(outcome: Outcome<*>): String = when (outcome) {
-        is Outcome.Offline -> "Offline — reconnect to update challenges."
-        is Outcome.Rejected -> outcome.problem.detail ?: outcome.problem.title ?: "Request rejected (${outcome.code})."
-        is Outcome.Denied -> "Access denied or session expired."
-        is Outcome.Unavailable -> "Service temporarily unavailable."
-        is Outcome.Unknown -> "Unexpected network error."
-        is Outcome.Ok -> ""
+        is Outcome.Denied -> "Request denied (${outcome.status}): ${outcome.problem.name.lowercase().replace('_', ' ')}."
+        is Outcome.Unavailable -> "Offline or service temporarily unavailable."
+        Outcome.Unknown -> "Unexpected network error."
+        is Outcome.Received -> ""
     }
 
     companion object {
