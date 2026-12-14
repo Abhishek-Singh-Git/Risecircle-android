@@ -1,0 +1,1 @@
+"""Consent revocation outbox jobs."""

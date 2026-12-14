@@ -1,5 +1,9 @@
 # Changelog
 
+## S32 - 14 December 2026 - PASS (backend verification)
+
+Auto-drafted `D08` (`docs/decisions/D08.md`, pending owner review). Implemented versioned accountability contracts, 9 default-off scopes, timeout conditions, hidden-app overrides, centralized `evaluate_grant`, and automatic revocation on membership exit/removal or block (`backend/app/domains/consent/`, `backend/app/core/authorization/consent.py`, `backend/app/jobs/revocation/processor.py`, Alembic migration `s32_001` with `FORCE RLS`, `contracts/openapi.json`, and `tests/integration/consent/test_consent_live.py`). Ruff (194 files), mypy strict (152 source files), and 32 backend/DB/contract tests passed locally. See [S32 evidence](quality/evidence/S32.txt).
+
 ## S31 - 14 December 2026 - PARTIAL (backend/E2E checkpoint PASS; Android emulator/Gradle pending owner run)
 
 Added S31 local-days & offline-writes E2E checkpoint (`quality/e2e/growth/test_growth_checkpoint.py`), registered in `backend/pyproject.toml`. Verified `Asia/Kolkata`, `America/New_York`, and `Asia/Kathmandu` local dates, future-date clock-tampering `409` denial, atomic log edit -> streak reconciliation -> feed/history convergence, and cross-owner `404` isolation. Android Gradle/emulator verification pending owner Windows run per `PO-08`. See [S31 evidence](quality/evidence/S31.txt).

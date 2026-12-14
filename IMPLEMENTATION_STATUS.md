@@ -10,7 +10,7 @@ Order, titles, direct inputs and gates come from `01_PRD_NOTES.md` Part 5 and `0
 
 Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventory in `ARCHITECTURE.md` covers `android/app/src/`, `backend/app/`, `backend/migrations/versions/`, `ops/`, `scripts/` and `quality/`. No later implementation was identified there. A direct open D/C requirement takes precedence over NOT_STARTED. “No” includes the sequential prerequisite. All listed D/C rules remain open per `docs/decisions/.gitkeep`.
 
-**Latest verified step** is S28 (`quality/evidence/S28.txt`, backend verification PASS). S20, S21, S23, S24, S25, S26, S29, S30, and S31 remain `PARTIAL` pending owner-run Windows Android/Gradle/emulator verification per `PO-08` (`D04`, `D05`, `D07` auto-drafted pending owner review). S32 (Create and accept support grants, gated on `D08`) is next.
+**Latest verified step** is S32 (`quality/evidence/S32.txt`, backend verification PASS; `D08` auto-drafted pending owner review). S20, S21, S23, S24, S25, S26, S29, S30, and S31 remain `PARTIAL` pending owner-run Windows Android/Gradle/emulator verification per `PO-08` (`D04`, `D05`, `D07`, `D08` auto-drafted pending owner review). S33 (Build the doer and helper consent controls) is next.
 
 **Out-of-order or unrequested work** — No active later feature identified. S02 NOT_IN_PRD applies to the separate design snapshot in `ui-draft/README.md`, retained by owner direction in `AGENTS.md`. S01 hosted automation is intentionally deferred per `AGENTS.md` and `.github/workflows/checks.yml`.
 
@@ -47,7 +47,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | S29 | Build Today, checklist and offline reconciliation | PARTIAL | quality/evidence/S29.txt | Yes (S08, S13, S15, S27, S28) | none | Android `feature/goals` + `feature/today` + `PendingLogStore` + `PendingLogSyncWorker` implemented; Gradle/emulator verification pending owner Windows run per PO-08. |
 | S30 | Reconcile streaks and kept-day history | PARTIAL | quality/evidence/S30.txt | Yes (S06, S15, S27, S28, S29) | none | Backend streaks, kept-day history, late-correction repair, and `GET /v1/goals/{id}/history` verified (33 tests, Ruff, mypy); Android DTO extension pending owner Windows Gradle verification per PO-08. |
 | S31 | Checkpoint · local days and offline writes | PARTIAL | quality/evidence/S31.txt | Yes (S15, S26, S27, S28, S29, S30) | none | Backend/E2E checkpoint (`quality/e2e/growth/test_growth_checkpoint.py`) passed across Kolkata/New York/Kathmandu; Android emulator/Gradle verification pending owner Windows run per PO-08. |
-| S32 | Create versioned accountability contracts | BLOCKED_BY_OPEN_DECISION | none | No (S17, S19, S22, S24, S31) | D08 | No corresponding delivery identified. |
+| S32 | Create versioned accountability contracts | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S32.txt | Yes (S17, S19, S22, S24, S31) | D08 (AUTO_DRAFTED) | PASS (backend verification: 32 tests, Ruff, mypy). Android consent controls in S33. |
 | S33 | Build the doer and helper consent controls | NOT_STARTED | none | No (S13, S20, S32) | none | No corresponding delivery identified. |
 | S34 | Assign available accountability partners | BLOCKED_BY_OPEN_DECISION | none | No (S06, S15, S19, S22, S32, S33) | D09 | No corresponding delivery identified. |
 | S35 | Measure private Android usage safely | BLOCKED_BY_OPEN_DECISION | none | No (S02, S08, S15, S33) | D10 | No corresponding delivery identified. |

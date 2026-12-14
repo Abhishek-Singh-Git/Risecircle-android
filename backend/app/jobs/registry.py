@@ -10,6 +10,7 @@ from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_eff
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
+from app.jobs.revocation.processor import consent_revocation_effect
 from app.jobs.safety.processor import safety_block_effect, safety_report_effect
 from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
@@ -112,25 +113,34 @@ DOMAINS: dict[str, Domain] = {
         moderation="activity.moderation",
         jobs=("activity.projection.sync",),
     ),
+    "consent": Domain(
+        deletion="consent.deletion",
+        retention="consent.retention",
+        authorization="consent.authz",
+        moderation="consent.moderation",
+        jobs=("consent.revocation.sync",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
     "identity.reset_otp.requested": ("email.reset_otp.send",),
     "session.invalidated": ("session.invalidate.fanout",),
     "profile.boundary.scheduled": ("boundary.day.process",),
-    "safety.relationship.blocked": ("safety.block.cleanup",),
+    "safety.relationship.blocked": ("safety.block.cleanup", "consent.revocation.sync"),
     "safety.report.created": ("safety.report.route",),
     "circles.membership.revoked": (
         "circles.membership.cleanup",
         "notifications.inbox.deliver",
         "devices.push.deliver",
         "sync.stream.record",
+        "consent.revocation.sync",
     ),
     "circles.disbanded": (
         "circles.membership.cleanup",
         "notifications.inbox.deliver",
         "devices.push.deliver",
         "sync.stream.record",
+        "consent.revocation.sync",
     ),
     "chat.message.created": (
         "notifications.inbox.deliver",
@@ -156,6 +166,7 @@ JOBS: dict[str, Handler] = {
     "goals.boundary.materialize": Handler(effect=boundary_effect),
     "goals.streaks.reconcile": Handler(effect=streak_reconcile_effect),
     "activity.projection.sync": Handler(effect=sync_stream_effect),
+    "consent.revocation.sync": Handler(effect=consent_revocation_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

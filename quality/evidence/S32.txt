@@ -1,0 +1,18 @@
+S32 - Create versioned accountability contracts
+Status: PASS (backend verification; D08 auto-drafted pending owner review; Android consent UI is S33)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests`): PASS (194 files formatted)
+- Mypy strict (`.\.venv\Scripts\mypy.exe app`): PASS (0 issues in 152 source files)
+- `.\.venv\Scripts\pytest.exe tests/integration/consent/test_consent_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q`: PASS (32 passed)
+
+Delivered:
+- `docs/decisions/D08.md` (`[AUTO-GENERATED DURING AUTONOMOUS MODE - PENDING OWNER REVIEW]`)
+- `backend/app/domains/consent/` (`schema_v1.py`, `wire.py`, `service.py`, `router.py` for `POST /v1/circles/{id}/contracts`, `GET /v1/me/contracts`, `POST /v1/contracts/{id}/{accept,decline,revoke,replace}`, `PUT /v1/me/hidden-apps`)
+- `backend/app/core/authorization/consent.py` (`evaluate_grant` checking circle membership, block, expiry, active version, enabled scope, and hidden-app override)
+- `backend/app/jobs/revocation/processor.py` (`consent_revocation_effect` wired to `circles.membership.revoked`, `circles.disbanded`, and `safety.relationship.blocked`)
+- `backend/migrations/versions/s32_001.py` (`consent.{contracts,contract_versions,contract_scopes,hidden_apps,consent_events}` with `FORCE RLS` and `SECURITY DEFINER` routines; `down_revision = "s30_001"`)
+- `contracts/openapi.json` updated with all 7 consent/hidden-apps endpoints
+- `backend/tests/integration/consent/test_consent_live.py`

@@ -129,6 +129,23 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("PATCH", "/v1/logs/{log_id}"): Action("activity.log.patch", seconds=60, actor=60, ip=60),
     ("DELETE", "/v1/logs/{log_id}"): Action("activity.log.delete", seconds=60, actor=60, ip=60),
     ("GET", "/v1/me/feed"): Action("activity.feed.read", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/circles/{circle_id}/contracts"): Action(
+        "consent.contract.offer", seconds=60, actor=30, ip=60
+    ),
+    ("GET", "/v1/me/contracts"): Action("consent.contract.list", seconds=60, actor=120, ip=60),
+    ("POST", "/v1/contracts/{contract_id}/accept"): Action(
+        "consent.contract.decide", seconds=60, actor=30, ip=60
+    ),
+    ("POST", "/v1/contracts/{contract_id}/decline"): Action(
+        "consent.contract.decide", seconds=60, actor=30, ip=60
+    ),
+    ("POST", "/v1/contracts/{contract_id}/revoke"): Action(
+        "consent.contract.revoke", seconds=60, actor=30, ip=60
+    ),
+    ("POST", "/v1/contracts/{contract_id}/replace"): Action(
+        "consent.contract.replace", seconds=60, actor=30, ip=60
+    ),
+    ("PUT", "/v1/me/hidden-apps"): Action("consent.hidden_apps.write", seconds=60, actor=30, ip=60),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -152,6 +169,7 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             "/transfer",
             "/disband",
             "/messages",
+            "/contracts",
         ):
             if tail.endswith(suffix):
                 cid = tail.removesuffix(suffix)
@@ -207,6 +225,13 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
         tail = path.removeprefix("/v1/logs/")
         if _UUID_RE.fullmatch(tail):
             return (method, "/v1/logs/{log_id}")
+    elif path.startswith("/v1/contracts/"):
+        tail = path.removeprefix("/v1/contracts/")
+        for suffix in ("/accept", "/decline", "/revoke", "/replace"):
+            if tail.endswith(suffix):
+                cid = tail.removesuffix(suffix)
+                if _UUID_RE.fullmatch(cid):
+                    return (method, f"/v1/contracts/{{contract_id}}{suffix}")
     return (method, path)
 
 
