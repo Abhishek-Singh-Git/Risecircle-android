@@ -1,5 +1,9 @@
 # Changelog
 
+## S35 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
+
+Auto-drafted `D10` (`docs/decisions/D10.md`, pending owner review). Implemented device-private Android usage reducer (`core/usage/UsageIntervalReducer.kt`), encrypted Room `UsageDatabase` with 48h retention & revocation purge, `UsageAccessChecker`, `UsageReader`, 15-minute `UsageRefreshWorker`, `feature/wellbeing/{WellbeingViewModel,WellbeingScreen}.kt` with purpose disclosure and separate `lastForegroundMs` / `lastKeyguardHiddenMs` / `lastScreenInteractiveMs` display, and `UsageReducerTest.kt`. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S35 evidence](quality/evidence/S35.txt).
+
 ## S34 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
 
 Auto-drafted `D09` (`docs/decisions/D09.md`, pending owner review). Implemented helper daily availability opt-in, deterministic accountability partner rotation (max 2 doers per helper per day, least-recent -> lowest-load -> stable member UUID tie-break, doer-local midnight expiry, helper withdrawal reassignment), and withdrawal job hook (`backend/app/domains/partners/`, `backend/app/jobs/partners/processor.py`, Alembic migration `s34_001` with `FORCE RLS`, `contracts/openapi.json`, `tests/integration/partners/test_partners_live.py`, and Android `feature/partners/{PartnersWire,PartnersRepository,PartnersViewModel}.kt`). Ruff (202 files), mypy strict (159 source files), and 32 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S34 evidence](quality/evidence/S34.txt).
