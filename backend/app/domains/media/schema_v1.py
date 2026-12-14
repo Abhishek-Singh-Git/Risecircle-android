@@ -1,0 +1,89 @@
+"""SQLAlchemy metadata for S46 media_intents and delete_receipts."""
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    String,
+    Table,
+    Text,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import UUID
+
+
+def tables(metadata: MetaData) -> tuple[Table, ...]:
+    media_intents = Table(
+        "media_intents",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "owner_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "attempt_id",
+            UUID(as_uuid=True),
+            ForeignKey("challenges.challenge_attempts.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("object_key", Text, nullable=False, unique=True),
+        Column("kind", Text, nullable=False),
+        Column("mime_type", Text, nullable=False),
+        Column("byte_length", BigInteger, nullable=False),
+        Column("sha256_hex", String(64), nullable=False),
+        Column("state", Text, nullable=False, server_default="pending_upload"),
+        Column("rejection_reason", Text, nullable=True),
+        Column("expires_at", DateTime(timezone=True), nullable=False),
+        Column("confirmed_at", DateTime(timezone=True), nullable=True),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        CheckConstraint("kind IN ('image', 'video')", name="ck_media_intents_kind"),
+        CheckConstraint(
+            "mime_type IN ('image/jpeg', 'image/png', 'video/mp4')",
+            name="ck_media_intents_mime",
+        ),
+        CheckConstraint(
+            "byte_length > 0 AND ("
+            "(kind = 'image' AND byte_length <= 8388608) OR "
+            "(kind = 'video' AND byte_length <= 26214400))",
+            name="ck_media_intents_bytes",
+        ),
+        CheckConstraint(
+            "state IN ('pending_upload', 'confirming', 'confirmed', "
+            "'validating', 'ready', 'rejected', 'expired', 'deleted')",
+            name="ck_media_intents_state",
+        ),
+        Index("ix_media_intents_expiry", "state", "expires_at"),
+        Index(
+            "uq_media_intents_live_attempt",
+            "attempt_id",
+            unique=True,
+            postgresql_where=text(
+                "state IN ('pending_upload', 'confirming', 'confirmed', 'validating', 'ready')"
+            ),
+        ),
+        schema="media",
+    )
+    delete_receipts = Table(
+        "delete_receipts",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column("intent_id", UUID(as_uuid=True), nullable=False),
+        Column("object_key", Text, nullable=False),
+        Column("reason", Text, nullable=False),
+        Column("deleted_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        CheckConstraint(
+            "reason IN ('expired', 'orphan', 'replaced', 'revoked', 'purged')",
+            name="ck_delete_receipts_reason",
+        ),
+        schema="media",
+    )
+    return (media_intents, delete_receipts)

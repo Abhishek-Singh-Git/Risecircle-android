@@ -172,6 +172,15 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/attempts/{attempt_id}/decision"): Action(
         "challenges.decide", seconds=60, actor=30, ip=60
     ),
+    ("POST", "/v1/attempts/{attempt_id}/uploads"): Action(
+        "media.intent.create", seconds=60, actor=5, ip=20
+    ),
+    ("POST", "/v1/uploads/{intent_id}/confirm"): Action(
+        "media.intent.confirm", seconds=60, actor=30, ip=60
+    ),
+    ("GET", "/v1/uploads/{intent_id}"): Action(
+        "media.intent.status", seconds=60, actor=120, ip=60
+    ),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -271,8 +280,20 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
             aid = tail.removesuffix("/decision")
             if _UUID_RE.fullmatch(aid):
                 return (method, "/v1/attempts/{attempt_id}/decision")
+        elif tail.endswith("/uploads"):
+            aid = tail.removesuffix("/uploads")
+            if _UUID_RE.fullmatch(aid):
+                return (method, "/v1/attempts/{attempt_id}/uploads")
         elif _UUID_RE.fullmatch(tail):
             return (method, "/v1/attempts/{attempt_id}")
+    elif path.startswith("/v1/uploads/"):
+        tail = path.removeprefix("/v1/uploads/")
+        if tail.endswith("/confirm"):
+            iid = tail.removesuffix("/confirm")
+            if _UUID_RE.fullmatch(iid):
+                return (method, "/v1/uploads/{intent_id}/confirm")
+        elif _UUID_RE.fullmatch(tail):
+            return (method, "/v1/uploads/{intent_id}")
     return (method, path)
 
 

@@ -1,0 +1,16 @@
+S46 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, contracts, lint, typecheck)
+
+Gates:
+- D15 (AUTO-DRAFTED): docs/decisions/D15.md
+
+Checks executed:
+1. pytest tests/contracts/test_wire.py tests/jobs/test_registry.py -q -> 6 passed
+2. pytest tests/integration/media/test_media_intents_live.py -q -> 1 passed (7.68s)
+   - Verified 422 oversized payload rejection, 403 non-participant rejection,
+     201 conditional PUT intent (If-None-Match: *, Content-Length, x-amz-checksum-sha256),
+     quarantine read denial, 409 confirm-before-upload, provider digest mismatch rejection,
+     412 overwrite rejection, 202 single confirm + 409 duplicate confirm,
+     status metadata-only response (no URL), and orphan sweep deleting expired upload + recording delete_receipts.
+3. ruff check & ruff format --check -> All checks passed
+4. mypy app/adapters/storage app/domains/media app/jobs/orphans -> Success: no issues found in 10 source files

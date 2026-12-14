@@ -13,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.exceptions import HTTPException
 
 from app.adapters.redis.windows import connect
+from app.adapters.storage import InMemoryStorageAdapter
 from app.core.config import ConfigurationError, Environment, load_settings
 from app.core.db.runtime import Database
 from app.core.http.boundary import HEALTH, PROTECTED, PUBLIC, Boundary, http_error, invalid
@@ -35,6 +36,7 @@ from app.domains.goals.router import router as goals_router
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
 from app.domains.interventions.router import router as interventions_router
+from app.domains.media.intents.router import router as media_intents_router
 from app.domains.notifications.router import router as notifications_router
 from app.domains.partners.router import router as partners_router
 from app.domains.profile.router import router as profile_router
@@ -170,6 +172,8 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(support_router)
         v1.include_router(interventions_router)
         v1.include_router(challenges_router)
+        v1.include_router(media_intents_router)
+        app.state.storage = InMemoryStorageAdapter()
         register_device_invalidation_handler()
         register_realtime_invalidation_handler()
         register_chat_safety()

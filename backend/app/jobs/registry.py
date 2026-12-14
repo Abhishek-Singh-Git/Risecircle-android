@@ -13,6 +13,7 @@ from app.jobs.interventions.processor import intervention_stage_effect
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
 from app.jobs.notifications.support_sync import support_revocation_effect
+from app.jobs.orphans.processor import media_orphan_effect
 from app.jobs.partners.processor import partner_rotation_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
 from app.jobs.revocation.processor import consent_revocation_effect
@@ -168,6 +169,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="challenges.moderation",
         jobs=("challenges.lifecycle.sync",),
     ),
+    "media": Domain(
+        deletion="media.deletion",
+        retention="media.retention",
+        authorization="media.authz",
+        moderation="media.moderation",
+        jobs=("media.orphans.sweep", "media.validation.process"),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -212,6 +220,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "interventions.stage.evaluated": ("interventions.stage.process",),
     "timeouts.lease.activated": ("timeouts.lease.expire",),
     "challenges.invited": ("notifications.inbox.deliver", "devices.push.deliver"),
+    "media.validation.requested": ("media.validation.process",),
 }
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
@@ -239,6 +248,8 @@ JOBS: dict[str, Handler] = {
     "timeouts.lease.expire": Handler(effect=timeout_expiry_effect),
     "timeouts.queue.promote": Handler(effect=timeout_queue_promote_effect),
     "challenges.lifecycle.sync": Handler(effect=challenge_lifecycle_effect),
+    "media.orphans.sweep": Handler(effect=media_orphan_effect),
+    "media.validation.process": Handler(effect=media_orphan_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

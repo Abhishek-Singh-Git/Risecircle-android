@@ -1,5 +1,9 @@
 # Changelog
 
+## S46 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
+
+Auto-drafted `D15` (`docs/decisions/D15.md`, pending owner review). Implemented private proof quarantine upload authorization (`backend/app/adapters/storage/{__init__,s3}.py`, `backend/app/domains/media/{__init__,schema_v1}.py`, `backend/app/domains/media/intents/{__init__,wire,service,router}.py`, `backend/app/jobs/orphans/{__init__,processor}.py`, `ops/compose/storage.yaml`, Alembic migration `s46_001` with `FORCE RLS` and `media.is_eligible_attempt`, `contracts/`, and `backend/tests/integration/media/test_media_intents_live.py`). Enforces 15m conditional `PUT` (`If-None-Match: *`, `Content-Length`, `x-amz-checksum-sha256`), 5/min + 30/day actor limits, single confirm outside DB lock, quarantine read denial, and orphan sweeps with `delete_receipts`. `test_media_intents_live.py`, `test_wire.py`, `test_registry.py`, `ruff`, and `mypy` (10 files) passed locally. See [S46 evidence](quality/evidence/S46.txt).
+
 ## S45 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
 
 Implemented Android challenge creation and participation UI (`android/app/src/main/kotlin/dev/risecircle/shell/feature/challenges/{ChallengesWire,ChallengesRepository,ChallengesViewModel,ChallengesScreen}.kt`, `ChallengesRoute` in `core/navigation/AppGraph.kt`, `ChallengesViewModelTest.kt`, and `ChallengesJourneyTest.kt`). Uses keyed lists, `SavedStateHandle` for benign draft metadata only, server-time countdown that reloads authority at 0s, mode-specific proof requirement vs private goal selector, hidden unfinished modes, and report/block safety hooks. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S45 evidence](quality/evidence/S45.txt).
