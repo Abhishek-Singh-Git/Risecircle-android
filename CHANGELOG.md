@@ -1,5 +1,9 @@
 # Changelog
 
+## S41 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
+
+Connected the Android accountable support journey (`android/app/src/main/kotlin/dev/risecircle/shell/feature/support/{SupportJourneyViewModel,SupportJourneyScreen}.kt`, `core/navigation/AppGraph.kt`, and `androidTest/SupportJourneyTest.kt`). Displays requested, queued, active, unavailable, dismissed, and ended states, gates synthetic restriction previews behind explicit test-only flags, enforces grant version and duplicate-tap guards, clears volatile peer data on pause, and supports offline-safe immediate manual override against `FakeRestrictionAdapter`. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S41 evidence](quality/evidence/S41.txt).
+
 ## S40 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
 
 Implemented bounded FIFO timeout queue with full revalidation on promotion (`backend/app/domains/timeouts/queue/`, `backend/app/jobs/timeouts/processor.py`, Alembic migration `s40_001` with `FORCE RLS`, partial unique `waiting(doer_id, app_package)`, and Android `feature/support/TimeoutQueueViewModel.kt`). Enforces 1 waiting entry per `(doer, app)` up to 5m TTL, no quota debit until activation, cancellation on override, and `POST /timeouts/{id}/cancel` in the isolated test router. Ruff (237 files), mypy strict (189 source files), and 33 backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S40 evidence](quality/evidence/S40.txt).

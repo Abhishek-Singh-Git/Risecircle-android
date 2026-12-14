@@ -32,6 +32,8 @@ import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
 import dev.risecircle.shell.feature.safety.BlockedListScreen
 import dev.risecircle.shell.feature.safety.SafetyViewModel
+import dev.risecircle.shell.feature.support.SupportJourneyScreen
+import dev.risecircle.shell.feature.support.SupportJourneyViewModel
 import javax.inject.Inject
 import kotlinx.serialization.Serializable
 
@@ -51,6 +53,7 @@ interface AppGraph {
 @Serializable internal data object CirclesHub
 @Serializable internal data class CircleDetail(val circleId: String)
 @Serializable internal data object SafetyBlocks
+@Serializable internal data object SupportJourney
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -255,6 +258,17 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             state = sUi,
             onRefresh = safetyModel::refreshBlocks,
             onUnblock = safetyModel::unblock,
+            onBack = { controller.popBackStack() }
+        )
+    }
+    composable<SupportJourney> {
+        val supportJourney = androidx.compose.runtime.remember { SupportJourneyViewModel() }
+        val jUi by supportJourney.uiState.collectAsStateWithLifecycle()
+        SupportJourneyScreen(
+            state = jUi,
+            onDismissToday = supportJourney::dismissForToday,
+            onOverrideNow = supportJourney::overrideOfflineImmediately,
+            onRevokeGrant = supportJourney::onGrantRevoked,
             onBack = { controller.popBackStack() }
         )
     }
