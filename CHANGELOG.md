@@ -1,5 +1,9 @@
 # Changelog
 
+## S36 - 14 December 2026 - PARTIAL (backend/DB/contracts PASS; Android Gradle/emulator pending owner run)
+
+Implemented isolated usage summary ingestion and scoped peer projection (`backend/app/domains/usage/{__init__,schema_v1,wire,service,router}.py`, Alembic migration `s36_001` with `FORCE RLS` and `SECURITY DEFINER` helpers, `quality/fixtures/usage/synthetic_usage_v1.json`, `backend/tests/integration/usage/test_usage_live.py`, and disconnected Android `feature/wellbeing/peer/{PeerUsageModels,PeerUsageViewModel}.kt`). Enforces release route exclusion on the public FastAPI app, monotonic revision checks, hidden-app exclusion in SQL projection, next-local-day source rebind, and policy-denial override. Ruff (208 files), mypy strict (164 source files), and backend/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S36 evidence](quality/evidence/S36.txt).
+
 ## S35 - 14 December 2026 - PARTIAL (Android Gradle/emulator pending owner run)
 
 Auto-drafted `D10` (`docs/decisions/D10.md`, pending owner review). Implemented device-private Android usage reducer (`core/usage/UsageIntervalReducer.kt`), encrypted Room `UsageDatabase` with 48h retention & revocation purge, `UsageAccessChecker`, `UsageReader`, 15-minute `UsageRefreshWorker`, `feature/wellbeing/{WellbeingViewModel,WellbeingScreen}.kt` with purpose disclosure and separate `lastForegroundMs` / `lastKeyguardHiddenMs` / `lastScreenInteractiveMs` display, and `UsageReducerTest.kt`. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S35 evidence](quality/evidence/S35.txt).

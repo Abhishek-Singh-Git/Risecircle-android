@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "note": "Synthetic S36 usage fixtures for isolated test adapters only (never live device telemetry).",
+  "samples": [
+    {
+      "label": "available",
+      "contract_id": "00000000-0000-4000-8000-000000000301",
+      "local_date": "2026-12-13",
+      "state": "available",
+      "total_observed_seconds": 3600,
+      "totals_include_hidden_disclosure": true,
+      "coverage": "COMPLETE",
+      "apps": [
+        {
+          "app_package": "com.example.study",
+          "observed_seconds": 2400
+        }
+      ]
+    },
+    {
+      "label": "unavailable",
+      "contract_id": "00000000-0000-4000-8000-000000000302",
+      "local_date": "2026-12-13",
+      "state": "unavailable",
+      "total_observed_seconds": null,
+      "totals_include_hidden_disclosure": false,
+      "coverage": "UNKNOWN",
+      "apps": []
+    },
+    {
+      "label": "hidden",
+      "contract_id": "00000000-0000-4000-8000-000000000303",
+      "local_date": "2026-12-13",
+      "state": "hidden",
+      "total_observed_seconds": null,
+      "totals_include_hidden_disclosure": false,
+      "coverage": null,
+      "apps": []
+    },
+    {
+      "label": "stale",
+      "contract_id": "00000000-0000-4000-8000-000000000304",
+      "local_date": "2026-12-14",
+      "state": "stale",
+      "total_observed_seconds": 900,
+      "totals_include_hidden_disclosure": true,
+      "coverage": "PARTIAL",
+      "apps": []
+    }
+  ]
+}

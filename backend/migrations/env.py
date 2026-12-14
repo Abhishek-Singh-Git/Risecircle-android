@@ -25,6 +25,7 @@ from app.domains.profile.schema_v1 import tables as profile_tables
 from app.domains.safety.schema_v1 import tables as safety_tables
 from app.domains.sessions.schema_v1 import tables as session_tables
 from app.domains.sync.schema_v1 import tables as sync_tables
+from app.domains.usage.schema_v1 import tables as usage_tables
 
 if "infra.audit_events" not in metadata.tables:
     tables(metadata)
@@ -66,6 +67,8 @@ if "partners.helper_availability" not in metadata.tables:
     partner_tables(metadata)
 if "activity.activity_logs" not in metadata.tables:
     activity_tables(metadata)
+if "usage.usage_sources" not in metadata.tables:
+    usage_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:
