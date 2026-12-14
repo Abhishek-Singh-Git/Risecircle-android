@@ -1,5 +1,9 @@
 # Changelog
 
+## S52 - 14 December 2026 - PASS (backend/DB/log-rule/lint/mypy)
+
+Implemented independent log-based challenge evaluation (`backend/app/domains/challenges/log_rules/{__init__,service}.py`, `backend/app/jobs/log_evaluation/{__init__,processor}.py`, Alembic migration `s52_001` with `FORCE RLS`, `uq_log_evidence_live_log`, and `challenges.fetch_eligible_goal_logs`, and `backend/tests/integration/challenges/test_log_rules_live.py`). Evaluates under owner advisory lock ordered by `(deadline, id)`, enforces single-use log consumption across competing attempts, keeps log evidence owner-private, and performs compensating re-evaluation on log deletion. `test_log_rules_live.py`, `test_registry.py`, `ruff`, and `mypy` (4 files) passed locally. See [S52 evidence](quality/evidence/S52.txt).
+
 ## S51 - 14 December 2026 - PASS (backend/DB/contracts/lint/mypy)
 
 Implemented human review settlement and unanswered 12h timeout resolution (`backend/app/domains/challenges/resolution/{__init__,wire,service,router}.py`, Alembic migration `s51_001` with `FORCE RLS`, `challenges.has_confirmed_view`, `challenges.enqueue_media_purge_on_resolve`, `contracts/`, and `backend/tests/integration/challenges/test_resolution_live.py`). Shares `settle_attempt_result` between `POST /v1/attempts/{id}/review` and `settle_due_reviews`, enforces confirmed view before human verdict, gives deadline equality precedence (`>= 12h -> unreviewed_pass`), voids on eligibility loss, and atomically records `result_revisions` + media purge receipts. `test_resolution_live.py`, `test_wire.py`, `ruff`, and `mypy` (4 files) passed locally. See [S51 evidence](quality/evidence/S51.txt).

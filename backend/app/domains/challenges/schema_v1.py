@@ -234,6 +234,44 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         ),
         schema="challenges",
     )
+    log_evidence = Table(
+        "log_evidence",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "attempt_id",
+            UUID(as_uuid=True),
+            ForeignKey("challenges.challenge_attempts.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "owner_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column(
+            "log_id",
+            UUID(as_uuid=True),
+            ForeignKey("activity.activity_logs.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("log_version", BigInteger, nullable=False),
+        Column("local_date", Date, nullable=False),
+        Column("amount", Integer, nullable=False),
+        Column("status", Text, nullable=False),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        Column("released_at", DateTime(timezone=True), nullable=True),
+        CheckConstraint("status IN ('consumed', 'released')", name="ck_log_evidence_status"),
+        Index(
+            "uq_log_evidence_live_log",
+            "log_id",
+            unique=True,
+            postgresql_where=text("status = 'consumed'"),
+        ),
+        Index("ix_log_evidence_owner_date", "owner_id", "local_date"),
+        schema="challenges",
+    )
 
     return (
         challenges,
@@ -242,4 +280,5 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         submissions,
         attempt_results,
         result_revisions,
+        log_evidence,
     )

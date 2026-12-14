@@ -1,0 +1,11 @@
+S52 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, log-rule evaluation, lint, typecheck)
+
+Checks executed:
+1. pytest tests/jobs/test_registry.py -q -> 2 passed
+2. pytest tests/integration/challenges/test_log_rules_live.py -q -> 1 passed (5.66s)
+   - Verified deterministic evaluation ordered by (deadline, id) under owner advisory lock,
+     single-use log_evidence consumption (a1 passes, a2 cannot reuse same log and fails),
+     and compensating re-evaluation on log deletion (a1 flips passed -> failed, revision 2).
+3. ruff check & ruff format --check -> All checks passed
+4. mypy app/domains/challenges/log_rules app/jobs/log_evaluation -> Success: no issues found in 4 source files
