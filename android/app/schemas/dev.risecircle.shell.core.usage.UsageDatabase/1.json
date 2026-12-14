@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "05708f08eff5d77ac30fa9e097b271dd",
+    "entities": [
+      {
+        "tableName": "usage_summaries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`generation` TEXT NOT NULL, `date` TEXT NOT NULL, `updatedAtMs` INTEGER NOT NULL, `expiresAtMs` INTEGER NOT NULL, `sealedPayload` BLOB NOT NULL, PRIMARY KEY(`generation`, `date`))",
+        "fields": [
+          {
+            "fieldPath": "generation",
+            "columnName": "generation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updatedAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiresAtMs",
+            "columnName": "expiresAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sealedPayload",
+            "columnName": "sealedPayload",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "generation",
+            "date"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_usage_summaries_generation_expiresAtMs",
+            "unique": false,
+            "columnNames": [
+              "generation",
+              "expiresAtMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_usage_summaries_generation_expiresAtMs` ON `${TABLE_NAME}` (`generation`, `expiresAtMs`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '05708f08eff5d77ac30fa9e097b271dd')"
+    ]
+  }
+}
