@@ -1,0 +1,24 @@
+S24 - Authorize live events and REST recovery
+Status: PARTIAL (backend two-replica/Redis/DB verification PASS; Android Gradle/emulator verification pending owner run per PO-08)
+Date: 2026-12-14
+
+Checks executed locally:
+- Ruff lint (`.\.venv\Scripts\ruff.exe check app tests`): PASS (0 errors)
+- Ruff format (`.\.venv\Scripts\ruff.exe format --check app tests`): PASS (158 files formatted)
+- Mypy strict (`.\.venv\Scripts\mypy.exe app`): PASS (0 issues in 121 source files)
+- `.\.venv\Scripts\pytest.exe tests/integration/realtime/test_realtime_live.py tests/contracts/test_wire.py tests/contracts/test_http.py tests/jobs/test_registry.py tests/integration/db/test_database.py -q`: PASS (32 passed in 20.25s)
+
+Backend delivered:
+- `backend/app/domains/sync/` (`schema_v1.py`, `wire.py`, `service.py`, `router.py`)
+- `backend/app/adapters/redis/pubsub.py` (`LiveEventHint`, `publish_live_hint`)
+- `backend/app/core/realtime/` (`hub.py`, `router.py` for `WSS /v1/events` with Bearer handshake, bounded subscriptions/frames/outbound queue, per-delivery reauthorization, and session invalidation close `4401`/`4403`)
+- `backend/app/core/http/boundary.py` (WebSocket `/v1/events` handshake gate rejecting URL tokens with `4401`, and `GET /v1/sync` protected rate limit)
+- `backend/app/jobs/sync/processor.py` (`sync_stream_effect` registered in `backend/app/jobs/registry.py`)
+- `backend/migrations/versions/s24_001.py` (`sync.{stream_heads,stream_changes}` with `FORCE RLS` and `SECURITY DEFINER` routines; `down_revision = "s23_001"`)
+- `contracts/openapi.json` updated with `GET /v1/sync`
+
+Android delivered (uncompiled in sandbox per PO-08):
+- `android/app/src/main/kotlin/dev/risecircle/shell/core/realtime/` (`SyncWire.kt`, `RealtimeClient.kt` with OkHttp WebSocket, 25s ping / 10s pong timeout, jittered 1-60s reconnect, and REST `/v1/sync` backfill)
+
+Pending owner local run:
+- `.\scripts\verify-s02.ps1` (Gradle compilation & Android unit/emulator tests)

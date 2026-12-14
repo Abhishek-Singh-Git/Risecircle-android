@@ -1,5 +1,9 @@
 # Changelog
 
+## S24 - 14 December 2026 - PARTIAL (backend two-replica verification PASS; Android Gradle/emulator pending owner run)
+
+Implemented authorized live event hints and REST stream recovery (`backend/app/domains/sync/`, `backend/app/adapters/redis/pubsub.py`, `backend/app/core/realtime/{hub,router}.py`, `backend/app/core/http/boundary.py` WS `/v1/events` Bearer handshake, `backend/app/jobs/sync/processor.py`, Alembic migration `s24_001` with `sync.{stream_heads,stream_changes}` and `FORCE RLS`, `GET /v1/sync`, `contracts/openapi.json`, `tests/integration/realtime/test_realtime_live.py`, and Android `core/realtime/{SyncWire,RealtimeClient}.kt`). Ruff (158 files), mypy strict (121 source files), and 32 backend/two-replica/DB/contract tests passed locally; Android Gradle verification pending owner Windows run per `PO-08`. See [S24 evidence](quality/evidence/S24.txt).
+
 ## S23 - 14 December 2026 - PARTIAL (backend verification PASS; Android Gradle/emulator pending owner run)
 
 Implemented push device registration, opaque FCM hint delivery, and Android `core/push` reconciliation (`backend/app/domains/devices/`, `backend/app/adapters/fcm/{port,http_v1}.py`, `backend/app/jobs/push/processor.py`, Alembic migration `s23_001` with `devices.{device_bindings,delivery_attempts}` and `FORCE RLS`, `PUT/DELETE /v1/me/devices/{installation}`, session invalidation unbinding handler, `contracts/openapi.json`, `tests/integration/devices/test_devices_live.py`; Android `core/push/{PushWire,NotificationChannels,PushRepository,PushSyncWorker,RiseFirebaseMessagingService}.kt`, `AndroidManifest.xml`, and `firebase-bom:34.1.0` + `firebase-messaging`). Ruff, mypy strict (110 source files), and 33 backend/DB/contract tests passed locally; Android Gradle `--write-locks` and emulator checks pending owner Windows run per `PO-08`. See [S23 evidence](quality/evidence/S23.txt).

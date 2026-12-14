@@ -58,6 +58,7 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("PUT", "/v1/me/notification-preferences"),
         ("PUT", "/v1/me/devices/{installation}"),
         ("DELETE", "/v1/me/devices/{installation}"),
+        ("GET", "/v1/sync"),
     }
     assert set(PUBLIC) == expected_public
     assert set(PROTECTED) == expected_protected

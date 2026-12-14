@@ -9,6 +9,7 @@ import time
 from typing import Annotated, Never
 from uuid import UUID, uuid4
 
+import jwt as pyjwt
 from fastapi import Header, Request
 from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect
@@ -97,6 +98,7 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("DELETE", "/v1/me/devices/{installation}"): Action(
         "devices.unbind", seconds=60, actor=30, ip=60
     ),
+    ("GET", "/v1/sync"): Action("sync.read", seconds=60, actor=120, ip=60),
 }
 HEALTH = frozenset({("GET", "/internal/live"), ("GET", "/internal/ready")})
 _UUID_RE = re.compile(
@@ -248,9 +250,51 @@ class Boundary:
         self.actions = actions
         self.protected = protected
 
+    async def _handle_websocket(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("path") != "/v1/events" or not self.protected:
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        query_raw = scope.get("query_string", b"").decode("latin-1").lower()
+        if any(k in query_raw for k in ("token=", "access_token=", "jwt=", "auth=", "bearer=")):
+            await send({"type": "websocket.close", "code": 4401})
+            return
+        headers = {
+            k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])
+        }
+        host = headers.get("host", "").lower()
+        if not re.fullmatch(re.escape(self.host) + r"(?::[0-9]{1,5})?", host):
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        auth_header = headers.get("authorization", "")
+        scheme, _, token = auth_header.partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            await send({"type": "websocket.close", "code": 4401})
+            return
+        app = scope.get("app")
+        keys = getattr(getattr(app, "state", None), "jwt_keys", None) or JwtKeySet.from_env()
+        try:
+            claims = keys.verify_access(token)
+        except HTTPException:
+            await send({"type": "websocket.close", "code": 4401})
+            return
+        db = getattr(getattr(app, "state", None), "database", None)
+        if not isinstance(db, Database):
+            await send({"type": "websocket.close", "code": 1011})
+            return
+        actor = Actor(claims.subject)
+        if not await verify_live_session(db, actor, claims.session_id):
+            await send({"type": "websocket.close", "code": 4401})
+            return
+        raw_claims = pyjwt.decode(token, options={"verify_signature": False})
+        state = scope.setdefault("state", {})
+        state["ws_actor"] = actor
+        state["ws_session_id"] = claims.session_id
+        state["ws_exp"] = float(raw_claims["exp"])
+        await self.app(scope, receive, send)
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":
-            await send({"type": "websocket.close", "code": 1008})
+            await self._handle_websocket(scope, receive, send)
             return
         if scope["type"] != "http":
             await self.app(scope, receive, send)

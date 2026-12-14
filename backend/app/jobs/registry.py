@@ -15,6 +15,7 @@ from app.jobs.sessions.invalidation import (
     session_invalidation_deliver,
     session_invalidation_effect,
 )
+from app.jobs.sync.processor import sync_stream_effect
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="devices.moderation",
         jobs=("devices.push.deliver",),
     ),
+    "sync": Domain(
+        deletion="sync.deletion",
+        retention="sync.retention",
+        authorization="sync.authz",
+        moderation="sync.moderation",
+        jobs=("sync.stream.record",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -94,11 +102,13 @@ EVENTS: dict[str, tuple[str, ...]] = {
         "circles.membership.cleanup",
         "notifications.inbox.deliver",
         "devices.push.deliver",
+        "sync.stream.record",
     ),
     "circles.disbanded": (
         "circles.membership.cleanup",
         "notifications.inbox.deliver",
         "devices.push.deliver",
+        "sync.stream.record",
     ),
 }
 JOBS: dict[str, Handler] = {
@@ -114,6 +124,7 @@ JOBS: dict[str, Handler] = {
     "circles.membership.cleanup": Handler(effect=membership_cleanup_effect),
     "notifications.inbox.deliver": Handler(effect=notification_delivery_effect),
     "devices.push.deliver": Handler(effect=push_delivery_effect, deliver=make_push_deliver()),
+    "sync.stream.record": Handler(effect=sync_stream_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}
