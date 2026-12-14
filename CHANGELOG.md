@@ -1,5 +1,9 @@
 # Changelog
 
+## S61 - 14 December 2026 - PARTIAL (Backend/DB/Oracle/Hypothesis/Security/EXPLAIN PASS; Android emulator pending owner run)
+
+Implemented S61 competition correctness checkpoint (`quality/fixtures/scores/canonical_cases.json`, `backend/tests/integration/competition/test_competition_invariants.py` with `hypothesis`, `quality/e2e/rankings/test_competition_checkpoint.py`), and fixed `reconcile_day` in `backend/app/domains/competition/credits/service.py` so `total_points` always recomputes as `win_points + COALESCE(usage_points, 0)` when challenge wins change after usage observation (plus synced Android `DailyScoreDto` to `date`/`total`). Verified `10+10+5+180m=40` -> 4th verified `45` -> reversal `40`, duplicate replay idempotency, XP reversal (`30 -> 25`), `EXPLAIN (ANALYZE, BUFFERS)`, and `403` outsider denial (4 passed). Android emulator drill pending owner Windows run per `PO-08`. See [S61 evidence](quality/evidence/S61.txt).
+
 ## S60 - 14 December 2026 - PARTIAL (Android rankings UI implemented; Gradle/emulator pending owner run)
 
 Implemented S60 Android rankings, badges, and scoring explanations (`android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/{RankingsWire,RankingsRepository,RankingsViewModel,RankingsScreen}.kt`, `RankingsRoute` in `AppGraph.kt`, `Rankings & Badges` hook in `CircleDetailScreen`, and `RankingsViewModelTest.kt`). Uses keyed `LazyColumn`/`LazyRow`, accessible daily progress indicator, explicit best-three cap and verified/unreviewed labels, explicit unavailable usage label, word-based rank movement, provisional/closed week chips, `409` refresh conflict recovery, and pair/team invite decisions. Gradle/emulator verification pending owner Windows run per `PO-08`. See [S60 evidence](quality/evidence/S60.txt).

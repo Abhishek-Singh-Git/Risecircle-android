@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "name": "two_verified_one_unreviewed_and_180m_usage",
+      "outcomes": ["passed", "passed", "unreviewed_pass"],
+      "observed_seconds": 10800,
+      "usage_available": true,
+      "expected_win_points": 25,
+      "expected_usage_points": 15,
+      "expected_total_points": 40
+    },
+    {
+      "name": "fourth_verified_replaces_unreviewed",
+      "outcomes": ["passed", "passed", "unreviewed_pass", "passed"],
+      "observed_seconds": 10800,
+      "usage_available": true,
+      "expected_win_points": 30,
+      "expected_usage_points": 15,
+      "expected_total_points": 45
+    },
+    {
+      "name": "remove_fourth_verified_reverts_to_40",
+      "outcomes": ["passed", "passed", "unreviewed_pass", "failed"],
+      "observed_seconds": 10800,
+      "usage_available": true,
+      "expected_win_points": 25,
+      "expected_usage_points": 15,
+      "expected_total_points": 40
+    },
+    {
+      "name": "missing_usage_does_not_infer_zero",
+      "outcomes": ["passed"],
+      "observed_seconds": null,
+      "usage_available": false,
+      "expected_win_points": 10,
+      "expected_usage_points": null,
+      "expected_total_points": 10
+    },
+    {
+      "name": "max_daily_cap_60",
+      "outcomes": ["passed", "passed", "passed", "passed"],
+      "observed_seconds": 0,
+      "usage_available": true,
+      "expected_win_points": 30,
+      "expected_usage_points": 30,
+      "expected_total_points": 60
+    }
+  ]
+}

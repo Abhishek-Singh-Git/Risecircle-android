@@ -105,7 +105,9 @@ async def reconcile_day(
         await session.execute(
             text(
                 "UPDATE competition.member_days "
-                "SET win_points = :pts, revision = :rev, updated_at = now() "
+                "SET win_points = :pts, "
+                "    total_points = :pts + COALESCE(usage_points, 0), "
+                "    revision = :rev, updated_at = now() "
                 "WHERE id = :mid"
             ),
             {"pts": new_win_points, "rev": new_rev, "mid": mday_id},

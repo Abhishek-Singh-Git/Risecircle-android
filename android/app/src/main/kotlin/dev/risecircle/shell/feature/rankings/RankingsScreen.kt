@@ -152,19 +152,19 @@ fun RankingsScreen(
                     ) {
                         Column(Modifier.fillMaxWidth().padding(16.dp)) {
                             Text(
-                                text = "Today's scoring (${daily.localDate})",
+                                text = "Today's scoring (${daily.date})",
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.semantics { heading() }
                             )
                             Spacer(Modifier.height(6.dp))
-                            val ratio = (daily.totalPoints.coerceIn(0, 60)) / 60f
+                            val ratio = (daily.total.coerceIn(0, 60)) / 60f
                             LinearProgressIndicator(
                                 progress = { ratio },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .semantics {
                                         progressBarRangeInfo = ProgressBarRangeInfo(
-                                            current = daily.totalPoints.toFloat(),
+                                            current = daily.total.toFloat(),
                                             range = 0f..60f
                                         )
                                     }

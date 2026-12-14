@@ -31,6 +31,7 @@ dev = [
     "ruff==0.17.7",
     "schemathesis==4.35.3",
     "testcontainers==4.15.0",
+    "hypothesis>=6.173.2",
 ]
 
 [tool.uv]

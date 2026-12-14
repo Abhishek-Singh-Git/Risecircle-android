@@ -75,14 +75,15 @@ data class ProgressionDto(
 
 @Serializable
 data class DailyScoreDto(
+    val date: String,
     @SerialName("circle_id") val circleId: String,
-    @SerialName("local_date") val localDate: String,
+    val wins: Int,
     @SerialName("win_points") val winPoints: Int,
     @SerialName("usage_available") val usageAvailable: Boolean,
     @SerialName("usage_points") val usagePoints: Int? = null,
-    @SerialName("total_points") val totalPoints: Int,
-    @SerialName("policy_version") val policyVersion: Int,
-    @SerialName("closed_at") val closedAt: String? = null
+    val total: Int,
+    val version: Int,
+    val provisional: Boolean
 )
 
 @Serializable

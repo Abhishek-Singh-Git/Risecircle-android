@@ -1,0 +1,16 @@
+S61 Verification Evidence - 2026-12-14
+Status: PARTIAL (Backend/DB/Oracle/Hypothesis/Security/EXPLAIN checkpoint PASS; Android emulator drill pending owner Windows run per PO-08)
+
+Implemented:
+- quality/fixtures/scores/canonical_cases.json (10+10+5+180m=40, 4th verified->45, removal->40, missing usage->None, max 60/day)
+- backend/tests/integration/competition/test_competition_invariants.py (Hypothesis property tests + independent oracle verification)
+- quality/e2e/rankings/test_competition_checkpoint.py (live Postgres+Redis+FastAPI replay, XP reversal, EXPLAIN ANALYZE BUFFERS, 403 outsider denial)
+- Fix in backend/app/domains/competition/credits/service.py: reconcile_day now updates total_points = :pts + COALESCE(usage_points, 0)
+- Fix in Android DailyScoreDto & RankingsScreen to match backend DailyScoreView (date, total)
+
+Checks executed locally:
+- pytest tests/integration/competition/test_competition_invariants.py ..\quality\e2e\rankings\test_competition_checkpoint.py -q -> 4 passed in ~9s
+- ruff check & ruff format --check & mypy on credits/service.py and S61 tests -> All checks passed
+
+Pending owner-run verification (PO-08):
+.\android\gradlew.bat -p android --no-daemon --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
