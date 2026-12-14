@@ -1,0 +1,20 @@
+S63 Verification Evidence - 2026-12-14
+Status: PASS (Backend/DB/Inventory/CI/Lint/Mypy)
+
+Decision Gate:
+- docs/decisions/D21.md (APPROVED 2026-12-13)
+
+Implemented:
+- Migration: backend/migrations/versions/s63_001.py (down_revision=s62_001)
+  - infra.retention_runs, infra.purge_receipts with FORCE RLS
+  - SECURITY DEFINER infra.purge_expired_chunk(p_kind, p_cutoff, p_lim) for least-privilege worker retention
+- Lifecycle: backend/app/core/lifecycle/{__init__,schema_v1,inventory,retention}.py
+  - Authoritative RETENTION_INVENTORY covering 100% of installed schema_v1 tables + external/client stores
+  - Fail-closed CI check assert_inventory_covers_metadata (rejects unclassified tables and verifies zero O1-O5 tables)
+  - Bounded chunked purge runner run_retention_sweep (skips open disputes, preserves XP/badges)
+- Jobs: backend/app/jobs/retention/{__init__,processor}.py
+- Runbook: ops/runbooks/retention/README.md
+
+Checks executed locally:
+- pytest tests/integration/lifecycle/test_retention_live.py -q -> 2 passed in 6.37s
+- ruff check & ruff format --check & mypy on S63 files -> All checks passed

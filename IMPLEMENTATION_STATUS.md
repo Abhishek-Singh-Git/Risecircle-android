@@ -83,7 +83,7 @@ Historical evidence only. See [audit report](docs/AUDIT_REPORT.md). The inventor
 | O3 | Present a kind comeback after a lapse | BLOCKED_BY_OPEN_DECISION | none | No (S30, S42, S62) | C3 | Unselected. |
 | O4 | Generate a private round-end recap | BLOCKED_BY_OPEN_DECISION | none | No (S30, S37, S58, S62) | C4 | Unselected. |
 | O5 | Unlock a real-life plan with a helper | BLOCKED_BY_OPEN_DECISION | none | No (S22, S30, S32, S62) | C5 | Unselected. |
-| S63 | Enforce retention across every store | BLOCKED_BY_OPEN_DECISION | none | No (S06, S17, S25, S30, S36, S49, S53, S58, S62) | D21 | No corresponding delivery identified. |
+| S63 | Enforce retention across every store | PRESENT_WITH_RECORDED_EVIDENCE | quality/evidence/S63.txt | Yes (S06, S17, S25, S30, S36, S49, S53, S58, S62) | D21 (APPROVED) | PASS (backend/DB/inventory/CI/lint/mypy: `infra.retention_runs`, `infra.purge_receipts`, `s63_001` `FORCE RLS`, `infra.purge_expired_chunk`, `RETENTION_INVENTORY` + `assert_inventory_covers_metadata`, `run_retention_sweep`, `ops/runbooks/retention/README.md`, `test_retention_live.py`). |
 | S64 | Delete accounts with a recoverable cascade | NOT_STARTED | none | No (S11, S19, S32, S44, S49, S53, S59, S63) | none | No corresponding delivery identified. |
 | S65 | Deliver deletion in the app and on the web | NOT_STARTED | none | No (S13, S19, S20, S64) | none | No corresponding delivery identified. |
 | S66 | Checkpoint · erasure and revocation across domains | NOT_STARTED | none | No (S43, S55, S61, S62, S63, S64, S65) | none | No corresponding delivery identified. |
