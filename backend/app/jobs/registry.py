@@ -8,6 +8,7 @@ from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.challenge_cleanup.processor import challenge_cleanup_effect
 from app.jobs.challenges.processor import challenge_lifecycle_effect
+from app.jobs.credit_rebuild.processor import credit_rebuild_effect
 from app.jobs.disputes.processor import dispute_escalate_effect
 from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
@@ -194,6 +195,13 @@ DOMAINS: dict[str, Domain] = {
         moderation="disputes.moderation",
         jobs=("disputes.case.escalate",),
     ),
+    "competition": Domain(
+        deletion="competition.deletion",
+        retention="competition.retention",
+        authorization="competition.authz",
+        moderation="competition.moderation",
+        jobs=("competition.credits.rebuild",),
+    ),
 }
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
@@ -276,6 +284,7 @@ JOBS: dict[str, Handler] = {
     "media.validation.process": Handler(effect=media_validation_effect),
     "media.purge.sweep": Handler(effect=media_purge_effect),
     "disputes.case.escalate": Handler(effect=dispute_escalate_effect),
+    "competition.credits.rebuild": Handler(effect=credit_rebuild_effect),
 }
 LIFECYCLE: dict[str, Handler] = {}
 PROJECTIONS: dict[str, Handler] = {}

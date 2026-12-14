@@ -1,5 +1,9 @@
 # Changelog
 
+## S56 - 14 December 2026 - PASS (backend/DB/credit-projection/lint/mypy)
+
+Auto-drafted `D18` and `D19` (`docs/decisions/D18.md`, `docs/decisions/D19.md`, pending owner review). Implemented best-three daily win projection (10 verified / 5 unreviewed, max 30/day) and lifetime XP/badge progression (`backend/app/domains/competition/{__init__,schema_v1}.py`, `backend/app/domains/competition/credits/{__init__,service}.py`, `backend/app/domains/challenges/hooks/{__init__,service}.py`, `backend/app/jobs/credit_rebuild/{__init__,processor}.py`, Alembic migration `s56_001` with `FORCE RLS`, and `backend/tests/integration/competition/test_credits_live.py`). Rebuilds counted top-3 under member advisory lock, records idempotent `credit_entries` including negative compensation, and updates `xp_balances` + `badge_grants`. `test_credits_live.py`, `test_registry.py`, `ruff`, and `mypy` (8 files) passed locally. See [S56 evidence](quality/evidence/S56.txt).
+
 ## S55 - 14 December 2026 - PARTIAL (backend/security/E2E checkpoint PASS; Android Gradle/emulator pending owner run)
 
 Added S55 evidence-through-dispute checkpoint (`backend/tests/security/media/test_media_security_matrix.py`, `quality/e2e/challenges/test_evidence_dispute_checkpoint.py`, `ops/runbooks/media/README.md`). Verified end-to-end challenge creation, conditional upload, Pillow sanitization, one-time view stream (`200` -> `410`), first-frame purge (`204`), review settlement, 12h list cleanup, appeal on archived item, admin reversal to `unreviewed_pass`, `restricted_admin` zero access to `media.*`, and Ruff checks. Android emulator/Gradle verification pending owner Windows run per `PO-08`. See [S55 evidence](quality/evidence/S55.txt).

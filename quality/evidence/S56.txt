@@ -1,0 +1,13 @@
+S56 Verification Evidence (14 December 2026)
+Status: PASS (backend, DB, credit projection, lint, typecheck)
+
+Gates:
+- D18 (AUTO-DRAFTED): docs/decisions/D18.md
+- D19 (AUTO-DRAFTED): docs/decisions/D19.md
+
+Checks executed:
+1. pytest tests/jobs/test_registry.py tests/integration/competition/test_credits_live.py -q -> 3 passed (6.42s)
+   - Verified 10+5+5=20, verified 4th pass (10) displacing unreviewed 5 -> 25 (xp_total=25, first_verified_win),
+     and reversal of 4th pass restoring displaced 5 -> 20 with negative compensation entry (xp_delta=-5).
+2. ruff check & ruff format --check -> All checks passed
+3. mypy app/domains/competition app/domains/challenges/hooks app/jobs/credit_rebuild -> Success: no issues found in 8 source files

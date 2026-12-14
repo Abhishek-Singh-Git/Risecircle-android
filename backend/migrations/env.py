@@ -14,6 +14,7 @@ from app.core.outbox.schema_v1 import tables as queue_tables
 from app.core.security.schema_v1 import tables
 from app.domains.circles.membership.schema_v1 import tables as ownership_tables
 from app.domains.circles.schema_v1 import tables as circle_tables
+from app.domains.competition.schema_v1 import tables as competition_tables
 from app.domains.consent.schema_v1 import tables as consent_tables
 from app.domains.devices.schema_v1 import tables as device_tables
 from app.domains.disputes.schema_v1 import tables as disputes_tables
@@ -90,6 +91,8 @@ if "media.media_intents" not in metadata.tables:
     media_tables(metadata)
 if "disputes.disputes" not in metadata.tables:
     disputes_tables(metadata)
+if "competition.member_days" not in metadata.tables:
+    competition_tables(metadata)
 engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:
