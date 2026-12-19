@@ -286,6 +286,10 @@ async def _exercise_live_membership(monkeypatch: pytest.MonkeyPatch) -> None:
                             await cli.get(f"/v1/circles/{cid}/members", headers=winner_hdr)
                         ).status_code == 404
 
+                        await _check_voluntary_exit_after_transfer(
+                            cli, alice_hdr, bob_hdr, str(bob_id)
+                        )
+
                         # Drain worker cleanup events.
                         assert await schedule(worker_db) >= 2
                         handlers = installed()
@@ -306,3 +310,45 @@ async def _exercise_live_membership(monkeypatch: pytest.MonkeyPatch) -> None:
                     await worker_db.engine.dispose()
     finally:
         clear_membership_cleanup_hooks()
+
+
+async def _check_voluntary_exit_after_transfer(
+    cli: AsyncClient, leader: dict[str, str], successor: dict[str, str], successor_id: str
+) -> None:
+    """S20: voluntary departure must revoke access even for the original creator."""
+
+    def command_headers(actor: dict[str, str]) -> dict[str, str]:
+        return {**actor, "Idempotency-Key": str(uuid4())}
+
+    invite = {"name": "Morning Walkers", "password": secrets.token_urlsafe(16)}
+    created = await cli.post(
+        "/v1/circles", headers=command_headers(leader), json={**invite, "capacity": 2}
+    )
+    assert created.status_code == 201
+    circle = f"/v1/circles/{created.json()['id']}"
+    joined = await cli.post("/v1/join-requests", headers=command_headers(successor), json=invite)
+    assert joined.status_code == 201
+    assert (await cli.get(f"{circle}/members", headers=successor)).status_code == 404
+    approved = await cli.post(
+        f"/v1/join-requests/{joined.json()['id']}/decision",
+        headers=command_headers(leader),
+        json={"decision": "accept"},
+    )
+    assert approved.status_code == 200
+    roster = await cli.get(f"{circle}/members", headers=successor)
+    assert roster.status_code == 200 and len(roster.json()["items"]) == 2
+    offered = await cli.post(
+        f"{circle}/transfer", headers=command_headers(leader), json={"successor_id": successor_id}
+    )
+    assert offered.status_code == 201
+    accepted = await cli.post(
+        f"/v1/transfers/{offered.json()['id']}/accept", headers=command_headers(successor)
+    )
+    assert accepted.status_code == 200
+    left = await cli.post(f"{circle}/leave", headers=command_headers(leader))
+    assert left.status_code == 200 and left.json()["status"] == "left"
+    assert (await cli.get(f"{circle}/members", headers=leader)).status_code == 404
+    remaining = await cli.get(f"{circle}/members", headers=successor)
+    assert remaining.status_code == 200
+    (owner,) = remaining.json()["items"]
+    assert owner["principal_id"] == successor_id and owner["role"] == "leader"
