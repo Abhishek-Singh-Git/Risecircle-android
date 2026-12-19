@@ -45,7 +45,29 @@ class CirclesViewModel @Inject constructor(
     private val _ui = MutableStateFlow(CirclesUiState())
     val ui: StateFlow<CirclesUiState> = _ui.asStateFlow()
 
-    private var activeJob: Job? = null
+    private var detailRead: Job? = null
+    private var detailPaused = false
+
+    // Claim the action before dispatch. A second tap must not cancel a submitted write.
+    private fun beginAction(): Boolean {
+        if (_ui.value.busy) return false
+        _ui.update { it.copy(busy = true, error = null, conflictReloadNeeded = false) }
+        return true
+    }
+
+    private fun CirclesUiState.withoutDetail() = copy(
+        activeCircle = null,
+        members = emptyList(),
+        circleRequests = emptyList(),
+        rotateSecretInput = ""
+    )
+
+    fun pauseDetail() {
+        detailPaused = true
+        val reading = detailRead?.isActive == true
+        detailRead?.cancel()
+        _ui.update { it.withoutDetail().copy(busy = it.busy && !reading) }
+    }
 
     fun updateCreateName(value: String) = _ui.update { it.copy(createName = value, error = null) }
     fun updateCreateCapacity(value: Int) =
@@ -59,23 +81,29 @@ class CirclesViewModel @Inject constructor(
     fun consumeMembershipLost() = _ui.update { it.copy(membershipLost = false) }
 
     fun refreshHub() {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null, conflictReloadNeeded = false) }
+        if (!_ui.value.busy) loadHub()
+    }
+
+    private fun loadHub() {
+        _ui.update { it.copy(busy = true, error = null, conflictReloadNeeded = false) }
+        viewModelScope.launch {
             val cRes = repository.listCircles()
             val jRes = repository.listMyJoinRequests()
             val tRes = repository.listMyTransfers()
             _ui.update { prev ->
                 prev.copy(
-                    circles = (cRes as? Outcome.Received)?.value?.items ?: prev.circles,
-                    myJoinRequests = (jRes as? Outcome.Received)?.value?.items ?: prev.myJoinRequests,
-                    myTransfers = (tRes as? Outcome.Received)?.value?.items ?: prev.myTransfers,
+                    circles = (cRes as? Outcome.Received)?.value?.items ?: emptyList(),
+                    myJoinRequests = (jRes as? Outcome.Received)?.value?.items ?: emptyList(),
+                    myTransfers = (tRes as? Outcome.Received)?.value?.items ?: emptyList(),
                     busy = false,
+                    conflictReloadNeeded = cRes !is Outcome.Received ||
+                        jRes !is Outcome.Received || tRes !is Outcome.Received,
                     error = when {
                         cRes is Outcome.Unavailable || cRes is Outcome.Unknown ||
                             jRes is Outcome.Unavailable || jRes is Outcome.Unknown ||
                             tRes is Outcome.Unavailable || tRes is Outcome.Unknown ->
-                            "Offline. Showing last known circle state."
+                            "Some circle data could not be refreshed."
+                        jRes is Outcome.Denied || tRes is Outcome.Denied -> "Could not refresh pending actions."
                         cRes is Outcome.Denied -> "Unable to refresh circles (${cRes.problem.name})."
                         else -> null
                     }
@@ -85,25 +113,28 @@ class CirclesViewModel @Inject constructor(
     }
 
     fun createCircle() {
+        if (!beginAction()) return
         val current = _ui.value
         val secret = current.createSecret
         // Clear transient secret immediately on submit.
         _ui.update { it.copy(createSecret = "", busy = true, error = null, notice = null) }
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
+        viewModelScope.launch {
             when (val res = repository.createCircle(current.createName, current.createCapacity, secret)) {
                 is Outcome.Received -> {
                     _ui.update {
                         it.copy(
                             createName = "",
-                            notice = "Circle '${res.value.name}' created.",
-                            busy = false
+                            notice = "Circle '${res.value.name}' created."
                         )
                     }
-                    refreshHub()
+                    loadHub()
                 }
                 is Outcome.Denied -> _ui.update {
-                    it.copy(busy = false, error = "Could not create circle (${res.problem.name}).")
+                    it.copy(
+                        busy = false,
+                        conflictReloadNeeded = res.status == 409,
+                        error = "Could not create circle (${res.problem.name})."
+                    )
                 }
                 is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
@@ -113,26 +144,26 @@ class CirclesViewModel @Inject constructor(
     }
 
     fun requestJoin() {
+        if (!beginAction()) return
         val current = _ui.value
         val secret = current.joinSecret
         // Clear transient secret immediately on submit.
         _ui.update { it.copy(joinSecret = "", busy = true, error = null, notice = null) }
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
+        viewModelScope.launch {
             when (val res = repository.requestJoin(current.joinName, secret)) {
                 is Outcome.Received -> {
                     _ui.update {
                         it.copy(
                             joinName = "",
-                            notice = "Join request submitted.",
-                            busy = false
+                            notice = "Join request submitted."
                         )
                     }
-                    refreshHub()
+                    loadHub()
                 }
                 is Outcome.Denied -> _ui.update {
                     it.copy(
                         busy = false,
+                        conflictReloadNeeded = res.status == 409,
                         error = if (res.status == 401) {
                             "Check the circle name and invitation secret."
                         } else {
@@ -148,13 +179,16 @@ class CirclesViewModel @Inject constructor(
     }
 
     fun withdrawJoinRequest(requestId: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null) }
+        if (!beginAction()) return
+        viewModelScope.launch {
             when (val res = repository.withdrawJoinRequest(requestId)) {
-                is Outcome.Received -> refreshHub()
+                is Outcome.Received -> loadHub()
                 is Outcome.Denied -> _ui.update {
-                    it.copy(busy = false, error = "Could not withdraw (${res.problem.name}).")
+                    it.copy(
+                        busy = false,
+                        conflictReloadNeeded = res.status == 409,
+                        error = "Could not withdraw (${res.problem.name})."
+                    )
                 }
                 is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
                     it.copy(busy = false, error = "Offline. Retry when connected.")
@@ -164,13 +198,12 @@ class CirclesViewModel @Inject constructor(
     }
 
     fun acceptTransfer(offerId: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null, conflictReloadNeeded = false) }
+        if (!beginAction()) return
+        viewModelScope.launch {
             when (val res = repository.acceptTransfer(offerId)) {
                 is Outcome.Received -> {
                     _ui.update { it.copy(notice = "Leadership transfer accepted.") }
-                    refreshHub()
+                    loadHub()
                 }
                 is Outcome.Denied -> _ui.update {
                     it.copy(
@@ -187,73 +220,76 @@ class CirclesViewModel @Inject constructor(
     }
 
     fun openCircle(circleId: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update {
-                it.copy(busy = true, error = null, conflictReloadNeeded = false, membershipLost = false)
-            }
-            val cRes = repository.getCircle(circleId)
-            if (cRes is Outcome.Denied && (cRes.status == 404 || cRes.status == 403)) {
-                _ui.update {
-                    it.copy(
-                        activeCircle = null,
-                        members = emptyList(),
-                        circleRequests = emptyList(),
-                        busy = false,
-                        membershipLost = true
-                    )
-                }
+        detailPaused = false
+        if (_ui.value.membershipLost || (_ui.value.busy && detailRead?.isActive != true)) return
+        loadDetail(circleId)
+    }
+
+    private fun loadDetail(circleId: String) {
+        detailRead?.cancel()
+        _ui.update {
+            it.withoutDetail().copy(busy = !detailPaused, error = null, conflictReloadNeeded = false)
+        }
+        if (detailPaused) return
+        detailRead = viewModelScope.launch {
+            val detail = repository.getCircle(circleId)
+            if (detail !is Outcome.Received || detail.value.id != circleId) {
+                failDetail(detail, membershipCheck = true)
                 return@launch
             }
-            val circle = (cRes as? Outcome.Received)?.value
-            val mRes = repository.listMembers(circleId)
-            val rRes = if (circle?.role == "leader") repository.listCircleRequests(circleId) else null
-            _ui.update { prev ->
-                prev.copy(
-                    activeCircle = circle ?: prev.activeCircle,
-                    members = (mRes as? Outcome.Received)?.value?.items ?: emptyList(),
-                    circleRequests = (rRes as? Outcome.Received)?.value?.items ?: emptyList(),
-                    busy = false,
-                    error = if (
-                        cRes is Outcome.Unavailable || cRes is Outcome.Unknown ||
-                        mRes is Outcome.Unavailable || mRes is Outcome.Unknown
-                    ) {
-                        "Offline. Showing cached circle details."
-                    } else null
-                )
+            val circle = detail.value
+            val roster = repository.listMembers(circleId)
+            if (roster !is Outcome.Received) {
+                failDetail(roster, membershipCheck = true)
+                return@launch
+            }
+            val requests = if (circle.role == "leader") {
+                val result = repository.listCircleRequests(circleId)
+                if (result !is Outcome.Received) {
+                    // A leader can be demoted between the detail and moderation reads.
+                    failDetail(result)
+                    return@launch
+                }
+                result.value.items
+            } else emptyList()
+            _ui.update {
+                it.copy(activeCircle = circle, members = roster.value.items, circleRequests = requests, busy = false)
             }
         }
     }
 
+    private fun failDetail(result: Outcome<*>, membershipCheck: Boolean = false, message: String? = null) {
+        val status = (result as? Outcome.Denied)?.status
+        val lost = status == 401 || (membershipCheck && (status == 403 || status == 404))
+        _ui.update {
+            it.withoutDetail().copy(
+                busy = false,
+                membershipLost = lost,
+                conflictReloadNeeded = !lost,
+                error = if (lost) null else message ?: when (status) {
+                    409 -> "Circle state changed. Reload to sync."
+                    null -> "Could not confirm the result. Reload before retrying."
+                    else -> "Could not verify circle access. Reload to try again."
+                }
+            )
+        }
+    }
+
     fun decideRequest(circleId: String, requestId: String, decision: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null, conflictReloadNeeded = false) }
+        if (!beginAction()) return
+        viewModelScope.launch {
             when (val res = repository.decideJoinRequest(requestId, decision)) {
-                is Outcome.Received -> openCircle(circleId)
-                is Outcome.Denied -> _ui.update {
-                    it.copy(
-                        busy = false,
-                        conflictReloadNeeded = res.status == 409,
-                        error = if (res.status == 409) {
-                            "Circle state changed (capacity full or request expired). Reload to sync."
-                        } else {
-                            "Decision failed (${res.problem.name})."
-                        }
-                    )
-                }
-                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
-                }
+                is Outcome.Received -> loadDetail(circleId)
+                else -> failDetail(res)
             }
         }
     }
 
     fun rotateSecret(circleId: String) {
+        if (!beginAction()) return
         val secret = _ui.value.rotateSecretInput
         _ui.update { it.copy(rotateSecretInput = "", busy = true, error = null) }
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
+        viewModelScope.launch {
             when (val res = repository.rotateSecret(circleId, secret)) {
                 is Outcome.Received -> {
                     _ui.update {
@@ -261,112 +297,59 @@ class CirclesViewModel @Inject constructor(
                             notice = "Invitation secret rotated (gen ${res.value.inviteGeneration})."
                         )
                     }
-                    openCircle(circleId)
+                    loadDetail(circleId)
                 }
-                is Outcome.Denied -> _ui.update {
-                    it.copy(busy = false, error = "Rotation failed (${res.problem.name}).")
-                }
-                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
-                }
+                else -> failDetail(res)
             }
         }
     }
 
     fun removeMember(circleId: String, memberId: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null) }
+        if (!beginAction()) return
+        viewModelScope.launch {
             when (val res = repository.removeMember(circleId, memberId)) {
-                is Outcome.Received -> openCircle(circleId)
-                is Outcome.Denied -> _ui.update {
-                    it.copy(
-                        busy = false,
-                        conflictReloadNeeded = res.status == 409,
-                        error = "Remove failed (${res.problem.name})."
-                    )
-                }
-                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
-                }
+                is Outcome.Received -> loadDetail(circleId)
+                else -> failDetail(res)
             }
         }
     }
 
     fun offerTransfer(circleId: String, successorId: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null) }
+        if (!beginAction()) return
+        viewModelScope.launch {
             when (val res = repository.offerTransfer(circleId, successorId)) {
                 is Outcome.Received -> {
-                    _ui.update { it.copy(busy = false, notice = "Leadership transfer offer sent.") }
-                    openCircle(circleId)
+                    _ui.update { it.copy(notice = "Leadership transfer offer sent.") }
+                    loadDetail(circleId)
                 }
-                is Outcome.Denied -> _ui.update {
-                    it.copy(
-                        busy = false,
-                        conflictReloadNeeded = res.status == 409,
-                        error = "Transfer offer failed (${res.problem.name})."
-                    )
-                }
-                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
-                }
+                else -> failDetail(res)
             }
         }
     }
 
     fun leaveCircle(circleId: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null) }
+        if (!beginAction()) return
+        viewModelScope.launch {
             when (val res = repository.leaveCircle(circleId)) {
                 is Outcome.Received -> _ui.update {
-                    it.copy(
-                        activeCircle = null,
-                        members = emptyList(),
-                        circleRequests = emptyList(),
-                        busy = false,
-                        membershipLost = true
-                    )
+                    it.withoutDetail().copy(busy = false, membershipLost = true)
                 }
-                is Outcome.Denied -> _ui.update {
-                    it.copy(
-                        busy = false,
-                        error = if (res.status == 409) {
-                            "Transfer leadership or disband before leaving."
-                        } else {
-                            "Leave failed (${res.problem.name})."
-                        }
-                    )
-                }
-                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
-                }
+                is Outcome.Denied -> failDetail(
+                    res, message = if (res.status == 409) "Transfer leadership or disband before leaving." else null
+                )
+                is Outcome.Unavailable, Outcome.Unknown -> failDetail(res)
             }
         }
     }
 
     fun disbandCircle(circleId: String) {
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
-            _ui.update { it.copy(busy = true, error = null) }
+        if (!beginAction()) return
+        viewModelScope.launch {
             when (val res = repository.disbandCircle(circleId)) {
                 is Outcome.Received -> _ui.update {
-                    it.copy(
-                        activeCircle = null,
-                        members = emptyList(),
-                        circleRequests = emptyList(),
-                        busy = false,
-                        membershipLost = true
-                    )
+                    it.withoutDetail().copy(busy = false, membershipLost = true)
                 }
-                is Outcome.Denied -> _ui.update {
-                    it.copy(busy = false, error = "Disband failed (${res.problem.name}).")
-                }
-                is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
-                }
+                else -> failDetail(res)
             }
         }
     }

@@ -256,6 +256,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             state = cUi,
             safetyState = sUi,
             onLoad = circlesModel::openCircle,
+            onPauseDetail = circlesModel::pauseDetail,
             onDecideRequest = circlesModel::decideRequest,
             onRotateInput = circlesModel::updateRotateSecret,
             onRotateSubmit = circlesModel::rotateSecret,

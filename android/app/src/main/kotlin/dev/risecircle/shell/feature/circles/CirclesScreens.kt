@@ -6,10 +6,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.risecircle.shell.core.ui.PrimaryAction
 import dev.risecircle.shell.feature.safety.ReportDialog
 import dev.risecircle.shell.feature.safety.SafetyUiState
@@ -31,7 +35,7 @@ fun CirclesHubScreen(
     onOpenBlocked: () -> Unit,
     onBack: () -> Unit
 ) {
-    LaunchedEffect(Unit) { onRefresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefresh() }
 
     Scaffold { padding ->
         LazyColumn(
@@ -58,6 +62,9 @@ fun CirclesHubScreen(
                 item { Text(msg, color = MaterialTheme.colorScheme.primary) }
             }
 
+            if (state.conflictReloadNeeded && !state.busy) {
+                item { PrimaryAction("Reload circles", onRefresh) }
+            }
             if (state.myTransfers.isNotEmpty()) {
                 item {
                     Text(
@@ -71,6 +78,7 @@ fun CirclesHubScreen(
                         Text("Circle ${offer.circleId}", style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(6.dp))
                         Button(
+                            enabled = !state.busy,
                             onClick = { onAcceptTransfer(offer.id) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
@@ -93,6 +101,7 @@ fun CirclesHubScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Circle ${req.circleId.take(8)} (${req.status})")
                         TextButton(
+                            enabled = !state.busy,
                             onClick = { onWithdrawRequest(req.id) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
@@ -158,7 +167,12 @@ fun CirclesHubScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                PrimaryAction("Create circle", onCreateSubmit)
+                Button(
+                    onClick = onCreateSubmit,
+                    enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = MaterialTheme.shapes.medium
+                ) { Text("Create circle") }
             }
 
             item {
@@ -171,7 +185,7 @@ fun CirclesHubScreen(
                     value = state.joinName,
                     onValueChange = onJoinName,
                     label = { Text("Circle name") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("joinName")
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -179,10 +193,11 @@ fun CirclesHubScreen(
                     onValueChange = onJoinSecret,
                     label = { Text("Invitation secret") },
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("joinSecret")
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
+                    enabled = !state.busy,
                     onClick = onJoinSubmit,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
@@ -225,15 +240,20 @@ fun CircleDetailScreen(
     onReport: (String, String, String) -> Unit,
     onBlock: (String) -> Unit,
     onOpenRankings: () -> Unit = {},
+    onPauseDetail: () -> Unit = {},
     onBack: () -> Unit
 ) {
-    LaunchedEffect(circleId) { onLoad(circleId) }
+    LifecycleResumeEffect(circleId) {
+        onLoad(circleId)
+        onPauseOrDispose { onPauseDetail() }
+    }
     LaunchedEffect(state.membershipLost) {
         if (state.membershipLost) onBack()
     }
 
-    var reportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var confirmAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    val circle = state.activeCircle?.takeIf { it.id == circleId && !state.membershipLost }
+    var reportTarget by remember(circle) { mutableStateOf<Pair<String, String>?>(null) }
+    var confirmAction by remember(circle) { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
     reportTarget?.let { (kind, targetId) ->
         ReportDialog(
@@ -252,7 +272,7 @@ fun CircleDetailScreen(
             title = { Text(title) },
             text = { Text("This action cannot be undone.") },
             confirmButton = {
-                Button(onClick = {
+                Button(enabled = !state.busy, onClick = {
                     confirmAction = null
                     action()
                 }) { Text("Confirm") }
@@ -263,7 +283,6 @@ fun CircleDetailScreen(
         )
     }
 
-    val circle = state.activeCircle
     val isFull = circle != null && circle.memberCount >= circle.capacity
 
     Scaffold { padding ->
@@ -294,7 +313,7 @@ fun CircleDetailScreen(
             if (state.busy) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
-            if (state.conflictReloadNeeded) {
+            if (state.conflictReloadNeeded && !state.busy) {
                 item {
                     PrimaryAction("Reload circle state") { onLoad(circleId) }
                 }
@@ -320,12 +339,13 @@ fun CircleDetailScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { onDecideRequest(circleId, req.id, "accept") },
-                                enabled = !isFull,
+                                enabled = !isFull && !state.busy,
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(if (isFull) "Full" else "Accept")
                             }
                             OutlinedButton(
+                                enabled = !state.busy,
                                 onClick = { onDecideRequest(circleId, req.id, "reject") },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
@@ -343,7 +363,9 @@ fun CircleDetailScreen(
                     modifier = Modifier.semantics { heading() }
                 )
             }
-            val visibleMembers = state.members.filterNot { it.principalId in safetyState.hiddenTargets }
+            val visibleMembers = if (circle == null) emptyList() else {
+                state.members.filterNot { it.principalId in safetyState.hiddenTargets }
+            }
             items(visibleMembers, key = { it.principalId }) { member ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text("${member.displayName} (${member.role})", style = MaterialTheme.typography.bodyMedium)
