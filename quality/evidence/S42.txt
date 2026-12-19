@@ -1,5 +1,9 @@
 S42 - Offer voluntary breathing and focus recovery
-Status: PARTIAL (Android recovery models, store, monotonic controller, Compose screen, navigation route, and JVM unit tests implemented; Gradle/emulator verification pending owner Windows run per PO-08)
+Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+2026-12-16 | Evidence still needed: RecoveryTest passed (1). D13 review, process restoration and screen-reader drill remain.
+
+Original record (historical commands and pending items superseded above):
+Original status: PARTIAL (Android recovery models, store, monotonic controller, Compose screen, navigation route, and JVM unit tests implemented; Gradle/emulator verification pending owner Windows run per PO-08)
 Date: 2026-12-14
 Decision Gate: D13 (AUTO_DRAFTED in docs/decisions/D13.md, pending owner review)
 

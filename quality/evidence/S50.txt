@@ -1,5 +1,9 @@
 S50 Verification Evidence (14 December 2026)
-Status: PARTIAL (Android Gradle/emulator verification pending owner Windows run per PO-08)
+Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+2026-12-16 | Evidence still needed: ProofViewModelTest passed. Run ProofJourneyTest and verify rotation, interruption, cache and player disposal on device.
+
+Original record (historical commands and pending items superseded above):
+Original status: PARTIAL (Android Gradle/emulator verification pending owner Windows run per PO-08)
 
 Implemented:
 - android/app/src/main/kotlin/dev/risecircle/shell/core/network/upload/ProofUploadClient.kt

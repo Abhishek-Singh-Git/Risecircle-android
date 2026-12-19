@@ -1,5 +1,9 @@
 S41 - Connect the support journey on Android
-Status: PARTIAL (Android Compose screen, ViewModel, navigation route, and Compose instrumentation test implemented; Gradle/emulator verification pending owner Windows run per PO-08)
+Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+2026-12-16 | Evidence still needed: Run SupportJourneyTest and verify persona, revoked grant and background behavior.
+
+Original record (historical commands and pending items superseded above):
+Original status: PARTIAL (Android Compose screen, ViewModel, navigation route, and Compose instrumentation test implemented; Gradle/emulator verification pending owner Windows run per PO-08)
 Date: 2026-12-14
 
 Implemented Artifacts:

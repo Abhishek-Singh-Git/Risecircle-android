@@ -1,6 +1,17 @@
 S20 — Complete circle management on Android
 Date: 2026-12-14
-Status: PARTIAL (implementation complete; Android/Gradle/emulator verification pending owner Windows run per PO-08)
+Status: PARTIAL | Owner run on JDK 17.0.20.1 passed debug assembly and all 5 CirclesViewModelTest cases. Lint passed (0 errors, 41 warnings). API 37 CirclesUiTest PASS (5/5, no failures, errors or skips). Remaining checks: two-user join, approval, transfer and leave, denied deep link and TalkBack.
+2026-12-17 | Owner reran :app:connectedDebugAndroidTest filtered to dev.risecircle.shell.CirclesUiTest on RiseCircle_S20_37 after emulator restart. BUILD SUCCESSFUL in 2m 13s. Connected XML confirms all five cases passed, covering hub and join inputs, leader approval, full capacity, member permissions and roster removal on lost access. These are Compose fixtures.
+2026-12-17 | Post-fix owner run (1m 4s): app-debug.apk built. The device report records 0 tests. Android system_server crashed, and cmd package path android reproduced Broken pipe (32) independently. Retain PARTIAL until device checks complete.
+2026-12-17 | Reviewed owner run (5m 43s) on RiseCircle_S20_37. InstrumentationActivityInvoker could not resolve androidx.activity.ComponentActivity. Verified the new debug manifest XML and host class in AndroidX Activity 1.13.0. This was the pre-fix device run. Two-user flow, denied deep link and TalkBack still need evidence.
+2026-12-16 | Roster invalidation, resume refresh, double-tap prevention and conflict recovery.
+Static check: matched 16 method/path pairs and 19 DTO field sets to the circle and membership routers and wire definitions.
+Added five CirclesViewModelTest cases using MockWebServer. Expanded CirclesUiTest to five cases including join input, role controls, capacity and lost access. The JVM report (TEST-dev.risecircle.shell.CirclesViewModelTest.xml) records 5 tests in 2.139s with zero failures, errors or skips.
+2026-12-16 | Owner Gradle run stopped after 6m 15s at :app:connectedDebugAndroidTest with No connected devices. Lint analysis ran, but no final report was found.
+The denied circle test checks the repository path, not an external link. The Compose fixtures do not establish a live transfer/leave flow.
+
+Original record (historical commands and pending items superseded above):
+Original status: PARTIAL (implementation complete; Android/Gradle/emulator verification pending owner Windows run per PO-08)
 
 Backend & script checks (`.\.venv\Scripts\python.exe scripts/verify --backend-only`):
 - PASS Ruff lint, Ruff format, mypy strict (including `scripts/android_verify.py`)
