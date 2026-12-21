@@ -168,7 +168,7 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         Column(
             "asset_id",
             UUID(as_uuid=True),
-            ForeignKey("media.media_assets.id", ondelete="RESTRICT"),
+            ForeignKey("media.media_assets.id", ondelete="CASCADE"),
             nullable=False,
             unique=True,
         ),

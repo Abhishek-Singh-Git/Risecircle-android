@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.runtime import Database
@@ -117,22 +118,28 @@ async def login(
     raw_refresh = generate_refresh_token()
     digest = refresh_digest(raw_refresh)
 
-    async with db.transaction() as session:
-        await session.execute(
-            text(
-                "SELECT session_id, family_id, expires_at "
-                "FROM sessions.issue_session("
-                ":p_principal, :p_session_id, :p_family_id, :p_token_id, :p_digest, :p_device_id)"
-            ),
-            {
-                "p_principal": row.principal_id,
-                "p_session_id": session_id,
-                "p_family_id": family_id,
-                "p_token_id": token_id,
-                "p_digest": digest,
-                "p_device_id": payload.device_id,
-            },
-        )
+    try:
+        async with db.transaction() as session:
+            await session.execute(
+                text(
+                    "SELECT session_id, family_id, expires_at "
+                    "FROM sessions.issue_session("
+                    ":p_principal, :p_session_id, :p_family_id, :p_token_id, "
+                    ":p_digest, :p_device_id)"
+                ),
+                {
+                    "p_principal": row.principal_id,
+                    "p_session_id": session_id,
+                    "p_family_id": family_id,
+                    "p_token_id": token_id,
+                    "p_digest": digest,
+                    "p_device_id": payload.device_id,
+                },
+            )
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "22023":
+            raise HTTPException(401) from None
+        raise
 
     access_token, expires_in = keys.issue_access(row.principal_id, session_id)
     return SessionTokensResponse(

@@ -55,8 +55,21 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint("ck_member_days_total_points", "member_days", schema="competition")
-    op.drop_constraint("ck_member_days_usage_points", "member_days", schema="competition")
+    # Alembic naming_convention["ck"] double-prefixes names starting with ck_member_days_ on create.
+    op.execute(
+        "ALTER TABLE competition.member_days "
+        "DROP CONSTRAINT IF EXISTS ck_member_days_ck_member_days_total_points"
+    )
+    op.execute(
+        "ALTER TABLE competition.member_days "
+        "DROP CONSTRAINT IF EXISTS ck_member_days_ck_member_days_usage_points"
+    )
+    op.execute(
+        "ALTER TABLE competition.member_days DROP CONSTRAINT IF EXISTS ck_member_days_total_points"
+    )
+    op.execute(
+        "ALTER TABLE competition.member_days DROP CONSTRAINT IF EXISTS ck_member_days_usage_points"
+    )
     for col in (
         "closed_at",
         "policy_version",

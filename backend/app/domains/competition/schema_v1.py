@@ -225,8 +225,8 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         Column(
             "created_by",
             UUID(as_uuid=True),
-            ForeignKey("identity.principals.id", ondelete="CASCADE"),
-            nullable=False,
+            ForeignKey("identity.principals.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         CheckConstraint("format IN ('pair', 'team')", name="ck_teams_format"),

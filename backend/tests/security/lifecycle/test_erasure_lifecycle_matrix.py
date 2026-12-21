@@ -62,21 +62,7 @@ from app.main import create_app
 
 ROOT = Path(__file__).resolve().parents[4]
 _SYSTEM_SCHEMAS = ("pg_catalog", "information_schema", "pg_toast")
-_NON_DOMAIN_TABLES = frozenset(
-    {
-        "public.alembic_version",
-        "infra.outbox_events",
-        "infra.mutation_keys",
-        "infra.handler_receipts",
-        "admin.admin_principals",
-        "admin.admin_sessions",
-        "admin.admin_audit_events",
-        "admin.case_access_audits",
-        "admin.case_assignments",
-        "admin.oidc_auth_states",
-        "admin.role_bindings",
-    }
-)
+_NON_DOMAIN_TABLES = frozenset({"public.alembic_version"})
 
 
 def _rsa_pem_pair() -> tuple[str, str]:
@@ -710,36 +696,25 @@ async def _exercise_lifecycle_matrix(monkeypatch: pytest.MonkeyPatch) -> None:
                 req_other=req_other,
             )
 
-            # Partial cascade crash/resume idempotency (run on doer_id after removing att_media
-            # submission ONLY? Wait: do NOT hide real bugs — test attached submission RESTRICT
-            # behavior explicitly FIRST!)
-            with pytest.raises(DBAPIError) as restrict_exc:
-                async with worker_db.transaction() as session:
-                    await session.execute(
-                        text("SELECT set_config('rise.scope', 'worker:erasure', true)")
-                    )
-                    await session.execute(
-                        text("SELECT erasure.run_cascade_step(:pid, 'media_disputes.scrub')"),
-                        {"pid": stranger_id},
-                    )
-            assert (
-                "restrict" in str(restrict_exc.value).lower()
-                or "foreign key" in str(restrict_exc.value).lower()
-            ), f"unexpected error: {restrict_exc.value}"
-
-            # Now test partial cascade crash/resume on doer_id by first detaching submission
-            # for the crash/resume probe, OR testing if doer_id itself hits RESTRICT:
-            with pytest.raises(DBAPIError):
-                async with worker_db.transaction() as session:
-                    await execute_erasure_cascade(session, request_id=req_id, now=now)
-
-            # Detach test submission (as superuser so FORCE RLS cannot skip the row) so we can
-            # also prove crash/resume idempotency across all 7 handlers once RESTRICT is cleared.
+            # Verify s66_001 fix: media_disputes.scrub removes attached submissions referencing
+            # the erased user's media assets instead of failing with ON DELETE RESTRICT.
+            async with worker_db.transaction() as session:
+                await session.execute(
+                    text("SELECT set_config('rise.scope', 'worker:erasure', true)")
+                )
+                await session.execute(
+                    text("SELECT erasure.run_cascade_step(:pid, 'media_disputes.scrub')"),
+                    {"pid": stranger_id},
+                )
             with _connect_admin(pg_port, secret) as admin:
-                deleted = admin.execute(
-                    "DELETE FROM challenges.submissions WHERE attempt_id = %s", (att_media,)
-                ).rowcount
-                assert deleted == 1
+                assert admin.execute(
+                    "SELECT count(*) FROM challenges.submissions WHERE attempt_id = %s",
+                    (att_attached,),
+                ).fetchone() == (0,)
+                assert admin.execute(
+                    "SELECT count(*) FROM challenges.submissions WHERE attempt_id = %s",
+                    (att_media,),
+                ).fetchone() == (1,)
 
             # Partial cascade crash/resume: first 3 handlers committed, worker dies before step 4
             async with worker_db.transaction() as session:
@@ -861,11 +836,11 @@ def _check_live_tables_and_fks(admin: psycopg.Connection[Any]) -> None:
         assert src_table in RETENTION_INVENTORY, (
             f"FK dependent of identity.principals missing from RETENTION_INVENTORY: {src_table}"
         )
-    # Confirm known RESTRICT FK on challenges.submissions -> media.media_assets
+    # Confirm s66_001 CASCADE FK on challenges.submissions -> media.media_assets
     sub_asset_fks = [
         r for r in fk_rows if r[0] == "challenges.submissions" and r[2] == "media.media_assets"
     ]
-    assert sub_asset_fks and sub_asset_fks[0][3] == "r"
+    assert sub_asset_fks and sub_asset_fks[0][3] == "c"
 
 
 def _check_force_rls_and_grants(admin: psycopg.Connection[Any]) -> None:

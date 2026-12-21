@@ -1,32 +1,47 @@
 S66 - Checkpoint · erasure and revocation across domains
 Date: 2026-12-21
-Status: PARTIAL / BLOCKED_BY_PRODUCT_BUGS | New privacy security/E2E suites and runbook delivered and verified (`#15`, `#16`); `test_privacy_erasure_checkpoint.py` honestly fails reproducing 6 real backend product/wiring bugs (DO NOT mark PASS).
+Status: PASS | All 6 S66 product/wiring bugs resolved in `s66_001.py`, SQLAlchemy `schema_v1.py` sync, `credits/service.py`, `sessions/service.py`, `inventory.py`, and `erasure/service.py`; owner-run Docker verification is GREEN.
 UI/UX — deferred to future GUI/frontend phase: Android local-storage/Room/vault/WorkManager/notification-tray/cache inspection after account switch and real-device tombstone refresh drills.
 
-Delivered artifacts (`#15`, verified `#16`):
+Delivered artifacts:
+- `backend/migrations/versions/s66_001.py` (`down_revision = "s65_001"`)
+- `backend/app/domains/challenges/schema_v1.py` (synced `submissions.asset_id` FK `ondelete="CASCADE"`)
+- `backend/app/domains/competition/schema_v1.py` (synced `teams.created_by` `nullable=True`, `ondelete="SET NULL"`)
+- `backend/app/domains/competition/credits/service.py` (active-principal guard via `competition.is_principal_active`)
+- `backend/app/domains/sessions/service.py` (maps `ERRCODE 22023` on concurrent login to HTTP `401`)
+- `backend/app/core/lifecycle/inventory.py` (added 10 missing `infra.*` and `admin.*` tables)
+- `backend/app/domains/erasure/service.py` (optional `storage: StoragePort | None = None` hard media delete)
+- `backend/tests/integration/db/test_database.py` (head assertion updated `["s44_001"]` -> `["s66_001"]`)
 - `backend/tests/security/lifecycle/__init__.py`
 - `backend/tests/security/lifecycle/test_erasure_lifecycle_matrix.py`
 - `quality/e2e/privacy/__init__.py`
 - `quality/e2e/privacy/test_privacy_erasure_checkpoint.py`
 - `ops/runbooks/privacy/README.md`
 
-Verified results (2026-12-21, `#15` and independent `@verifier` `#16`):
-- `ruff check`: `All checks passed!` (exit 0)
-- `ruff format --check`: `4 files already formatted` (`#15`); `9 files already formatted` across combined `#16` batch (exit 0)
-- `mypy --strict`: `Success: no issues found in 4 source files` (`#15`); `9 source files` across combined `#16` batch (exit 0)
-- `pytest -p no:cacheprovider -v tests/security/lifecycle/test_erasure_lifecycle_matrix.py` (`#15` `task-216`): **2 passed in 20.15s** (`test_inventory_metadata_zero_optional_tables` PASSED, `test_erasure_lifecycle_matrix_live` PASSED; zero O1–O5 tables, `FORCE RLS` & zero `PUBLIC` EXECUTE on 12 `SECURITY DEFINER` funcs, live soft-delete filters, hard media purge independent of 180d retention, retention sweep XP/dispute preservation & idempotency, role isolation, explicit proof of attached-submission `RESTRICT` FK block, mid-cascade crash/rollback/resume idempotency -> 7 completed tasks, 1 journal row, `tombstone`).
-- `pytest -p no:cacheprovider -v ../quality/e2e/privacy/test_privacy_erasure_checkpoint.py` (`#15` `task-178` `27.31s` batch; `#16` `task-103` combined 6-test batch `1 failed, 5 passed in 57.77s`): **1 failed** (`test_privacy_erasure_checkpoint_live`). Steps 1–7 executed end-to-end (leader blocker `409` -> transfer + disband, post-acceptance `401` on old JWT/refresh/login/sync/members/media view, receipt header `no-store` + legacy route + bad/missing `404`, public web `/delete-account` OTP -> confirm -> grant replay `401`, outbox chat delivery -> `0` inbox items, 25 scrubbed table zero-checks, helper peer preserved, zero canary PII/raw receipt token in `erasure.*`/`infra.*`/receipts, email re-registration `202` new `principal_id != doer_id`).
+Owner-run verification results (2026-12-21, Docker, `backend/` folder):
+- Command:
+  `$env:PYTHONPATH = "."`
+  `.\.venv\Scripts\pytest.exe -p no:cacheprovider ../quality/e2e/privacy/test_privacy_erasure_checkpoint.py -v --tb=short`
+  Result: **PASSED — 1 passed in 11.87s** (`test_privacy_erasure_checkpoint_live`)
+- Command:
+  `.\.venv\Scripts\pytest.exe -p no:cacheprovider tests/integration/erasure/test_erasure_live.py tests/integration/erasure/test_web_deletion_live.py tests/security/lifecycle/test_erasure_lifecycle_matrix.py -v --tb=short`
+  Result: **4 passed in 23.51s** (`test_erasure_cascade_live`, `test_web_deletion_and_header_status_live`, `test_inventory_metadata_zero_optional_tables`, `test_erasure_lifecycle_matrix_live`)
 
-Real product & wiring bugs surfaced (do NOT mark S66 PASS until resolved and re-verified):
-1. Attached proof submission blocks erasure cascade (`IntegrityError`): `challenges.submissions.asset_id` -> `media.media_assets.id` is `ON DELETE RESTRICT` (`backend/migrations/versions/s48_001.py:27`); `erasure.run_cascade_step('media_disputes.scrub')` (`s64_001.py:261`) executes `DELETE FROM media.media_intents WHERE owner_id = p_pid`, raising `ForeignKeyViolation: fk_submissions_asset_id_media_assets`.
-2. Scheduled credit recreates XP & `member_days` for tombstoned user: `backend/app/domains/competition/credits/service.py:23-90` (`reconcile_day`) lacks an active-principal check; post-erasure call recreated `xp_balances=(1,)`, `member_days=(1,)` (`xp_total=10`).
-3. Open circle memberships remain on tombstoned user: `erasure.begin_deletion` / `erasure.run_cascade_step` (`s64_001.py:137-268`) never closes `circles.membership_periods` (`ended_at IS NULL` count `(2,)`).
-4. Leftover `competition.teams` row: `competition.recompute` (`s64_001.py:245-252`) leaves `competition.teams` referencing tombstoned `created_by` (count `(1,)`).
-5. Concurrent `/auth/login` race can return HTTP `500`: `backend/app/domains/sessions/service.py:120-135` leaves `s11_001.py:139` `ERRCODE='22023' 'principal not active'` uncaught (`#16` `task-103`: `{'deletion': 202, 'login': 500, 'me': 200, 'refresh': 200, 'sync': 200}`; `#15` `task-153` `request_id: 9efc9cf6-737a-4132-b3eb-aad1902e2d55`).
-6. Inventory / storage wiring gaps: live `pg_tables` contains `admin.case_access_audits`, `admin.case_assignments`, `admin.oidc_auth_states`, `admin.role_bindings` (+ `admin.admin_*`, `infra.outbox_events`, `infra.mutation_keys`, `infra.handler_receipts`) outside `RETENTION_INVENTORY`; `execute_erasure_cascade` takes only `AsyncSession` (no `StoragePort`), so DB cascade deletion does not delete unpurged object bytes.
+Assistant static checks (2026-12-21):
+- `ruff check` (7 touched files): `All checks passed!`
+- `ruff format --check` (7 touched files): `7 files already formatted`
+- `mypy --strict` (6 `.py` files): `Success: no issues found in 6 source files`
+
+The 6 resolved bugs (previously blocking S66):
+1. Attached proof submission blocked erasure cascade (`ON DELETE RESTRICT`): fixed in `s66_001.py` (`fk_submissions_asset_id_media_assets` changed to `ON DELETE CASCADE`, `media_disputes.scrub` deletes submissions referencing erased user's `media_assets` before `media_intents`), synced in `challenges/schema_v1.py`.
+2. Scheduled credit recreated XP & `member_days` for tombstoned user: fixed in `s66_001.py` (`competition.is_principal_active(uuid)` `SECURITY DEFINER` helper) and `competition/credits/service.py` (`reconcile_day` skips inactive principals).
+3. Open circle memberships remained on tombstoned user: fixed in `s66_001.py` (`social.purge` closes open `circles.membership_periods` with `ended_at` + `end_reason = 'account_deleted'`).
+4. Leftover `competition.teams` row referencing tombstoned `created_by`: fixed in `s66_001.py` (`created_by` nullable + `ON DELETE SET NULL`, `competition.recompute` sets `created_by = NULL`), synced in `competition/schema_v1.py`.
+5. Concurrent `/auth/login` race returned HTTP `500` on `ERRCODE 22023`: fixed in `sessions/service.py` (catches `DBAPIError` `sqlstate == "22023"` and raises HTTP `401`).
+6. Inventory & storage wiring gaps: added the 10 missing `infra.*` and `admin.*` tables to `core/lifecycle/inventory.py` and wired optional `StoragePort` deletion in `erasure/service.py` (`execute_erasure_cascade`).
 
 Honest remaining limitations (also documented in `ops/runbooks/privacy/README.md`):
 - Offline Android device local wipe (Room, refresh vault, WorkManager, notification tray, cached images) cannot be forced while a device is offline.
 - Uses `InMemoryStorageAdapter`; real S3/R2/CDN/processor purge remains gated at `S70`.
-- 35-day DB backup erasure replay remains a `S71` restore drill.
-- Note from `@verifier` `#6`: `backend/tests/integration/db/test_database.py:64` retains stale Alembic head assertion `["s44_001"]` vs actual `["s65_001"]`.
+- 35-day DB backup erasure replay remains an `S71` restore drill.
+- Pre-existing `s57_001.py` `downgrade()` constraint-name mismatch (`ck_member_days_ck_member_days_*` vs `ck_member_days_*`) fixed in `backend/migrations/versions/s57_001.py` (downgrade-only); owner-run `tests/integration/db/test_database.py`: **1 passed in 19.70s**, regression (`test_erasure_live.py`, `test_web_deletion_live.py`, `test_erasure_lifecycle_matrix.py`): **4 passed in 17.87s**.

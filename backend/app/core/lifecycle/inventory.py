@@ -232,6 +232,15 @@ RETENTION_INVENTORY: dict[str, RetentionSpec] = {
     "rituals.checkins": RetentionSpec("rituals.checkins", "rituals", 24 * 90, "purge"),
     # Infra (180d minimized audits; operational job & retention logs)
     "infra.audit_events": RetentionSpec("infra.audit_events", "infra", 24 * 180, "purge"),
+    "infra.outbox_events": RetentionSpec(
+        "infra.outbox_events", "infra", 24 * 30, "operational_state"
+    ),
+    "infra.mutation_keys": RetentionSpec(
+        "infra.mutation_keys", "infra", 24 * 14, "operational_state"
+    ),
+    "infra.handler_receipts": RetentionSpec(
+        "infra.handler_receipts", "infra", 24 * 30, "operational_state"
+    ),
     "infra.jobs": RetentionSpec("infra.jobs", "infra", 24 * 30, "operational_state"),
     "infra.safety_limit_buckets": RetentionSpec(
         "infra.safety_limit_buckets", "infra", 24, "operational_state"
@@ -242,6 +251,22 @@ RETENTION_INVENTORY: dict[str, RetentionSpec] = {
     "infra.purge_receipts": RetentionSpec(
         "infra.purge_receipts", "infra", 24 * 180, "operational_state"
     ),
+    # Admin (isolated workforce identity, sessions, and minimized audits)
+    "admin.admin_principals": RetentionSpec(
+        "admin.admin_principals", "admin", None, "operational_state"
+    ),
+    "admin.admin_sessions": RetentionSpec("admin.admin_sessions", "admin", 24 * 30, "purge"),
+    "admin.admin_audit_events": RetentionSpec(
+        "admin.admin_audit_events", "admin", 24 * 180, "purge"
+    ),
+    "admin.case_access_audits": RetentionSpec(
+        "admin.case_access_audits", "admin", 24 * 180, "purge"
+    ),
+    "admin.case_assignments": RetentionSpec("admin.case_assignments", "admin", 24 * 180, "purge"),
+    "admin.oidc_auth_states": RetentionSpec(
+        "admin.oidc_auth_states", "admin", 24, "operational_state"
+    ),
+    "admin.role_bindings": RetentionSpec("admin.role_bindings", "admin", None, "operational_state"),
     "erasure.erasure_requests": RetentionSpec(
         "erasure.erasure_requests", "erasure", 24 * 30, "operational_state"
     ),

@@ -35,6 +35,23 @@ async def reconcile_day(
         {"key": f"comp:{member_id}"},
     )
 
+    # Skip deleting or tombstoned principals so scheduled credits cannot recreate rows.
+    is_active = (
+        await session.execute(
+            text("SELECT competition.is_principal_active(:pid)"),
+            {"pid": member_id},
+        )
+    ).scalar_one_or_none()
+    if not is_active:
+        return DayReconcileResult(
+            counted_ids=[],
+            win_points=0,
+            xp_delta=0,
+            revision=0,
+            xp_total=0,
+            verified_win_count=0,
+        )
+
     # Ensure member_day row exists and lock it
     day = await session.execute(
         text(

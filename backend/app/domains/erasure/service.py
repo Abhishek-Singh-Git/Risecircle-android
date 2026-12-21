@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.storage import StoragePort
 from app.core.db.runtime import Database
 from app.core.outbox.events import Event, enqueue
 from app.core.security.context import Actor, scoped
@@ -149,6 +150,7 @@ async def execute_erasure_cascade(
     *,
     request_id: UUID,
     now: datetime | None = None,
+    storage: StoragePort | None = None,
 ) -> str:
     """Execute idempotent cascade across all domains for an erasure request."""
     ts = now or datetime.now(UTC)
@@ -193,10 +195,28 @@ async def execute_erasure_cascade(
         ).one()
         if task.status == "completed":
             continue
+        object_keys: list[str] = []
+        if storage is not None and handler == "media_disputes.scrub":
+            intent_keys = (
+                await session.execute(
+                    text("SELECT object_key FROM media.media_intents WHERE owner_id = :pid"),
+                    {"pid": pid},
+                )
+            ).scalars()
+            asset_keys = (
+                await session.execute(
+                    text("SELECT sanitized_key FROM media.media_assets WHERE owner_id = :pid"),
+                    {"pid": pid},
+                )
+            ).scalars()
+            object_keys = [k for k in (*intent_keys, *asset_keys) if k]
         await session.execute(
             text("SELECT erasure.run_cascade_step(:pid, :h)"),
             {"pid": pid, "h": handler},
         )
+        if storage is not None and object_keys:
+            for key in object_keys:
+                storage.delete_object(key=key)
         await session.execute(
             text(
                 "UPDATE erasure.erasure_tasks "
