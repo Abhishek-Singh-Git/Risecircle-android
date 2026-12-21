@@ -2,7 +2,7 @@
 
 ## Step B update, 2026-12-22
 
-Base `60958b0`. These source findings supersede the matching rows in the historical inventory below. **Owner compilation, JVM, emulator and live checks are pending.** See [Step B evidence](TrackD-Phase0-IntegrationFix.txt) for commands and the exact file list.
+Base `60958b0`. These source findings supersede the matching rows in the historical inventory below. **Owner automated checks passed for Step B (5c9cc6d).** Compilation succeeded, all 59 JVM tests passed and 38 of 40 emulator tests passed with two expected live-test skips. Live and manual checks remain pending. See [Step B evidence](TrackD-Phase0-IntegrationFix.txt) for commands and the exact file list.
 
 | Gap | Current implementation | Remaining evidence or limit |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Base `60958b0`. These source findings supersede the matching rows in the histori
 | N2 | `PushSyncWorker` treats the event as a hint. The notification uses the actual displayed inbox row ID, private lock-screen fallback and immutable launcher intent. `resolveTap` checks the current account and authorized inbox before publishing `pendingTarget`. | Partial. `InboxItemView` omits `event_id`. Category matching cannot prove which original event produced a row. No Inbox destination exists yet. Phase 1 must consume the session-scoped target, recheck access and render the item. A tap alone never marks it read. |
 | N3 | Authenticated session changes enqueue binding. The worker resolves the latest FCM token, retries Unknown/unavailable, and fails on denial or missing Firebase configuration. Android 13+ requests permission once after authentication. | Verify Firebase configuration, delivery and permission denial on device. Existing PushRepository storage and wider A5 cleanup still need review. |
 | R1 | Authenticated foreground lifetime owns the socket. Subscription cleanup removes cursors and account sign-out clears socket state. | Partial. Full multi-page repair and snapshot delivery remain outside this pass. |
-| C1 | `ChatViewModel` cancels the prior collector, unsubscribes in cleanup, fences late results by room instance and clears private content on denial. | Test A to B under a delayed refresh. Chat UI remains Phase 1. |
+| C1 | `ChatViewModel` cancels the prior collector, unsubscribes in cleanup, fences late results by room instance and clears private content on denial. | The JVM test passed for a delayed A refresh after switching to B and for denial clearing. Chat UI remains Phase 1. |
 | C2 | An uncertain send reuses the trimmed message's pending UUID in the current room. Concurrent duplicate taps are suppressed. | Partial. After confirmation the same text is a new message. Room exit or process loss drops pending state. Durable private drafts need account isolation, retention and cleanup rules before storage. |
 
 All other findings retain their previous scope. No feature screen, backend, API schema, permission, dependency, migration or approval changed.

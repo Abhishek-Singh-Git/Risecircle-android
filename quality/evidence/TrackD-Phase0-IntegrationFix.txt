@@ -1,5 +1,5 @@
 Track D / Step B / Phase 0 integration fixes
-2026-12-22 | Base 60958b0 | IMPLEMENTED LOCALLY, OWNER VERIFICATION PENDING
+2026-12-22 | Base 60958b0 | 5c9cc6d | PASS for owner-run automated checks, live checks pending
 The owner confirmed the previous Phase 0 commit and push. Its results apply only to that earlier build.
 No Phase 1 UI, backend, migration, contract, manifest, dependency, release gate or decision changes.
 
@@ -18,7 +18,13 @@ Static checks performed on 2026-12-22
 - Scanned 395 imports across the 18 changed Kotlin and build files. Checked project declarations, platform 37.0 classes, cached dependency archives and Kotlin extension names. No missing imports identified. Static checks cannot establish type resolution, Hilt generation or runtime correctness.
 - Added 17 JVM tests. IntegrationRequestsTest has 10 for headers, rotation of credentials, REST/WS, origin isolation, inbox and push result policy. IntegrationLifecycleTest has 7 for restoration, logout retry, account isolation, late chat refresh, denial and duplicate sends. Worker request functions are tested at the HTTP boundary. Android storage, WorkManager scheduling, permission prompts and FCM require device evidence.
 
-Owner verification pending
+Owner verification on 2026-12-22
+- Compilation and JVM tests succeeded in 3m 9s. The 16 XML reports contain 59 unique tests, all passed. IntegrationRequestsTest passed 10/10 and IntegrationLifecycleTest passed 7/7.
+- Connected tests succeeded in 11m 44s on Pixel_6_API_37 (Android 17). XML confirms 40 unique tests, 38 passed, 2 skipped and zero failures or errors. The console counter reached 42/40.
+- FoundationTest skipped foundationRedisOutage and emulatorToAsgiPostgresAndWorkerPath without live arguments. These checks remain unverified.
+- Non-blocking warnings include the deprecated assets srcDir call, Kotlin annotation targets and AuthSessionTest nullability.
+
+Reproduction commands
 Run from PowerShell with the Pixel_6_API_37 emulator booted and a dedicated test account if live checks are intended.
 Set-Location "C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android"
 $env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
@@ -50,7 +56,7 @@ adb shell am start -n dev.risecircle.shell/.MainActivity
 - With a disposable session, disconnect, sign out and reconnect before token expiry without killing the app. Verify the original session is revoked on the server. Repeat after process loss and verify the pending notice. Verify that a new account is never revoked by stale work.
 - With owner-provisioned Firebase, check pre-login token delivery, post-login bind, permission denial and an authorized notification tap. Verify stale IDs and another account cannot resolve the target. No screen-level success can be claimed until Phase 1.
 - Exercise queued revocation and log replay under the actual Android scheduler when the corresponding feature paths are accessible. Live WSS and multi-user chat, TalkBack and visual review remain pending.
-- No sandbox Gradle, live provider call, server launch, remote operation, staging or commit. Step B requires owner results and a separate owner commit. Phase 1 requires explicit approval.
+- No sandbox Gradle, live provider call, server launch, remote operation, staging or commit. The owner committed Step B separately as 5c9cc6d. Phase 1 requires explicit approval.
 
 Rollback
 Revert only the separate Step B commit after review. No database migration. Sign out of test accounts and remove any test-only tunnel property before returning to a different origin.
