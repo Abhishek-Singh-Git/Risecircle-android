@@ -1,5 +1,6 @@
 S38 - Run the four-stage intervention state machine
-Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+Status: PARTIAL | Debug compile/JVM PASS (2026-12-14) and `test_interventions_live.py` PASS (2026-12-21); pending `D11` owner review.
+2026-12-21 | Owner ran 5-suite backend batch -> **5 passed in 60.45s** (`tests/integration/interventions/test_interventions_live.py` passed: P1 live block, stale no-op, no catch-up burst, 10m cooldown, skipped missing grant, dismiss suppresses stage 4). Kept `PARTIAL`: pending `D11` owner review (not marked approved) and concurrent revision/revocation/late-sync evidence.
 2026-12-16 | Evidence still needed: D11 review and evidence of concurrent revisions, revocation and late sync at thresholds.
 
 Original record (historical commands and pending items superseded above):

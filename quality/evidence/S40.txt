@@ -1,5 +1,6 @@
 S40 - Bound and revalidate queued timeouts
-Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+Status: PARTIAL | Debug compile/JVM PASS (2026-12-14) and `test_timeout_queue_live.py` PASS (2026-12-21).
+2026-12-21 | Owner ran 5-suite backend batch -> **5 passed in 60.45s** (`tests/integration/timeouts/test_timeout_queue_live.py` passed: active lease, single waiting slot, duplicate `activation_id`, `queue_full` 409, promote on expiry, override cancels waiting queue). Kept `PARTIAL` honestly: does not exercise concurrent promotion racing revocation and a second worker.
 2026-12-16 | Evidence still needed: Confirm promotion racing revocation and a second worker, one receipt and deterministic ordering.
 
 Original record (historical commands and pending items superseded above):
