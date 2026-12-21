@@ -28,7 +28,8 @@ from app.domains.timeouts.service import (
     list_my_timeouts,
     override_timeout_lease,
 )
-from app.domains.timeouts.wire import TimeoutCreateIn
+from app.domains.timeouts.wire import TimeoutCreateIn, TimeoutLeaseOut
+from app.jobs.expiry.processor import timeout_expiry_effect
 from app.main import create_app
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -128,6 +129,12 @@ async def _exercise_timeouts_live(monkeypatch: pytest.MonkeyPatch) -> None:
             circle_id = uuid4()
             contract_id = uuid4()
             ep_id = uuid4()
+            doer2_id = uuid4()
+            helper2_id = uuid4()
+            circle2_id = uuid4()
+            contract2_id = uuid4()
+            ep2_id = uuid4()
+            ep2_games_id = uuid4()
             t0 = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 
             with (
@@ -141,7 +148,7 @@ async def _exercise_timeouts_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 owner_conn.transaction(),
             ):
                 owner_conn.execute("SET LOCAL ROLE rise_owner")
-                for pid in (doer_id, helper_id):
+                for pid in (doer_id, helper_id, doer2_id, helper2_id):
                     owner_conn.execute(
                         "INSERT INTO identity.principals"
                         "(id, kind, state, created_at, activated_at) "
@@ -154,43 +161,57 @@ async def _exercise_timeouts_live(monkeypatch: pytest.MonkeyPatch) -> None:
                         "VALUES (%s, %s, 'UTC', '2026-01-01T00:00:00Z', '2026-W50')",
                         (uuid4(), pid),
                     )
-                owner_conn.execute(
-                    "INSERT INTO circles.circles"
-                    "(id, name_display, name_normalized, capacity, leader_id, invite_secret_hash) "
-                    "VALUES (%s, 'Timeout Circle', 'timeout circle', 8, %s, 'h')",
-                    (circle_id, doer_id),
-                )
-                owner_conn.execute(
-                    "INSERT INTO circles.membership_periods"
-                    "(id, circle_id, principal_id, role, joined_at) "
-                    "VALUES (%s, %s, %s, 'leader', clock_timestamp() - interval '1 hour'), "
-                    "(%s, %s, %s, 'member', clock_timestamp() - interval '1 hour')",
-                    (uuid4(), circle_id, doer_id, uuid4(), circle_id, helper_id),
-                )
-                owner_conn.execute(
-                    "INSERT INTO consent.contracts "
-                    "(id, circle_id, doer_id, helper_id, current_version, state, expires_at) "
-                    "VALUES (%s, %s, %s, %s, 1, 'active', clock_timestamp() + interval '7 days')",
-                    (contract_id, circle_id, doer_id, helper_id),
-                )
-                owner_conn.execute(
-                    "INSERT INTO consent.contract_versions "
-                    "(id, contract_id, version, conditions, expires_at, state, decided_at) "
-                    "VALUES (%s, %s, 1, '{}'::jsonb, clock_timestamp() + interval '7 days', "
-                    "'active', clock_timestamp())",
-                    (uuid4(), contract_id),
-                )
-                owner_conn.execute(
-                    "INSERT INTO consent.contract_scopes (contract_id, version, scope, enabled) "
-                    "VALUES (%s, 1, 'timeout', true)",
-                    (contract_id,),
-                )
+                for cid, name, did, hid, kid in (
+                    (circle_id, "Timeout Circle", doer_id, helper_id, contract_id),
+                    (circle2_id, "Timeout Circle 2", doer2_id, helper2_id, contract2_id),
+                ):
+                    owner_conn.execute(
+                        "INSERT INTO circles.circles"
+                        "(id, name_display, name_normalized, capacity, leader_id, "
+                        "invite_secret_hash) VALUES (%s, %s, %s, 8, %s, 'h')",
+                        (cid, name, name.lower(), did),
+                    )
+                    owner_conn.execute(
+                        "INSERT INTO circles.membership_periods"
+                        "(id, circle_id, principal_id, role, joined_at) "
+                        "VALUES (%s, %s, %s, 'leader', clock_timestamp() - interval '1 hour'), "
+                        "(%s, %s, %s, 'member', clock_timestamp() - interval '1 hour')",
+                        (uuid4(), cid, did, uuid4(), cid, hid),
+                    )
+                    owner_conn.execute(
+                        "INSERT INTO consent.contracts "
+                        "(id, circle_id, doer_id, helper_id, current_version, state, expires_at) "
+                        "VALUES (%s, %s, %s, %s, 1, 'active', "
+                        "clock_timestamp() + interval '7 days')",
+                        (kid, cid, did, hid),
+                    )
+                    owner_conn.execute(
+                        "INSERT INTO consent.contract_versions "
+                        "(id, contract_id, version, conditions, expires_at, state, decided_at) "
+                        "VALUES (%s, %s, 1, '{}'::jsonb, clock_timestamp() + interval '7 days', "
+                        "'active', clock_timestamp())",
+                        (uuid4(), kid),
+                    )
+                    owner_conn.execute(
+                        "INSERT INTO consent.contract_scopes "
+                        "(contract_id, version, scope, enabled) "
+                        "VALUES (%s, 1, 'timeout', true)",
+                        (kid,),
+                    )
                 owner_conn.execute("SELECT set_config('rise.actor', %s, true)", (str(doer_id),))
                 owner_conn.execute(
                     "INSERT INTO interventions.episodes "
                     "(id, doer_id, app_package, local_date, last_revision, highest_stage) "
                     "VALUES (%s, %s, 'com.example.video', %s, 4, 4)",
                     (ep_id, doer_id, t0.date()),
+                )
+                owner_conn.execute("SELECT set_config('rise.actor', %s, true)", (str(doer2_id),))
+                owner_conn.execute(
+                    "INSERT INTO interventions.episodes "
+                    "(id, doer_id, app_package, local_date, last_revision, highest_stage) "
+                    "VALUES (%s, %s, 'com.example.video', %s, 4, 4), "
+                    "(%s, %s, 'com.example.games', %s, 4, 4)",
+                    (ep2_id, doer2_id, t0.date(), ep2_games_id, doer2_id, t0.date()),
                 )
 
             app = create_app()
@@ -203,12 +224,30 @@ async def _exercise_timeouts_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 assert "/v1/contracts/{contract_id}/timeouts" not in openapi_paths
                 assert "/v1/me/timeouts" not in openapi_paths
                 assert "/v1/timeouts/{lease_id}/override" not in openapi_paths
+                assert "/v1/timeouts/{timeout_id}/cancel" not in openapi_paths
                 r_pub = await cli.get("/v1/me/timeouts")
                 assert r_pub.status_code in (400, 401, 404)
+                r_pub_post = await cli.post(f"/v1/contracts/{contract_id}/timeouts", json={})
+                r_pub_ov = await cli.post(f"/v1/timeouts/{uuid4()}/override")
+                r_pub_cancel = await cli.post(f"/v1/timeouts/{uuid4()}/cancel")
+                assert r_pub_post.status_code in (400, 401, 404)
+                assert r_pub_ov.status_code in (400, 401, 404)
+                assert r_pub_cancel.status_code in (400, 401, 404)
 
                 db: Database = app.state.database
                 try:
                     await _run_db_checks(db, helper_id, doer_id, contract_id, ep_id, t0)
+                    await _run_concurrency_restart_revocation_checks(
+                        db=db,
+                        db_port=db_port,
+                        secret=secret,
+                        helper_id=helper2_id,
+                        doer_id=doer2_id,
+                        contract_id=contract2_id,
+                        ep_video_id=ep2_id,
+                        ep_games_id=ep2_games_id,
+                        t0=t0,
+                    )
                 except Exception:
                     import traceback
 
@@ -346,3 +385,210 @@ async def _run_db_checks(
             lst = await list_my_timeouts(session, actor_id=doer_id, now=t0)
             assert len(lst.leases) == 2
             assert lst.remaining_daily_timeouts == 0
+
+
+async def _run_concurrency_restart_revocation_checks(
+    *,
+    db: Database,
+    db_port: int,
+    secret: str,
+    helper_id: object,
+    doer_id: object,
+    contract_id: object,
+    ep_video_id: object,
+    ep_games_id: object,
+    t0: datetime,
+) -> None:
+    from uuid import UUID
+
+    from sqlalchemy import text
+
+    from app.core.outbox.events import Event
+
+    assert isinstance(helper_id, UUID) and isinstance(doer_id, UUID)
+    assert isinstance(contract_id, UUID)
+    assert isinstance(ep_video_id, UUID) and isinstance(ep_games_id, UUID)
+    helper_actor = Actor(subject=helper_id)
+    doer_actor = Actor(subject=doer_id)
+
+    # 6. Parallel activation race: 4 concurrent requests -> 1 active lease, 3 x 409
+    async def _try_activate() -> TimeoutLeaseOut:
+        async with scoped(db, helper_actor, "timeouts.create", contract_id) as session:
+            return await create_timeout_lease(
+                session,
+                helper_id=helper_id,
+                contract_id=contract_id,
+                payload=TimeoutCreateIn(
+                    app_ref="com.example.video",
+                    duration_seconds=300,
+                    episode_id=ep_video_id,
+                    version=1,
+                    activation_id=uuid4(),
+                ),
+                now=t0,
+            )
+
+    results = await asyncio.gather(*(_try_activate() for _ in range(4)), return_exceptions=True)
+    winners = [r for r in results if isinstance(r, TimeoutLeaseOut)]
+    errors = [r for r in results if isinstance(r, HTTPException)]
+    assert len(winners) == 1
+    assert len(errors) == 3
+    assert all(e.status_code == 409 for e in errors)
+    lease_p = winners[0]
+    assert lease_p.status == "active"
+    assert lease_p.remaining_daily_timeouts == 1
+
+    with (
+        psycopg.connect(
+            host="127.0.0.1",
+            port=db_port,
+            user="postgres",
+            password=secret,
+            dbname="rise_test",
+        ) as owner_conn,
+        owner_conn.transaction(),
+    ):
+        owner_conn.execute("SET LOCAL ROLE rise_owner")
+        owner_conn.execute("SELECT set_config('rise.scope', 'worker:verify', true)")
+        active_cnt = owner_conn.execute(
+            "SELECT count(*) FROM timeouts.timeout_leases WHERE doer_id = %s AND status = 'active'",
+            (doer_id,),
+        ).fetchone()
+        cnt_row = owner_conn.execute(
+            "SELECT count FROM support.daily_counters "
+            "WHERE party_id = %s AND kind = 'timeout_received' AND local_date = %s",
+            (doer_id, t0.date()),
+        ).fetchone()
+        assert active_cnt == (1,)
+        assert cnt_row == (1,)
+
+    # 7. Simulated restart: new app & fresh DB pool preserve active lease and exclude routes
+    restarted_app = create_app()
+    worker_db = Database("worker")
+    try:
+        async with restarted_app.router.lifespan_context(restarted_app):
+            restarted_paths = set(restarted_app.openapi().get("paths", {}).keys())
+            assert "/v1/contracts/{contract_id}/timeouts" not in restarted_paths
+            assert "/v1/me/timeouts" not in restarted_paths
+            assert "/v1/timeouts/{lease_id}/override" not in restarted_paths
+            assert "/v1/timeouts/{timeout_id}/cancel" not in restarted_paths
+            restarted_db: Database = restarted_app.state.database
+            async with scoped(restarted_db, doer_actor, "timeouts.list", doer_id) as session:
+                after_restart = await list_my_timeouts(session, actor_id=doer_id, now=t0)
+                assert len(after_restart.leases) == 1
+                assert after_restart.leases[0].lease_id == lease_p.lease_id
+                assert after_restart.leases[0].status == "active"
+                assert after_restart.leases[0].expires_at == lease_p.expires_at
+                assert after_restart.remaining_daily_timeouts == 1
+
+            # Expiry worker transitions elapsed lease to expired after restart
+            with (
+                psycopg.connect(
+                    host="127.0.0.1",
+                    port=db_port,
+                    user="postgres",
+                    password=secret,
+                    dbname="rise_test",
+                ) as owner_conn,
+                owner_conn.transaction(),
+            ):
+                owner_conn.execute("SET LOCAL ROLE rise_owner")
+                owner_conn.execute("SELECT set_config('rise.scope', 'worker:verify', true)")
+                owner_conn.execute(
+                    "UPDATE timeouts.timeout_leases "
+                    "SET started_at = clock_timestamp() - interval '5 minutes', "
+                    "expires_at = clock_timestamp() - interval '1 minute' "
+                    "WHERE id = %s",
+                    (lease_p.lease_id,),
+                )
+            async with worker_db.transaction() as wsession:
+                await wsession.execute(
+                    text("SELECT set_config('rise.scope', 'worker:timeouts', true)")
+                )
+                await timeout_expiry_effect(
+                    wsession,
+                    Event(
+                        event_id=uuid4(),
+                        stream=contract_id,
+                        seq=1,
+                        version=1,
+                        kind="timeouts.lease.activated",
+                        resource_id=lease_p.lease_id,
+                        occurred_at=t0,
+                    ),
+                )
+            async with scoped(restarted_db, doer_actor, "timeouts.list", doer_id) as session:
+                after_expiry = await list_my_timeouts(session, actor_id=doer_id, now=t0)
+                assert after_expiry.leases[0].status == "expired"
+
+            # 8. Revocation blocks new activations (scope disabled -> 403; contract revoked -> 409)
+            with (
+                psycopg.connect(
+                    host="127.0.0.1",
+                    port=db_port,
+                    user="postgres",
+                    password=secret,
+                    dbname="rise_test",
+                ) as owner_conn,
+                owner_conn.transaction(),
+            ):
+                owner_conn.execute("SET LOCAL ROLE rise_owner")
+                owner_conn.execute(
+                    "UPDATE consent.contract_scopes SET enabled = false "
+                    "WHERE contract_id = %s AND scope = 'timeout'",
+                    (contract_id,),
+                )
+
+            async with scoped(
+                restarted_db, helper_actor, "timeouts.create", contract_id
+            ) as session:
+                with pytest.raises(HTTPException) as exc_scope_rev:
+                    await create_timeout_lease(
+                        session,
+                        helper_id=helper_id,
+                        contract_id=contract_id,
+                        payload=TimeoutCreateIn(
+                            app_ref="com.example.games",
+                            duration_seconds=120,
+                            episode_id=ep_games_id,
+                            version=1,
+                        ),
+                        now=t0 + timedelta(minutes=1),
+                    )
+                assert exc_scope_rev.value.status_code == 403
+
+            with (
+                psycopg.connect(
+                    host="127.0.0.1",
+                    port=db_port,
+                    user="postgres",
+                    password=secret,
+                    dbname="rise_test",
+                ) as owner_conn,
+                owner_conn.transaction(),
+            ):
+                owner_conn.execute("SET LOCAL ROLE rise_owner")
+                owner_conn.execute(
+                    "UPDATE consent.contracts SET state = 'revoked' WHERE id = %s",
+                    (contract_id,),
+                )
+
+            async with scoped(
+                restarted_db, helper_actor, "timeouts.create", contract_id
+            ) as session:
+                with pytest.raises(HTTPException) as exc_ct_rev:
+                    await create_timeout_lease(
+                        session,
+                        helper_id=helper_id,
+                        contract_id=contract_id,
+                        payload=TimeoutCreateIn(
+                            app_ref="com.example.games",
+                            duration_seconds=120,
+                            episode_id=ep_games_id,
+                            version=1,
+                        ),
+                        now=t0 + timedelta(minutes=2),
+                    )
+                assert exc_ct_rev.value.status_code == 409
+    finally:
+        await worker_db.engine.dispose()

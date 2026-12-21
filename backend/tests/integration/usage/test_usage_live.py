@@ -279,6 +279,50 @@ async def _exercise_usage_live(monkeypatch: pytest.MonkeyPatch) -> None:
                     )
                     assert stale_proj.state == "stale"
 
+                    # 4b. Explicit unavailable state: missing usage day row
+                    two_days_ago = yesterday - timedelta(days=1)
+                    missing_proj = await get_contract_usage_projection(
+                        session,
+                        actor_id=helper_id,
+                        contract_id=contract_id,
+                        local_date=two_days_ago,
+                        now=now,
+                    )
+                    assert missing_proj.state == "unavailable"
+                    assert missing_proj.total_observed_seconds is None
+                    assert missing_proj.apps == []
+                    assert missing_proj.as_of is None
+
+                # 4c. Explicit unavailable state: UNKNOWN coverage day row
+                async with scoped(db, doer_actor, "usage.write", doer_id) as session:
+                    res_unk = await upsert_usage_day(
+                        session,
+                        owner_id=doer_id,
+                        local_date=two_days_ago,
+                        payload=UsageDayPutIn(
+                            generation="gen-a",
+                            revision=1,
+                            observed_seconds=None,
+                            coverage="UNKNOWN",
+                            as_of=now - timedelta(minutes=5),
+                        ),
+                        now=now,
+                    )
+                    assert res_unk.effective_coverage == "UNKNOWN"
+                    assert res_unk.is_complete_for_ranking is False
+
+                async with scoped(db, helper_actor, "usage.read", contract_id) as session:
+                    unk_proj = await get_contract_usage_projection(
+                        session,
+                        actor_id=helper_id,
+                        contract_id=contract_id,
+                        local_date=two_days_ago,
+                        now=now,
+                    )
+                    assert unk_proj.state == "unavailable"
+                    assert unk_proj.total_observed_seconds is None
+                    assert unk_proj.apps == []
+
                 # 5. Wrong recipient denied with 404
                 async with scoped(db, outsider_actor, "usage.read", contract_id) as session:
                     with pytest.raises(HTTPException) as exc_wrong:

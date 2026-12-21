@@ -490,15 +490,11 @@ async def _support_action_audience(
     if row.sender_id is not None:
         blocked = (
             await session.execute(
-                text(
-                    "SELECT 1 FROM safety.user_blocks "
-                    "WHERE (blocker_id = :a AND blocked_id = :b) "
-                    "OR (blocker_id = :b AND blocked_id = :a) LIMIT 1"
-                ),
+                text("SELECT safety.is_blocked(:a, :b)"),
                 {"a": row.sender_id, "b": row.target_id},
             )
-        ).first()
-        if blocked is not None:
+        ).scalar_one()
+        if bool(blocked):
             return []
     return [
         InboxDeliveryTarget(

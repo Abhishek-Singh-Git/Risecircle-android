@@ -231,16 +231,27 @@ async def create_timeout_lease(
         },
     )
 
+    prev_scope = (
+        await session.execute(text("SELECT COALESCE(current_setting('rise.scope', true), '')"))
+    ).scalar_one()
+    await session.execute(
+        text("SELECT set_config('rise.scope', :s, true)"),
+        {"s": str(lease_id)},
+    )
     ev = Event(
         event_id=uuid4(),
-        stream=contract_id,
-        seq=int(ts.timestamp() * 1_000_000),
+        stream=lease_id,
+        seq=1,
         version=1,
         kind="timeouts.lease.activated",
         resource_id=lease_id,
         occurred_at=ts,
     )
     await enqueue(session, ev, EVENTS["timeouts.lease.activated"], due=expires_at, due_key=lease_id)
+    await session.execute(
+        text("SELECT set_config('rise.scope', :s, true)"),
+        {"s": str(prev_scope)},
+    )
 
     return TimeoutLeaseOut(
         lease_id=lease_id,

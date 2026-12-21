@@ -1,5 +1,6 @@
 S65 Verification Evidence - 2026-12-21
 Status: PASS (automated backend, DB/migration, contracts, Android compile/JVM/lint, and emulator Compose tests PASS; visual screenshot/TalkBack review remains pending real-device capture)
+UI/UX — deferred to future GUI/frontend phase: real-device screenshots, TalkBack walkthrough, and 200% font scale review (automated DeletionJourneyTest 5/5 Compose tests passed 2026-12-21).
 
 Implemented:
 - Batch 1 — Backend web routes, header status route, migration & contracts:

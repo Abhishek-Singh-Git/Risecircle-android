@@ -1,5 +1,7 @@
 S38 - Run the four-stage intervention state machine
-Status: PARTIAL | Debug compile/JVM PASS (2026-12-14) and `test_interventions_live.py` PASS (2026-12-21); pending `D11` owner review.
+Date: 2026-12-21
+Status: PARTIAL | Backend concurrency/revocation live Docker verification (`#10`, verified by `@verifier` `#13`), Ruff/format/mypy strict, and Debug compile/JVM (2026-12-14) PASS; pending `D11` owner approval.
+2026-12-21 | Verified (`#10`, independently re-verified by `@verifier` `#13`): `ruff check` (`All checks passed!`), `ruff format --check` (`6 files already formatted`), `mypy --strict` (`Success: no issues found in 6 source files`), and Docker `pytest -p no:cacheprovider -v` (`#10` batch `task-93`: `3 passed, 2 failed in 74.71s`; `tests/integration/interventions/test_interventions_live.py::test_interventions_four_stage_machine_live` PASSED). Added 5-way concurrent revision race emitting only Stage 1, late/stale/`UNKNOWN` no-ops, concurrent Stage 2 vs `nudge` scope revocation, and post-revocation Stage 3/4 `skipped_no_grant`. Kept `PARTIAL` strictly pending explicit `D11` owner review/approval (`docs/decisions/D11.md` untouched).
 2026-12-21 | Owner ran 5-suite backend batch -> **5 passed in 60.45s** (`tests/integration/interventions/test_interventions_live.py` passed: P1 live block, stale no-op, no catch-up burst, 10m cooldown, skipped missing grant, dismiss suppresses stage 4). Kept `PARTIAL`: pending `D11` owner review (not marked approved) and concurrent revision/revocation/late-sync evidence.
 2026-12-16 | Evidence still needed: D11 review and evidence of concurrent revisions, revocation and late sync at thresholds.
 

@@ -268,5 +268,213 @@ async def _exercise_streaks(monkeypatch: pytest.MonkeyPatch) -> None:
                 assert (
                     await cli.get(f"/v1/goals/{g1_id}/history", headers=h_bob)
                 ).status_code == 404
+
+                # API DELETE /v1/logs/{log_id} of an earlier winning log + double
+                # streak_reconcile_effect replay vs full recalculation.
+                g2 = await cli.post(
+                    "/v1/goals",
+                    headers=h_alice,
+                    json={"title": "Read", "target": 10, "unit": "minutes"},
+                )
+                assert g2.status_code == 201
+                g2_id = g2.json()["id"]
+                y_inst_id = uuid4()
+                y_win_log_id = uuid4()
+                y_part_log_id = uuid4()
+                yesterday_ts = datetime.combine(
+                    yesterday, datetime.min.time(), tzinfo=UTC
+                ) + timedelta(hours=9)
+
+                with (
+                    psycopg.connect(
+                        host="127.0.0.1",
+                        port=db_port,
+                        user="postgres",
+                        password=secret,
+                        dbname="rise_test",
+                    ) as owner_conn,
+                    owner_conn.transaction(),
+                ):
+                    owner_conn.execute("SET LOCAL ROLE rise_owner")
+                    owner_conn.execute(
+                        "UPDATE goals.goals SET created_local_date = %s WHERE id = %s",
+                        (two_days_ago, g2_id),
+                    )
+                    owner_conn.execute(
+                        "INSERT INTO goals.goal_revisions("
+                        "id, goal_id, owner_id, effective_date, daily_target"
+                        ") VALUES (%s, %s, %s, %s, 10)",
+                        (uuid4(), g2_id, alice, two_days_ago),
+                    )
+                    owner_conn.execute(
+                        "INSERT INTO goals.goal_instances("
+                        "id, goal_id, owner_id, local_date, target_snapshot, "
+                        "unit_snapshot, logged_total, kept"
+                        ") VALUES (%s, %s, %s, %s, 10, 'minutes', 12, true), "
+                        "(%s, %s, %s, %s, 10, 'minutes', 14, true)",
+                        (uuid4(), g2_id, alice, two_days_ago, y_inst_id, g2_id, alice, yesterday),
+                    )
+                    owner_conn.execute(
+                        "INSERT INTO activity.activity_logs("
+                        "id, owner_id, goal_id, instance_id, client_uuid, local_date, "
+                        "amount, version, logged_at, updated_at, deleted_at"
+                        ") VALUES "
+                        "(%s, %s, %s, %s, %s, %s, 10, 1, %s, %s, NULL), "
+                        "(%s, %s, %s, %s, %s, %s, 4, 1, %s, %s, NULL)",
+                        (
+                            y_win_log_id,
+                            alice,
+                            g2_id,
+                            y_inst_id,
+                            uuid4(),
+                            yesterday,
+                            yesterday_ts,
+                            yesterday_ts,
+                            y_part_log_id,
+                            alice,
+                            g2_id,
+                            y_inst_id,
+                            uuid4(),
+                            yesterday,
+                            yesterday_ts + timedelta(hours=1),
+                            yesterday_ts + timedelta(hours=1),
+                        ),
+                    )
+
+                l2_today = await cli.post(
+                    f"/v1/goals/{g2_id}/logs",
+                    headers=h_alice,
+                    json={"client_uuid": str(uuid4()), "amount": 10, "date": today.isoformat()},
+                )
+                assert l2_today.status_code == 201
+                ev_create = Event(
+                    event_id=uuid4(),
+                    stream=uuid4(),
+                    seq=1,
+                    kind="activity.log.revised",
+                    resource_id=UUID(l2_today.json()["id"]),
+                    version=1,
+                    occurred_at=datetime.now(UTC),
+                )
+                async with worker_db.transaction() as session:
+                    await streak_reconcile_effect(session, ev_create)
+
+                hist_before_del = await cli.get(f"/v1/goals/{g2_id}/history", headers=h_alice)
+                assert hist_before_del.status_code == 200
+                assert hist_before_del.json()["current_streak"] == 3
+
+                del_resp = await cli.delete(f"/v1/logs/{y_win_log_id}", headers=h_alice)
+                assert del_resp.status_code == 204
+                # Repeating DELETE on an already-deleted log returns 404.
+                assert (
+                    await cli.delete(f"/v1/logs/{y_win_log_id}", headers=h_alice)
+                ).status_code == 404
+
+                with (
+                    psycopg.connect(
+                        host="127.0.0.1",
+                        port=db_port,
+                        user="postgres",
+                        password=secret,
+                        dbname="rise_test",
+                    ) as owner_conn,
+                    owner_conn.transaction(),
+                ):
+                    owner_conn.execute("SET LOCAL ROLE rise_owner")
+                    del_row = owner_conn.execute(
+                        "SELECT deleted_at FROM activity.activity_logs WHERE id = %s",
+                        (y_win_log_id,),
+                    ).fetchone()
+                    assert del_row is not None and del_row[0] is not None
+                    y_inst_row = owner_conn.execute(
+                        "SELECT logged_total, kept FROM goals.goal_instances WHERE id = %s",
+                        (y_inst_id,),
+                    ).fetchone()
+                    assert y_inst_row == (4, False)
+
+                ev_del = Event(
+                    event_id=uuid4(),
+                    stream=y_win_log_id,
+                    seq=2,
+                    kind="activity.log.revised",
+                    resource_id=y_win_log_id,
+                    version=2,
+                    occurred_at=datetime.now(UTC),
+                )
+                async with worker_db.transaction() as session:
+                    await streak_reconcile_effect(session, ev_del)
+                    await streak_reconcile_effect(session, ev_del)
+
+                with (
+                    psycopg.connect(
+                        host="127.0.0.1",
+                        port=db_port,
+                        user="postgres",
+                        password=secret,
+                        dbname="rise_test",
+                    ) as owner_conn,
+                    owner_conn.transaction(),
+                ):
+                    owner_conn.execute("SET LOCAL ROLE rise_owner")
+                    replay_state = owner_conn.execute(
+                        "SELECT current_streak, last_streak_update_date, projection_version "
+                        "FROM goals.streak_state WHERE goal_id = %s",
+                        (g2_id,),
+                    ).fetchone()
+                    replay_days = owner_conn.execute(
+                        "SELECT local_date, kept, logged_total, target_snapshot "
+                        "FROM goals.goal_days WHERE goal_id = %s ORDER BY local_date ASC",
+                        (g2_id,),
+                    ).fetchall()
+                    full_recalc = owner_conn.execute(
+                        "SELECT current_streak, projection_version "
+                        "FROM goals.reconcile_goal_streaks(%s)",
+                        (g2_id,),
+                    ).fetchone()
+                    recalc_state = owner_conn.execute(
+                        "SELECT current_streak, last_streak_update_date, projection_version "
+                        "FROM goals.streak_state WHERE goal_id = %s",
+                        (g2_id,),
+                    ).fetchone()
+                    recalc_days = owner_conn.execute(
+                        "SELECT local_date, kept, logged_total, target_snapshot "
+                        "FROM goals.goal_days WHERE goal_id = %s ORDER BY local_date ASC",
+                        (g2_id,),
+                    ).fetchall()
+
+                assert replay_state is not None
+                assert full_recalc is not None
+                assert recalc_state is not None
+                assert replay_state[0] == 1
+                assert replay_state[0] == full_recalc[0] == recalc_state[0]
+                assert replay_state[1] == recalc_state[1] == today
+                assert recalc_state[2] == replay_state[2] + 1
+                assert (
+                    replay_days
+                    == recalc_days
+                    == [
+                        (two_days_ago, True, 12, 10),
+                        (yesterday, False, 4, 10),
+                        (today, True, 10, 10),
+                    ]
+                )
+
+                hist_after_del = await cli.get(f"/v1/goals/{g2_id}/history", headers=h_alice)
+                assert hist_after_del.status_code == 200
+                body_after_del = hist_after_del.json()
+                assert body_after_del["current_streak"] == 1
+                by_date = {d["local_date"]: d for d in body_after_del["items"]}
+                assert by_date[two_days_ago.isoformat()]["kept"] is True
+                assert by_date[two_days_ago.isoformat()]["amount"] == 12
+                assert by_date[two_days_ago.isoformat()]["closed"] is True
+                assert by_date[yesterday.isoformat()]["kept"] is False
+                assert by_date[yesterday.isoformat()]["amount"] == 4
+                assert by_date[yesterday.isoformat()]["closed"] is True
+                assert by_date[today.isoformat()]["kept"] is True
+                assert by_date[today.isoformat()]["amount"] == 10
+                assert by_date[today.isoformat()]["closed"] is False
+                assert (
+                    await cli.get(f"/v1/goals/{g2_id}/history", headers=h_bob)
+                ).status_code == 404
         finally:
             await worker_db.engine.dispose()

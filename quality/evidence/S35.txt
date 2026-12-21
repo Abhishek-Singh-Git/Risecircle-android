@@ -1,5 +1,6 @@
 S35 - Measure private Android usage safely
 Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+UI/UX — deferred to future GUI/frontend phase: local emulator usage-access grant/revoke, no-egress, responsiveness, and restart checks (D10 owner review remains a separate non-UI decision item).
 2026-12-16 | Evidence still needed: UsageReducerTest passed (3). D10 review and local emulator grant/revoke, no egress, responsiveness and restart checks remain.
 
 Original record (historical commands and pending items superseded above):

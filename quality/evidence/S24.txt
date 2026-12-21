@@ -1,5 +1,6 @@
 S24 - Authorize live events and REST recovery
 Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+UI/UX — deferred to future GUI/frontend phase: on-device lifecycle, reconnect, gap recovery, and deduplication verification.
 2026-12-16 | Evidence still needed: Verify lifecycle, reconnect, gap recovery and deduplication on device.
 
 Original record (historical commands and pending items superseded above):

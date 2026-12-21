@@ -371,3 +371,155 @@ async def _exercise_interventions_live(monkeypatch: pytest.MonkeyPatch) -> None:
                     )
                     assert after_dis.dismissed is True
                     assert after_dis.effects == []
+
+                # 8. Concurrent revisions, late sync, and revocation racing thresholds
+                r_rules2 = await cli.put(
+                    "/v1/me/intervention-rules",
+                    json={
+                        "rules": [
+                            {"app_package": "com.example.video", "daily_budget_minutes": 30},
+                            {"app_package": "com.example.social", "daily_budget_minutes": 30},
+                        ]
+                    },
+                    headers=doer_hdr,
+                )
+                assert r_rules2.status_code == 200
+
+                t1 = t0 + timedelta(hours=1)
+
+                async def _eval_social(
+                    rev: int,
+                    *,
+                    minutes: int = 65,
+                    as_of: datetime | None = None,
+                    at: datetime | None = None,
+                    coverage: str = "COMPLETE",
+                ) -> object:
+                    eval_now = at or t1
+                    async with scoped(db, doer_actor, "interventions.eval", doer_id) as sess:
+                        return await evaluate_snapshot(
+                            sess,
+                            snapshot=EvaluateSnapshotIn(
+                                doer_id=doer_id,
+                                circle_id=circle_id,
+                                contract_id=contract_id,
+                                helper_id=helper_id,
+                                app_package="com.example.social",
+                                local_date=today,
+                                revision=rev,
+                                observed_minutes=minutes,
+                                coverage=coverage,  # type: ignore[arg-type]
+                                as_of=as_of or eval_now,
+                                is_synthetic_test=True,
+                            ),
+                            now=eval_now,
+                        )
+
+                # 8a. 5 concurrent revisions crossing all thresholds emit ONLY Stage 1
+                race_results = await asyncio.gather(*(_eval_social(rev) for rev in range(1, 6)))
+                emitted_race = [
+                    eff
+                    for res in race_results
+                    for eff in res.effects  # type: ignore[attr-defined]
+                ]
+                assert len(emitted_race) == 1
+                assert emitted_race[0].stage == 1
+                assert emitted_race[0].effect_kind == "reminder"
+                assert emitted_race[0].status == "emitted"
+                ep2_ids = {res.episode_id for res in race_results}  # type: ignore[attr-defined]
+                assert len(ep2_ids) == 1
+                ep2_id = next(iter(ep2_ids))
+                assert ep2_id is not None
+
+                # 8b. Late out-of-order revision, stale observation, and UNKNOWN coverage no-op
+                late_out = await _eval_social(4, minutes=90, at=t1 + timedelta(minutes=15))
+                assert late_out.highest_stage == 1  # type: ignore[attr-defined]
+                assert late_out.effects == []  # type: ignore[attr-defined]
+
+                stale_out2 = await _eval_social(
+                    6,
+                    minutes=90,
+                    as_of=t1 - timedelta(minutes=20),
+                    at=t1 + timedelta(minutes=15),
+                )
+                assert stale_out2.effects == []  # type: ignore[attr-defined]
+
+                unk_out = await _eval_social(
+                    7, minutes=90, coverage="UNKNOWN", at=t1 + timedelta(minutes=15)
+                )
+                assert unk_out.effects == []  # type: ignore[attr-defined]
+
+                # 8c. Concurrent Stage 2 evaluation racing nudge scope revocation
+                def _revoke_scope(scope_name: str) -> None:
+                    with (
+                        psycopg.connect(
+                            host="127.0.0.1",
+                            port=db_port,
+                            user="postgres",
+                            password=secret,
+                            dbname="rise_test",
+                        ) as owner_conn,
+                        owner_conn.transaction(),
+                    ):
+                        owner_conn.execute("SET LOCAL ROLE rise_owner")
+                        owner_conn.execute(
+                            "UPDATE consent.contract_scopes SET enabled = false "
+                            "WHERE contract_id = %s AND scope = %s",
+                            (contract_id, scope_name),
+                        )
+
+                s2_race, _ = await asyncio.gather(
+                    _eval_social(8, minutes=65, at=t1 + timedelta(minutes=10)),
+                    asyncio.to_thread(_revoke_scope, "nudge"),
+                )
+                assert s2_race.highest_stage == 2  # type: ignore[attr-defined]
+                assert len(s2_race.effects) == 1  # type: ignore[attr-defined]
+                assert s2_race.effects[0].effect_kind == "help_request"  # type: ignore[attr-defined]
+                assert s2_race.effects[0].status in (  # type: ignore[attr-defined]
+                    "emitted",
+                    "skipped_no_grant",
+                )
+                s2_status = s2_race.effects[0].status  # type: ignore[attr-defined]
+
+                # 8d. Revoke timeout scope before Stage 4 -> Stage 3 & Stage 4 both skipped
+                await asyncio.to_thread(_revoke_scope, "timeout")
+                s3_rev = await _eval_social(9, minutes=65, at=t1 + timedelta(minutes=20))
+                assert s3_rev.highest_stage == 3  # type: ignore[attr-defined]
+                assert len(s3_rev.effects) == 1  # type: ignore[attr-defined]
+                assert s3_rev.effects[0].status == "skipped_no_grant"  # type: ignore[attr-defined]
+
+                s4_rev = await _eval_social(10, minutes=65, at=t1 + timedelta(minutes=30))
+                assert s4_rev.highest_stage == 4  # type: ignore[attr-defined]
+                assert len(s4_rev.effects) == 1  # type: ignore[attr-defined]
+                assert s4_rev.effects[0].status == "skipped_no_grant"  # type: ignore[attr-defined]
+
+                with (
+                    psycopg.connect(
+                        host="127.0.0.1",
+                        port=db_port,
+                        user="postgres",
+                        password=secret,
+                        dbname="rise_test",
+                    ) as owner_conn,
+                    owner_conn.transaction(),
+                ):
+                    owner_conn.execute("SET LOCAL ROLE rise_owner")
+                    owner_conn.execute("SELECT set_config('rise.scope', 'worker:verify', true)")
+                    ep2_row = owner_conn.execute(
+                        "SELECT highest_stage, last_revision "
+                        "FROM interventions.episodes WHERE id = %s",
+                        (ep2_id,),
+                    ).fetchone()
+                    assert ep2_row == (4, 10)
+                    fx_rows = owner_conn.execute(
+                        "SELECT stage, effect_kind, status "
+                        "FROM interventions.stage_effects "
+                        "WHERE episode_id = %s ORDER BY stage ASC",
+                        (ep2_id,),
+                    ).fetchall()
+                    assert fx_rows == [
+                        (1, "reminder", "emitted"),
+                        (2, "help_request", s2_status),
+                        (3, "partner_alert", "skipped_no_grant"),
+                        (4, "timeout_intent", "skipped_no_grant"),
+                    ]

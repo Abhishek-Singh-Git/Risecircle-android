@@ -1,5 +1,7 @@
 S36 - Validate usage summaries and scoped projections in isolation
-Status: PARTIAL | Debug compile/JVM PASS (2026-12-14) and `test_usage_live.py` PASS (2026-12-21).
+Date: 2026-12-21
+Status: PASS | Backend isolated-projection live Docker verification (`#10`, verified by `@verifier` `#13`), Ruff/format/mypy strict, and Debug compile/JVM (`PeerUsageModels`/`PeerUsageViewModel`, 2026-12-14) PASS. (Isolated router remains intentionally unmounted on public release app pending P1.)
+2026-12-21 | Verified (`#10`, independently re-verified by `@verifier` `#13`): `ruff check` (`All checks passed!`), `ruff format --check` (`6 files already formatted`), `mypy --strict` (`Success: no issues found in 6 source files`), and Docker `pytest -p no:cacheprovider -v` (`#10` batch `task-75`: `1 passed, 5 failed in 104.74s`; `tests/integration/usage/test_usage_live.py::test_usage_isolated_projections_live` PASSED). Added explicit `state == "unavailable"` assertions for both missing day row and `UNKNOWN` coverage alongside `available`/`stale`/`hidden`. Prior missing `unavailable` assertion gap is closed.
 2026-12-21 | Owner ran 5-suite backend batch -> **5 passed in 60.45s** (`tests/integration/usage/test_usage_live.py` passed: release route exclusion, stale 409, hidden app excluded in SQL, `available`, `stale`, `hidden` on block override, 404 wrong recipient, withdrawal blocks same-day rebind). Kept `PARTIAL` honestly: `test_usage_live.py` does not explicitly assert the `unavailable` projection state.
 2026-12-16 | Evidence still needed: Peer adapter compiled. No saved test result demonstrates distinct synthetic hidden, stale and unavailable states.
 

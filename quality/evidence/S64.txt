@@ -1,5 +1,14 @@
-S64 Verification Evidence - 2026-12-14
-Status: PARTIAL (Implementation, contracts, registry, inventory, Ruff & Mypy PASS; live PostgreSQL/Docker test pending Docker Desktop startup)
+S64 Verification Evidence - 2026-12-21 (reconciled from 2026-12-14)
+Status: PASS (backend, DB/migration, contracts, registry, inventory, Ruff, Mypy, and live Docker PostgreSQL erasure cascade test PASS)
+
+Verified live result (2026-12-21):
+- Commits: `27c4132` (S64 implementation) and `6fae6d9` (test-only fix verifying erasure tombstone via admin connection because worker role lacks `principals` `SELECT`).
+- Owner-run live Docker verification (recorded in `quality/evidence/S65.txt`):
+  `cd backend; .\.venv\Scripts\pytest.exe tests/integration/erasure/test_web_deletion_live.py tests/integration/erasure/test_erasure_live.py -q -> 2 passed, 1 warning in 38.37s (harmless .pytest_cache WinError 5 warning)`
+- No Android UI belongs to S64 (in-app and web deletion UI are delivered and verified in S65).
+
+Historical record (2026-12-14 — superseded by 6fae6d9 and the 2026-12-21 live PASS above):
+Original status: PARTIAL (Implementation, contracts, registry, inventory, Ruff & Mypy PASS; live PostgreSQL/Docker test pending Docker Desktop startup)
 
 Implemented:
 - Migration: backend/migrations/versions/s64_001.py (down_revision=s63_001)
@@ -18,7 +27,7 @@ Checks executed locally:
 - ruff check & ruff format --check on S64 files -> All checks passed
 - mypy app/domains/erasure app/jobs/erasure -> Success: no issues found in 7 source files
 - pytest tests/contracts/test_wire.py tests/jobs/test_registry.py tests/integration/lifecycle/test_retention_live.py -k "not live" -q -> 7 passed
-- pytest tests/integration/erasure/test_erasure_live.py -> BLOCKED (Docker Desktop pipe unavailable after server restart)
+- pytest tests/integration/erasure/test_erasure_live.py -> [superseded 2026-12-14] BLOCKED (Docker Desktop pipe unavailable after server restart)
 
-Pending owner-run verification (with Docker Desktop running):
+Historical pending command (completed 2026-12-21; superseded by live PASS above):
 cd backend; .\.venv\Scripts\pytest.exe tests/integration/erasure/test_erasure_live.py -q
