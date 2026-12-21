@@ -32,6 +32,13 @@ class KeystoreRefreshVault @Inject constructor(
     private val alias = "rise.session.refresh.v1"
     private val aad = "rise.session.refresh.v1".encodeToByteArray()
 
+    private fun ensureDir(dir: File): File {
+        check(dir.isDirectory || dir.mkdirs() || dir.isDirectory) {
+            "Unable to create no-backup directory: ${dir.absolutePath}"
+        }
+        return dir
+    }
+
     private fun tokenFile(): File = File(context.noBackupFilesDir, "session_refresh.bin")
     private fun pendingFile(): File = File(context.noBackupFilesDir, "session_logout_pending.flag")
 
@@ -65,7 +72,8 @@ class KeystoreRefreshVault @Inject constructor(
             iv + doFinal(token.encodeToByteArray())
         }
         val file = tokenFile()
-        val tmp = File(file.parentFile, "${file.name}.tmp")
+        val parent = ensureDir(checkNotNull(file.parentFile) { "Missing parent directory for ${file.absolutePath}" })
+        val tmp = File(parent, "${file.name}.tmp")
         tmp.writeBytes(sealed)
         if (!tmp.renameTo(file)) {
             file.writeBytes(sealed)
@@ -108,6 +116,7 @@ class KeystoreRefreshVault @Inject constructor(
     override suspend fun setPendingRemoteLogout(pending: Boolean) = withContext(threads.io) {
         val file = pendingFile()
         if (pending) {
+            ensureDir(checkNotNull(file.parentFile) { "Missing parent directory for ${file.absolutePath}" })
             file.writeText("1")
         } else {
             file.delete()

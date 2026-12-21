@@ -61,9 +61,17 @@ abstract class UsageDatabase : RoomDatabase() {
     abstract fun summaries(): UsageSummaryDao
 
     companion object {
-        fun open(context: Context): UsageDatabase =
-            Room.databaseBuilder(context.applicationContext, UsageDatabase::class.java, "usage_private.db")
+        fun open(context: Context): UsageDatabase {
+            val app = context.applicationContext
+            val name = "usage_private.db"
+            app.getDatabasePath(name).parentFile?.let { dir ->
+                check(dir.isDirectory || dir.mkdirs() || dir.isDirectory) {
+                    "Unable to create database directory: ${dir.absolutePath}"
+                }
+            }
+            return Room.databaseBuilder(app, UsageDatabase::class.java, name)
                 .build()
+        }
     }
 }
 

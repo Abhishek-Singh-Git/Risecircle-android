@@ -33,6 +33,12 @@ class StorageTest {
     private val entry = EntryPointAccessors.fromApplication(context, StorageEntry::class.java)
     private val vault = Vault()
     private fun id() = UUID.randomUUID().toString()
+    private fun ensureDir(dir: File?) {
+        val target = checkNotNull(dir) { "Missing parent directory" }
+        check(target.isDirectory || target.mkdirs() || target.isDirectory) {
+            "Unable to create directory: ${target.absolutePath}"
+        }
+    }
 
     @Test fun populatedUpgradeAndReopen() = runBlocking(Dispatchers.IO) {
         val db = "upgrade-${id()}"
@@ -41,6 +47,7 @@ class StorageTest {
         val ref = id().encodeToByteArray()
         try {
             // Synthetic pre-index S08 database. Room validates the upgraded schema on open.
+            ensureDir(context.getDatabasePath(db).parentFile)
             context.openOrCreateDatabase(db, Context.MODE_PRIVATE, null).use {
                 it.execSQL("CREATE TABLE operations(id TEXT NOT NULL PRIMARY KEY, " +
                     "generation TEXT NOT NULL, state TEXT NOT NULL, sealedMetadata BLOB NOT NULL)")
@@ -93,6 +100,7 @@ class StorageTest {
                 assertTrue(it.operations().insert(row) > 0)
             }
             // Test-only opaque IDs and a one-way check of the synthetic reference.
+            ensureDir(marker.parentFile)
             marker.writeText(listOf(Process.myPid(), gen, op, ref.hashCode()).joinToString(" "))
         } else {
             val (pid, gen, op, expected) = marker.readText().split(" ")

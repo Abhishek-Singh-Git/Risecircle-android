@@ -74,9 +74,16 @@ abstract class PrivateStore : RoomDatabase() {
             }
         }
 
-        fun open(context: Context, name: String) =
-            Room.databaseBuilder(context.applicationContext, PrivateStore::class.java, name)
+        fun open(context: Context, name: String): PrivateStore {
+            val app = context.applicationContext
+            app.getDatabasePath(name).parentFile?.let { dir ->
+                check(dir.isDirectory || dir.mkdirs() || dir.isDirectory) {
+                    "Unable to create database directory: ${dir.absolutePath}"
+                }
+            }
+            return Room.databaseBuilder(app, PrivateStore::class.java, name)
                 .addMigrations(indexMigration).build()
+        }
     }
 }
 
