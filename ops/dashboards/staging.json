@@ -1,0 +1,17 @@
+{
+  "dashboard_name": "risecircle-staging-s68",
+  "region": "ap-south-1",
+  "owner": "Abhishek Singh",
+  "decision_basis": "D22 (APPROVED 2026-12-21)",
+  "provisioning": "offline_spec_only_pending_P3",
+  "widgets": [
+    {"id": "api_5xx_rate", "metric": "http_5xx_ratio_5m", "alert_threshold": "> 0.01 (5m)"},
+    {"id": "api_latency_p95", "metric": "http_latency_ms_p95", "slo": "reads <= 350ms, writes <= 600ms"},
+    {"id": "db_pool_util", "metric": "db_pool_utilization_5m", "alert_threshold": ">= 0.80 (5m)"},
+    {"id": "ws_drop_rate", "metric": "ws_drop_ratio_5m", "alert_threshold": "> 0.10 (5m)"},
+    {"id": "job_lag_p99", "metric": "job_due_lag_seconds_p99", "slo": "<= 60s"},
+    {"id": "critical_jobs", "metric": "critical_job_failures", "alert_threshold": "> 0 (immediate)"},
+    {"id": "purge_backlog", "metric": "purge_breaches", "alert_threshold": "> 0 (immediate)"},
+    {"id": "ledger_integrity", "metric": "ledger_mismatches", "alert_threshold": "> 0 (immediate)"}
+  ]
+}

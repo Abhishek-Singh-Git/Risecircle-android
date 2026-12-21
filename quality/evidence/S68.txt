@@ -1,0 +1,24 @@
+S68 - Instrument operations and exercise alerts
+Date: 2026-12-21
+Status: PARTIAL | Offline sanitized observability, bounded-label filter, alert evaluator (all 6 S68/D22 rules + storm dedup + recovery), dashboard spec, incident runbook, and unit canary tests PASS (`4 passed in 0.04s`, ruff/format/mypy strict clean). CloudWatch/Sentry live sinks remain gated on `P3`; Android Sentry diagnostics deferred to GUI/frontend phase.
+
+Delivered artifacts:
+- `backend/app/core/observability/__init__.py`
+- `backend/app/core/observability/telemetry.py` (`scrub_text`, `sanitize_event`, `filter_metric_labels`, `MetricsSnapshot`, `AlertEvaluator`, `FailOpenTelemetrySink`)
+- `ops/dashboards/staging.json` (`risecircle-staging-s68`, offline spec only pending `P3`)
+- `ops/runbooks/incidents/README.md` (`ap-south-1`, `Abhishek Singh`, best-effort staging rota)
+- `backend/tests/unit/test_s68_observability.py`
+
+Verified results (2026-12-21, sandbox):
+- `ruff check app/core/observability tests/unit/test_s68_observability.py`: `All checks passed!`
+- `ruff format --check app/core/observability tests/unit/test_s68_observability.py`: `3 files already formatted`
+- `mypy --strict app/core/observability tests/unit/test_s68_observability.py`: `Success: no issues found in 3 source files`
+- `pytest -p no:cacheprovider tests/unit/test_s68_observability.py -v`: **4 passed in 0.04s**
+  - `test_canary_scrubbing_preserves_request_id`
+  - `test_high_cardinality_labels_are_dropped`
+  - `test_alerts_dedup_and_recover`
+  - `test_fail_open_sink_handles_collector_outage`
+
+Remaining external / deferred items:
+- Live CloudWatch / Sentry / OpenTelemetry collector wiring requires `P3` cloud monitoring accounts.
+- Android `core/diagnostics` Sentry integration (no screenshots/replay/raw breadcrumbs) deferred to GUI/frontend phase.
