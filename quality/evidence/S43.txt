@@ -1,5 +1,6 @@
 S43 - Checkpoint · revocation and accountable support
 Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+2026-12-21 | AI-SELF static manifest audit (Track B, B1): PASS — `android/app/src/main/AndroidManifest.xml` declares only `INTERNET`, `POST_NOTIFICATIONS`, and `PACKAGE_USAGE_STATS`; `android:allowBackup="false"`, `android:usesCleartextTraffic="false"`; zero `QUERY_ALL_PACKAGES`, `BIND_ACCESSIBILITY_SERVICE`, or `BIND_DEVICE_ADMIN`; no `src/release` overrides; zero `DevicePolicyManager`/`AccessibilityService` usages in `src/main/kotlin/`. Compiled release-APK manifest audit remains deferred to `S69`, and `P1`/`P2` remain unresolved.
 UI/UX — deferred to future GUI/frontend phase: emulator revocation drill (compiled release manifest audit and unresolved P1/P2 gates remain separate non-UI items).
 2026-12-16 | Evidence still needed: Emulator revocation drill and compiled release manifest audit. P1 and P2 remain unresolved.
 

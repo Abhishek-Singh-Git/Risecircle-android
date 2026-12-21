@@ -1,5 +1,6 @@
 S33 - Build the doer and helper consent controls
 Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+2026-12-21 | Track B, B2: Owner skipped manual TalkBack swipe walkthrough; TalkBack label/wording review remains DEFERRED to Track D (UI/UX phase) — not marked PASS. (S33 stays PARTIAL.)
 UI/UX — deferred to future GUI/frontend phase: consent controls lint verification, scope preview against request, accessibility review, and revocation retry after process death.
 2026-12-16 | Evidence still needed: Verify lint, scope preview against request, accessibility and revocation retry after process death.
 

@@ -1,5 +1,7 @@
 S42 - Offer voluntary breathing and focus recovery
-Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+Status: PARTIAL | Debug compile/JVM PASS (2026-12-14), `D13` APPROVED (2026-12-21), and owner-run force-stop relaunch/no-crash check PASS (2026-12-21). Note: post-launch `pidof` printed empty immediately (spawn timing) and in-app Recovery timer/screen-reader observations remain for Track B2 / Track D.
+2026-12-21 | Track B, B2: Owner skipped manual TalkBack swipe walkthrough; TalkBack label/wording review remains DEFERRED to Track D (UI/UX phase) — not marked PASS. (S42 stays PARTIAL.)
+2026-12-21 | Owner manual drill (Track B, B1) | `Pixel_6_API_37(AVD) - 17` | PARTIAL-PASS (force-stop/relaunch/no-crash) | `pidof` before kill: `32131`; `am force-stop` + `am start` clean; `logcat -d -t 200` matching `FATAL|AndroidRuntime` was empty (zero crashes). In-app Recovery timer visual check and TalkBack labels remain for B2 / Track D.
 UI/UX — deferred to future GUI/frontend phase: recovery flow process restoration and screen-reader drill (D13 owner review remains a separate non-UI decision item).
 2026-12-16 | Evidence still needed: RecoveryTest passed (1). D13 review, process restoration and screen-reader drill remain.
 

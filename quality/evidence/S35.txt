@@ -1,5 +1,6 @@
 S35 - Measure private Android usage safely
-Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+Status: PARTIAL | Debug compile/JVM PASS (2026-12-14), `D10` APPROVED (2026-12-21), and owner-run emulator `appops` grant/revoke + force-stop restart + logcat no-crash/no-egress check PASS (2026-12-21). Note: manual in-app Wellbeing screen tap confirmation was not included in owner output — keep visual/UI check deferred to Track D.
+2026-12-21 | Owner manual drill (Track B, B1) | `Pixel_6_API_37(AVD) - 17` | PARTIAL-PASS (ADB/lifecycle/no-egress) | `:app:installDebug` BUILD SUCCESSFUL (46s), `MainActivity` launched cleanly; `GET_USAGE_STATS` toggled `default` -> `allow` -> `ignore`, force-stop & relaunch clean; `logcat -d -t 200` matching `FATAL|AndroidRuntime|usage|http://|https://` was empty (zero crashes, zero usage HTTP egress). In-app Wellbeing UI visual observation omitted from report (deferred to Track D).
 UI/UX — deferred to future GUI/frontend phase: local emulator usage-access grant/revoke, no-egress, responsiveness, and restart checks (D10 owner review remains a separate non-UI decision item).
 2026-12-16 | Evidence still needed: UsageReducerTest passed (3). D10 review and local emulator grant/revoke, no egress, responsiveness and restart checks remain.
 

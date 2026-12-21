@@ -1,5 +1,6 @@
 S54 Verification Evidence (21 December 2026)
-Status: PARTIAL | Debug compile/JVM PASS (2026-12-14) and `DisputesJourneyTest` PASS (2/2, 2026-12-21).
+Status: PARTIAL | Debug compile/JVM PASS (2026-12-14), `DisputesJourneyTest` PASS (2/2, 2026-12-21), and owner-run emulator rotation + force-stop relaunch/no-crash check PASS (2026-12-21).
+2026-12-21 | Owner manual drill (Track B, B1) | `Pixel_6_API_37(AVD) - 17` | PARTIAL-PASS (rotation/kill/relaunch/no-crash) | Pre-kill PID `1286`, landscape↔portrait rotation (`user_rotation` 1→0) clean, force-stop + relaunch spawned fresh PID `2039`, `logcat -d -t 300` (`FATAL|AndroidRuntime`) empty. Feature-specific archived-appeal visual spot-check remains deferred to Track D.
 UI/UX — deferred to future GUI/frontend phase: on-device process restoration verification (automated DisputesJourneyTest 2/2 passed 2026-12-21).
 2026-12-21 | Owner ran `.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest` on `Pixel_6_API_37(AVD) - 17`: BUILD SUCCESSFUL in 4m 24s (28 tests: 26 passed, 2 skipped [`FoundationTest`], 0 failed). `DisputesJourneyTest` PASS (2/2, 10.948s): `deletedParticipantRendersDeletedUserAndAppealLinkWorks`, `disputeScreenShowsNoEvidenceNotice`. Remaining: verify process restoration on device.
 2026-12-16 | Evidence still needed: Run DisputesJourneyTest and verify archived appeal and process restoration.
