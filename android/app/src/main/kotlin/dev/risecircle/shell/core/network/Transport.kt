@@ -1,5 +1,6 @@
 package dev.risecircle.shell.core.network
 
+import dev.risecircle.shell.BuildConfig
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import java.io.IOException
 import java.time.DateTimeException
@@ -15,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
@@ -93,16 +95,25 @@ private fun client(
             } else result
         }.build()
 
+internal val appOrigin = BuildConfig.API_ORIGIN.toHttpUrl()
+
+// Only the app modules' default origin is configurable. Keep transfers and explicit test origins isolated.
+internal fun appEndpoint(origin: HttpUrl, transfer: Boolean): HttpUrl =
+    if (!transfer && origin == "https://127.0.0.1:8443".toHttpUrl()) appOrigin else origin
+
 internal fun originRetrofit(
     origin: HttpUrl,
     transfer: Boolean,
     testTrust: TestTransportTrust? = null,
     authHeader: (() -> String?)? = null
-): Retrofit = Retrofit.Builder()
-    .baseUrl(origin.newBuilder().encodedPath("/").query(null).fragment(null).build())
-    .client(client(origin, transfer, testTrust, authHeader))
-    .addConverterFactory(wire.asConverterFactory("application/json".toMediaType()))
-    .build()
+): Retrofit {
+    val endpoint = if (testTrust == null) appEndpoint(origin, transfer) else origin
+    return Retrofit.Builder()
+        .baseUrl(endpoint.newBuilder().encodedPath("/").query(null).fragment(null).build())
+        .client(client(endpoint, transfer, testTrust, authHeader))
+        .addConverterFactory(wire.asConverterFactory("application/json".toMediaType()))
+        .build()
+}
 
 private class AuthorityLost : Exception()
 

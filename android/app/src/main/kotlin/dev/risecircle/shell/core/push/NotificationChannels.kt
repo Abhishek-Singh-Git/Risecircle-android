@@ -4,11 +4,15 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import dev.risecircle.shell.MainActivity
 
 object NotificationChannels {
+    internal const val OPEN_INBOX = "dev.risecircle.shell.OPEN_INBOX"
     const val CHANNEL_VERIFIED_UPDATES = "verified_updates"
 
     fun ensureChannels(context: Context) {
@@ -42,13 +46,28 @@ object NotificationChannels {
             return
         }
         ensureChannels(context)
+        val itemId = inboxId(eventId) ?: return
+        val tap = Intent(context, MainActivity::class.java).apply {
+            action = OPEN_INBOX
+            identifier = itemId
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val content = PendingIntent.getActivity(context, 0, tap, PendingIntent.FLAG_IMMUTABLE)
+        val publicVersion = Notification.Builder(context, CHANNEL_VERIFIED_UPDATES)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("RiseCircle")
+            .setContentText("You have an update.")
+            .build()
         val title = category.replaceFirstChar { it.uppercase() }
         val notification = Notification.Builder(context, CHANNEL_VERIFIED_UPDATES)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText(summary)
+            .setContentIntent(content)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setAutoCancel(true)
             .build()
-        nm.notify(eventId.hashCode(), notification)
+        nm.notify(itemId, 0, notification)
     }
 }

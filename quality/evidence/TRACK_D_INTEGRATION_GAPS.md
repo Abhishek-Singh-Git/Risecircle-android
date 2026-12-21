@@ -1,10 +1,31 @@
 # Track D integration gaps
 
+## Step B update, 2026-12-22
+
+Base `60958b0`. These source findings supersede the matching rows in the historical inventory below. **Owner compilation, JVM, emulator and live checks are pending.** See [Step B evidence](TrackD-Phase0-IntegrationFix.txt) for commands and the exact file list.
+
+| Gap | Current implementation | Remaining evidence or limit |
+| --- | --- | --- |
+| Bearer group (a) | Fixed in source across 27 paths. Chat 5, consent 8, goals 4, partners 2, Today 5, pending logs 1, realtime 2. `sendRevocation` and `sendLog` each serve two paths, leaving 25 formatting expressions. Both the WebSocket upgrade and REST sync send a full header. | MockWebServer checks include a rotated-token replay. The shared calls cover worker HTTP requests. Actual Android queue execution still needs device testing. Groups (b) and (c) were left alone. |
+| A1 | Debug-only `rise.debugOrigin` feeds the default REST origin and WSS endpoint. Redirects stay disabled. | Verify the owner tunnel, certificate, host and upgrade support. |
+| A2 | `MainActivity.onCreate` starts process-owned restoration. `SessionManager` starts in Restoring and serializes profile validation with login and logout. Workers await restoration. | Check kill/relaunch and rotation on a signed-in test account. |
+| A3 | Connected unique work retries the original logout scope. Only the attempt UUID enters WorkData. A verified new login invalidates old work. | Partial. Process loss or expired credentials can prevent remote revocation. A durable pending flag survives. A new login clearing it does not prove revocation. |
+| N1 | `InboxActions` adds authenticated list, preference read/update and explicit mark-read. | Partial. The Phase 1 controls are out of scope. Server reads still cap at 50 with no cursor input. |
+| N2 | `PushSyncWorker` treats the event as a hint. The notification uses the actual displayed inbox row ID, private lock-screen fallback and immutable launcher intent. `resolveTap` checks the current account and authorized inbox before publishing `pendingTarget`. | Partial. `InboxItemView` omits `event_id`. Category matching cannot prove which original event produced a row. No Inbox destination exists yet. Phase 1 must consume the session-scoped target, recheck access and render the item. A tap alone never marks it read. |
+| N3 | Authenticated session changes enqueue binding. The worker resolves the latest FCM token, retries Unknown/unavailable, and fails on denial or missing Firebase configuration. Android 13+ requests permission once after authentication. | Verify Firebase configuration, delivery and permission denial on device. Existing PushRepository storage and wider A5 cleanup still need review. |
+| R1 | Authenticated foreground lifetime owns the socket. Subscription cleanup removes cursors and account sign-out clears socket state. | Partial. Full multi-page repair and snapshot delivery remain outside this pass. |
+| C1 | `ChatViewModel` cancels the prior collector, unsubscribes in cleanup, fences late results by room instance and clears private content on denial. | Test A to B under a delayed refresh. Chat UI remains Phase 1. |
+| C2 | An uncertain send reuses the trimmed message's pending UUID in the current room. Concurrent duplicate taps are suppressed. | Partial. After confirmation the same text is a new message. Room exit or process loss drops pending state. Durable private drafts need account isolation, retention and cleanup rules before storage. |
+
+All other findings retain their previous scope. No feature screen, backend, API schema, permission, dependency, migration or approval changed.
+
+## Phase 0 baseline, historical
+
 2026-12-21 · Phase 0 · Static source review, based on local 870cb07 plus the Phase 0 navigation changes. No feature fixes or live verification in this inventory. Paths start at the repository root. Line numbers refer to this working tree. Use the named symbols if lines move. Phase means the Track D phase that exercises the path. P1, P2 and P3 remain separate release gates.
 
 **Severity**. Critical risks a false privacy, consent or irreversible result. High blocks a core task, loses a write or risks stale private information. Medium leaves important behaviour incomplete. Low denotes record drift. None means no missing authorization prefix at that site.
 
-## Authorization audit
+## Authorization audit at Phase 0
 
 The 82 main-source `withAuthenticatedCall` callbacks include 55 already formatted HTTP calls, 26 raw HTTP requests and one callback that only obtains a token for a socket. The socket sends that token raw at the upgrade. **27 incorrect sends across seven files**. Count each transmission site once, independent of retries.
 
@@ -14,7 +35,7 @@ The 82 main-source `withAuthenticatedCall` callbacks include 55 already formatte
 
 ### (a) Real bugs
 
-Every row supplies the raw token where a complete Authorization value is required. Only these sites belong in the proposed prefix pass.
+These rows originally supplied raw tokens. Step B corrected the request paths above. The original line references and impacts are retained for review.
 
 | File | Line and transmitted call | Phase | Severity | User effect |
 | --- | --- | --- | --- | --- |
@@ -61,7 +82,7 @@ Severity **None** for the prefix. Public entry still requires its own input chec
 | `android/app/src/main/kotlin/dev/risecircle/shell/feature/profile/deletion/DeletionRepository.kt` | 39–42 checkErasureStatus → getErasureStatus, `android/app/src/main/kotlin/dev/risecircle/shell/feature/profile/deletion/DeletionWire.kt:61–63` | 4 | Signed-out receipt status requires X-Erasure-Receipt. This is a capability, not unrestricted public data. |
 | `android/app/src/main/kotlin/dev/risecircle/shell/core/network/upload/ProofUploadClient.kt` | 45–64 putConditional, `android/app/src/main/kotlin/dev/risecircle/shell/core/network/Transport.kt:204–217` Transfers.upload/read | 3 | Provider URLs are separately authorized. Forwarding an API Authorization header would disclose credentials. |
 
-## Gaps Phase 1 would exercise
+## Phase 1 gaps at the Phase 0 baseline
 
 These are source findings and risks. The user effects have not been demonstrated in a live two-user run.
 

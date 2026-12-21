@@ -22,6 +22,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
 import dev.risecircle.shell.core.session.SessionManager
+import dev.risecircle.shell.core.session.SessionState
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,30 +43,30 @@ class ConsentRepository @Inject constructor(
     private val keyPendingRevokes = stringSetPreferencesKey("contract_ids")
 
     suspend fun listContracts(): Outcome<ContractListResponseDto> =
-        sessions.withAuthenticatedCall { bearer -> api.listContracts(bearer) }
+        sessions.withAuthenticatedCall { token -> api.listContracts("Bearer $token") }
 
     suspend fun offerContract(
         circleId: String,
         request: ContractCreateRequestDto
-    ): Outcome<ContractViewDto> = sessions.withAuthenticatedCall { bearer ->
-        api.offerContract(bearer, circleId, request)
+    ): Outcome<ContractViewDto> = sessions.withAuthenticatedCall { token ->
+        api.offerContract("Bearer $token", circleId, request)
     }
 
     suspend fun acceptContract(contractId: String, version: Long): Outcome<ContractViewDto> =
-        sessions.withAuthenticatedCall { bearer ->
-            api.acceptContract(bearer, contractId, ContractDecisionRequestDto(version))
+        sessions.withAuthenticatedCall { token ->
+            api.acceptContract("Bearer $token", contractId, ContractDecisionRequestDto(version))
         }
 
     suspend fun declineContract(contractId: String, version: Long): Outcome<ContractViewDto> =
-        sessions.withAuthenticatedCall { bearer ->
-            api.declineContract(bearer, contractId, ContractDecisionRequestDto(version))
+        sessions.withAuthenticatedCall { token ->
+            api.declineContract("Bearer $token", contractId, ContractDecisionRequestDto(version))
         }
 
     suspend fun replaceContract(
         contractId: String,
         request: ContractReplaceRequestDto
-    ): Outcome<ContractViewDto> = sessions.withAuthenticatedCall { bearer ->
-        api.replaceContract(bearer, contractId, request)
+    ): Outcome<ContractViewDto> = sessions.withAuthenticatedCall { token ->
+        api.replaceContract("Bearer $token", contractId, request)
     }
 
     suspend fun revokeContract(contractId: String): Outcome<ContractViewDto> {
@@ -76,9 +77,7 @@ class ConsentRepository @Inject constructor(
                 prefs[keyPendingRevokes] = current + contractId
             }
         }
-        val outcome = sessions.withAuthenticatedCall { bearer ->
-            api.revokeContract(bearer, contractId)
-        }
+        val outcome = sessions.sendRevocation(api, contractId)
         if (outcome is Outcome.Received) {
             clearPendingRevocation(contractId)
         } else if (outcome is Outcome.Unavailable || outcome is Outcome.Unknown) {
@@ -99,8 +98,8 @@ class ConsentRepository @Inject constructor(
     }
 
     suspend fun putHiddenApps(packages: List<String>): Outcome<HiddenAppsResponseDto> =
-        sessions.withAuthenticatedCall { bearer ->
-            api.putHiddenApps(bearer, HiddenAppsPutRequestDto(packages))
+        sessions.withAuthenticatedCall { token ->
+            api.putHiddenApps("Bearer $token", HiddenAppsPutRequestDto(packages))
         }
 }
 
@@ -114,14 +113,14 @@ class ConsentRevokeWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        sessions.restoreSession()
+        if (sessions.state.value !is SessionState.Authenticated) return Result.retry()
         val pending = repository.pendingRevocations()
         for (cid in pending) {
-            val outcome = sessions.withAuthenticatedCall { bearer ->
-                api.revokeContract(bearer, cid)
-            }
+            val outcome = sessions.sendRevocation(api, cid)
             when (outcome) {
                 is Outcome.Received -> repository.clearPendingRevocation(cid)
-                is Outcome.Denied -> repository.clearPendingRevocation(cid)
+                is Outcome.Denied -> return Result.failure() // Keep the intent until revocation is confirmed.
                 is Outcome.Unavailable, Outcome.Unknown -> return Result.retry()
             }
         }
@@ -145,3 +144,6 @@ class ConsentRevokeWorker @AssistedInject constructor(
         }
     }
 }
+
+internal suspend fun SessionManager.sendRevocation(api: ConsentApi, contractId: String) =
+    withAuthenticatedCall { token -> api.revokeContract("Bearer $token", contractId) }

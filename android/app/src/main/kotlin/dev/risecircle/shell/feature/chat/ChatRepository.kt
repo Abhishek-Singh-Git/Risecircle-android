@@ -11,24 +11,24 @@ class ChatRepository @Inject constructor(
     private val sessions: SessionManager
 ) {
     suspend fun listMessages(circleId: String, limit: Int = 30): Outcome<MessageListResponseDto> =
-        sessions.withAuthenticatedCall { bearer -> api.listMessages(bearer, circleId, limit) }
+        sessions.withAuthenticatedCall { token -> api.listMessages("Bearer $token", circleId, limit) }
 
     suspend fun sendMessage(
         circleId: String,
         text: String,
         clientUuid: String
-    ): Outcome<MessageViewDto> = sessions.withAuthenticatedCall { bearer ->
-        api.sendMessage(bearer, circleId, MessageCreateRequestDto(text = text, clientUuid = clientUuid))
+    ): Outcome<MessageViewDto> = sessions.withAuthenticatedCall { token ->
+        api.sendMessage("Bearer $token", circleId, MessageCreateRequestDto(text = text, clientUuid = clientUuid))
     }
 
     suspend fun deleteMessage(messageId: String): Outcome<Unit> =
-        sessions.withAuthenticatedCall { bearer -> api.deleteMessage(bearer, messageId) }
+        sessions.withAuthenticatedCall { token -> api.deleteMessage("Bearer $token", messageId) }
 
     suspend fun putReaction(messageId: String, kind: String): Outcome<ReactionSummaryResponseDto> =
-        sessions.withAuthenticatedCall { bearer ->
-            api.putReaction(bearer, messageId, ReactionPutRequestDto(kind = kind))
+        sessions.withAuthenticatedCall { token ->
+            api.putReaction("Bearer $token", messageId, ReactionPutRequestDto(kind = kind))
         }
 
     suspend fun deleteReaction(messageId: String): Outcome<ReactionSummaryResponseDto> =
-        sessions.withAuthenticatedCall { bearer -> api.deleteReaction(bearer, messageId) }
+        sessions.withAuthenticatedCall { token -> api.deleteReaction("Bearer $token", messageId) }
 }

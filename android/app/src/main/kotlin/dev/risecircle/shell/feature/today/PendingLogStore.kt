@@ -108,6 +108,8 @@ class PendingLogSyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        // WorkManager may start this process before MainActivity. Never purge during restoration.
+        sessions.restoreSession()
         val auth = sessions.state.value as? SessionState.Authenticated
         if (auth == null) {
             store.purgeAll()
@@ -115,17 +117,7 @@ class PendingLogSyncWorker @AssistedInject constructor(
         }
         val entries = store.listForSession(auth.sessionId).filterNot { it.staleDateConflict }
         for (entry in entries) {
-            val outcome = sessions.withAuthenticatedCall { bearer ->
-                api.createLog(
-                    bearer,
-                    entry.goalId,
-                    ActivityLogCreateRequestDto(
-                        clientUuid = entry.clientUuid,
-                        amount = entry.amount,
-                        date = entry.localDate
-                    )
-                )
-            }
+            val outcome = sessions.sendLog(api, entry)
             when (outcome) {
                 is Outcome.Received -> store.remove(entry.clientUuid)
                 is Outcome.Denied -> {

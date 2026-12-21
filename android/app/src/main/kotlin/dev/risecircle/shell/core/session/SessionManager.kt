@@ -26,8 +26,11 @@ import dev.risecircle.shell.core.network.createSafetyApi
 import dev.risecircle.shell.core.network.wire
 import dev.risecircle.shell.core.storage.PrivateStore
 import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,24 +79,45 @@ class SessionManager internal constructor(
     private val protectedApi: ProtectedAuthApi,
     private val vault: RefreshVault,
     private val cleaner: LocalAccountCleaner,
-    private val threads: AppDispatchers
+    private val threads: AppDispatchers,
+    private val scheduleLogout: (String?) -> Unit = {}
 ) {
+    private val transitions = Mutex()
     private val refreshMutex = Mutex()
-    private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut())
+    private val _state = MutableStateFlow<SessionState>(SessionState.Restoring)
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
     @Volatile private var accessToken: String? = null
     @Volatile private var sessionId: String? = null
     @Volatile private var generation: Long = 0L
 
-    internal suspend fun onLoginSuccess(tokens: SessionTokensResponse): Outcome<MeProfileResponse> {
-        vault.setPendingRemoteLogout(false)
-        vault.saveRefreshToken(tokens.refreshToken)
-        accessToken = tokens.accessToken
-        sessionId = tokens.sessionId
-        generation += 1L
+    // A retry can use only the original, memory-only access credential. Never persist it in WorkManager.
+    private class LogoutAttempt(val token: String, val allDevices: Boolean) {
+        val id = UUID.randomUUID().toString()
+    }
+    private var pending: LogoutAttempt? = null
+    @Volatile private var accountEpoch = 0L
+
+    internal suspend fun onLoginSuccess(tokens: SessionTokensResponse): Outcome<MeProfileResponse> =
+        transitions.withLock {
+            refreshMutex.withLock {
+                accountEpoch++
+                vault.saveRefreshToken(tokens.refreshToken)
+                accessToken = tokens.accessToken
+                sessionId = tokens.sessionId
+                generation++
+            }
+            verifyLogin(tokens)
+        }
+
+    private suspend fun verifyLogin(tokens: SessionTokensResponse): Outcome<MeProfileResponse> {
         return when (val profile = fetchProfile()) {
             is Outcome.Received -> {
+                pending = null
+                if (vault.isPendingRemoteLogout()) {
+                    withContext(threads.io) { scheduleLogout(null) }
+                    vault.setPendingRemoteLogout(false)
+                }
                 _state.value = SessionState.Authenticated(profile.value, tokens.sessionId)
                 profile
             }
@@ -108,20 +132,32 @@ class SessionManager internal constructor(
         }
     }
 
-    suspend fun restoreSession() {
-        _state.value = SessionState.Restoring
+    suspend fun restoreSession() = transitions.withLock {
+        if (_state.value != SessionState.Restoring) return@withLock
+        try {
+            restoreOnce()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            accessToken = null
+            sessionId = null
+            _state.value = SessionState.SignedOut("Session unavailable. Please sign in again.")
+        }
+    }
+
+    private suspend fun restoreOnce() {
         val pendingLogout = vault.isPendingRemoteLogout()
         val storedRefresh = vault.readRefreshToken()
-        if (storedRefresh == null) {
+        if (pendingLogout || storedRefresh == null) {
             _state.value = SessionState.SignedOut(
                 notice = if (pendingLogout) {
-                    "Signed out on this device. Remote revocation is pending until you reconnect and sign in."
+                    "Signed out on this device. Remote logout could not be confirmed."
                 } else null,
                 pendingRemoteLogout = pendingLogout
             )
             return
         }
-        val refreshed = refreshSingleFlight(failedGeneration = generation)
+        val refreshed = refreshSingleFlight(generation, accountEpoch)
         if (refreshed == null) {
             _state.value = SessionState.SignedOut(
                 notice = "Your session ended. Please sign in again.",
@@ -146,28 +182,39 @@ class SessionManager internal constructor(
     suspend fun <T : Any> withAuthenticatedCall(
         call: suspend (accessToken: String) -> Response<T>
     ): Outcome<T> = withContext(threads.io) {
-        val currentToken = accessToken
-        val currentGen = generation
-        val tokenToUse = currentToken ?: refreshSingleFlight(failedGeneration = currentGen)
+        val (epoch, currentToken, currentGen) = refreshMutex.withLock {
+            Triple(accountEpoch, accessToken, generation)
+        }
+        if (_state.value is SessionState.SignedOut && currentToken == null) {
+            return@withContext Outcome.Denied(401, Problem.UNAUTHORIZED)
+        }
+        val tokenToUse = currentToken ?: refreshSingleFlight(currentGen, epoch)
             ?: return@withContext Outcome.Denied(401, Problem.UNAUTHORIZED)
 
+        val unauthorized = Outcome.Denied(401, Problem.UNAUTHORIZED)
+        if (epoch != accountEpoch) return@withContext unauthorized
         val first = executeOnce { call(tokenToUse) }
+        if (epoch != accountEpoch) return@withContext unauthorized
         if (first !is Outcome.Denied || first.status != 401) {
             return@withContext first
         }
 
-        val nextToken = refreshSingleFlight(failedGeneration = currentGen)
+        val nextToken = refreshSingleFlight(currentGen, epoch)
             ?: return@withContext Outcome.Denied(401, Problem.UNAUTHORIZED)
 
         val replayed = executeOnce { call(nextToken) }
+        if (epoch != accountEpoch) return@withContext unauthorized
         if (replayed is Outcome.Denied && replayed.status == 401) {
-            clearLocalOnly(notice = "Session expired. Please sign in again.")
+            refreshMutex.withLock {
+                if (epoch == accountEpoch) clearLocalOnly(notice = "Session expired. Please sign in again.")
+            }
         }
         replayed
     }
 
-    private suspend fun refreshSingleFlight(failedGeneration: Long): String? =
+    private suspend fun refreshSingleFlight(failedGeneration: Long, epoch: Long): String? =
         refreshMutex.withLock {
+            if (epoch != accountEpoch) return@withLock null
             if (generation != failedGeneration && accessToken != null) {
                 return@withLock accessToken
             }
@@ -203,42 +250,62 @@ class SessionManager internal constructor(
             null
         }
 
-    suspend fun logout(allDevices: Boolean) {
-        val tokenSnapshot = accessToken
-        clearLocalOnly(notice = null)
-        if (tokenSnapshot == null) {
-            vault.setPendingRemoteLogout(true)
-            _state.value = SessionState.SignedOut(
-                notice = "Signed out on this device. Remote logout is pending until reconnection.",
-                pendingRemoteLogout = true
-            )
-            return
-        }
-        val outcome = withContext(threads.io) {
-            executeOnce {
-                val header = "Bearer $tokenSnapshot"
-                if (allDevices) protectedApi.logoutAll(header) else protectedApi.logout(header)
+    suspend fun logout(allDevices: Boolean): Unit = transitions.withLock {
+        // Local sign-out and scheduling must survive the owner screen leaving composition.
+        withContext(NonCancellable + threads.io) {
+            val attempt = refreshMutex.withLock {
+                val original = accessToken
+                vault.setPendingRemoteLogout(true)
+                clearLocalOnly(notice = null)
+                original?.let { LogoutAttempt(it, allDevices) }
+            }
+            pending = attempt
+            showPendingLogout(retryable = attempt != null)
+            if (attempt != null) {
+                scheduleLogout(attempt.id)
+                if (tryLogout(attempt) != LogoutResult.RETRY) scheduleLogout(null)
             }
         }
-        when (outcome) {
+    }
+
+    internal suspend fun retryLogout(id: String): LogoutResult = transitions.withLock {
+        val attempt = pending
+        when {
+            attempt == null && vault.isPendingRemoteLogout() -> LogoutResult.UNCONFIRMED
+            attempt == null || attempt.id != id -> LogoutResult.OBSOLETE
+            else -> tryLogout(attempt)
+        }
+    }
+
+    private suspend fun tryLogout(attempt: LogoutAttempt): LogoutResult {
+        val header = "Bearer " + attempt.token
+        val result = executeOnce {
+            if (attempt.allDevices) protectedApi.logoutAll(header) else protectedApi.logout(header)
+        }
+        return when (result) {
             is Outcome.Received -> {
+                pending = null
                 vault.setPendingRemoteLogout(false)
                 _state.value = SessionState.SignedOut(
-                    notice = if (allDevices) "Signed out of all devices." else "Signed out."
+                    notice = if (attempt.allDevices) "Signed out of all devices." else "Signed out."
                 )
+                LogoutResult.CONFIRMED
             }
             is Outcome.Denied -> {
-                vault.setPendingRemoteLogout(false)
-                _state.value = SessionState.SignedOut(notice = "Signed out on this device.")
+                pending = null
+                showPendingLogout(retryable = false)
+                LogoutResult.UNCONFIRMED
             }
-            is Outcome.Unavailable, Outcome.Unknown -> {
-                vault.setPendingRemoteLogout(true)
-                _state.value = SessionState.SignedOut(
-                    notice = "Signed out on this device. Remote revocation is pending until you reconnect.",
-                    pendingRemoteLogout = true
-                )
-            }
+            is Outcome.Unavailable, Outcome.Unknown -> LogoutResult.RETRY
         }
+    }
+
+    private fun showPendingLogout(retryable: Boolean) {
+        _state.value = SessionState.SignedOut(
+            notice = if (retryable) "Signed out here. Remote logout is pending."
+                else "Signed out here. Remote logout could not be confirmed.",
+            pendingRemoteLogout = true
+        )
     }
 
     internal suspend fun clearLocalAfterDeletion(notice: String) {
@@ -246,6 +313,7 @@ class SessionManager internal constructor(
     }
 
     private suspend fun clearLocalOnly(notice: String?) {
+        accountEpoch++
         accessToken = null
         sessionId = null
         generation += 1L
@@ -322,6 +390,9 @@ object SessionModule {
         protectedApi: ProtectedAuthApi,
         vault: RefreshVault,
         cleaner: LocalAccountCleaner,
-        threads: AppDispatchers
-    ): SessionManager = SessionManager(authApi, protectedApi, vault, cleaner, threads)
+        threads: AppDispatchers,
+        @ApplicationContext context: Context
+    ): SessionManager = SessionManager(authApi, protectedApi, vault, cleaner, threads) { id ->
+        RemoteLogoutWorker.schedule(context, id)
+    }
 }

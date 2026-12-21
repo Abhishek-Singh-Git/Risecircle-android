@@ -1,0 +1,79 @@
+Track D / Step B / Phase 0 integration fixes
+2026-12-22 | Base 60958b0 | IMPLEMENTED LOCALLY, OWNER VERIFICATION PENDING
+The owner confirmed the previous Phase 0 commit and push. Its results apply only to that earlier build.
+No Phase 1 UI, backend, migration, contract, manifest, dependency, release gate or decision changes.
+
+Source review
+- All 27 originally identified transmission paths now supply Bearer once. Chat 5, consent 8, goals 4, partners 2, Today 5, log worker 1, WebSocket 1 and REST backfill 1. The shared sendLog and sendRevocation requests account for four of those paths. Circles, Challenges, PushRepository, AuthTransport and Wire files remain unchanged.
+- Cold entry starts restoration once per process. Foreground and worker restoration serialize. Refresh and profile verification precede member access. Old requests cannot replay a new account's credential. Revocation worker denials retain the local intent and fail the job. Pending logs wait for restoration.
+- Connected WorkManager logout retry keeps the original scope and stores only an attempt ID in work input. A later verified login cancels stale work. No access token is written to disk. The pending flag cannot authorize remote revocation after process loss or access expiry. The server requires a live credential. Do not claim remote success from local cleanup.
+- Room switches cancel collection, unsubscribe and ignore old results. Denial clears chat state. Concurrent duplicate sends are suppressed. Retry of the same trimmed pending text in the same open room reuses client_uuid. Persistence across room exit or process death is deferred to avoid storing private chat bodies without approved account separation and cleanup.
+- Authenticated GET/PUT /v1/me/notification-preferences, GET /v1/inbox and POST /v1/inbox/{item_id}/read match backend/app/domains/notifications/router.py and wire.py. An immutable explicit notification intent carries the displayed inbox row ID. The currently authorized list must contain that ID before InboxActions.pendingTarget is published. Taps never write read state. The list has a 50-row cap and no event_id. A hint cannot be mapped definitively to an original event. Rendering the selected item and connecting preference controls require the Phase 1 Inbox screen.
+- Login and FCM token change schedule a connected bind using the current provider token. Unknown/unavailable retry. Missing Firebase configuration and denied binding fail. API 33+ requests optional notification permission once after authentication. Provider configuration and actual delivery are unverified.
+- Debug origin is HTTPS-only. The WebSocket uses the same host and port over WSS. No redirect, trust override or release enablement was added.
+
+Static checks performed on 2026-12-22
+- Git diff whitespace check and a targeted scan of Bearer sites, shared calls and excluded paths.
+- Kotlin 2.3.20 PSI via local JDK JShell parsed 141 Kotlin files and android/app/build.gradle.kts with zero syntax errors. No Gradle invocation.
+- Scanned 395 imports across the 18 changed Kotlin and build files. Checked project declarations, platform 37.0 classes, cached dependency archives and Kotlin extension names. No missing imports identified. Static checks cannot establish type resolution, Hilt generation or runtime correctness.
+- Added 17 JVM tests. IntegrationRequestsTest has 10 for headers, rotation of credentials, REST/WS, origin isolation, inbox and push result policy. IntegrationLifecycleTest has 7 for restoration, logout retry, account isolation, late chat refresh, denial and duplicate sends. Worker request functions are tested at the HTTP boundary. Android storage, WorkManager scheduling, permission prompts and FCM require device evidence.
+
+Owner verification pending
+Run from PowerShell with the Pixel_6_API_37 emulator booted and a dedicated test account if live checks are intended.
+Set-Location "C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android"
+$env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest
+
+Use XML totals in android/app/build/test-results/testDebugUnitTest/ and android/app/build/outputs/androidTest-results/connected/. Record failures, skipped tests and live evidence separately. The two FoundationTest cases require live arguments. Hosted checks and the existing aggregate-runner gaps remain separate.
+
+Optional trusted development tunnel, owner only
+1. Use a dedicated emulator with synthetic data. A different debug origin must never inherit real credentials. Start with a fresh emulator or clean test installation. Use an owner-controlled non-production HTTPS hostname trusted by Android, with a tunnel forwarding HTTPS and WebSocket Upgrade to the host's local ASGI port. No public deployment or insecure TLS fallback. The tunnel must preserve the host header. Do not expose internal ingress.
+2. In the host's configured local backend PowerShell session, set the trusted host before startup. Use the existing local database, signing and environment settings. Enter only the hostname, without a path, port or credentials.
+$env:RISECIRCLE_HTTP_HOST = (Read-Host "Trusted tunnel hostname").Trim().ToLowerInvariant()
+$origin = "https://$env:RISECIRCLE_HTTP_HOST"
+Set-Location "C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android\backend"
+uv run --locked uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8100 --no-access-log --no-proxy-headers
+3. Map the trusted tunnel to 127.0.0.1:8100. In the Android PowerShell session at repository root, enter the same hostname.
+$origin = "https://" + (Read-Host "Trusted tunnel hostname").Trim().ToLowerInvariant()
+.\android\gradlew.bat -p android --console=plain "-Prise.debugOrigin=$origin" :app:installDebug
+adb shell am start -n dev.risecircle.shell/.MainActivity
+4. To revert, sign out while the test host is reachable and reinstall without the Gradle property. Default origin is https://127.0.0.1:8443/. A default loopback install still needs a trusted matching TLS endpoint.
+
+Manual checks pending
+- Sign in, rotate and verify one permission request on API 33+. Deny and verify the app remains usable. Background and kill the process without clearing data, then relaunch. Expect profile validation and protected entry only after authentication.
+adb shell input keyevent KEYCODE_HOME
+adb shell am kill dev.risecircle.shell
+adb shell am start -n dev.risecircle.shell/.MainActivity
+- With a disposable session, disconnect, sign out and reconnect before token expiry without killing the app. Verify the original session is revoked on the server. Repeat after process loss and verify the pending notice. Verify that a new account is never revoked by stale work.
+- With owner-provisioned Firebase, check pre-login token delivery, post-login bind, permission denial and an authorized notification tap. Verify stale IDs and another account cannot resolve the target. No screen-level success can be claimed until Phase 1.
+- Exercise queued revocation and log replay under the actual Android scheduler when the corresponding feature paths are accessible. Live WSS and multi-user chat, TalkBack and visual review remain pending.
+- No sandbox Gradle, live provider call, server launch, remote operation, staging or commit. Step B requires owner results and a separate owner commit. Phase 1 requires explicit approval.
+
+Rollback
+Revert only the separate Step B commit after review. No database migration. Sign out of test accounts and remove any test-only tunnel property before returning to a different origin.
+
+Step B files (21)
+IMPLEMENTATION_STATUS.md
+android/app/build.gradle.kts
+android/app/src/main/kotlin/dev/risecircle/shell/MainActivity.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/network/Transport.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/push/InboxActions.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/push/NotificationChannels.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/push/PushSyncWorker.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/realtime/RealtimeClient.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/session/RemoteLogoutWorker.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/session/SessionManager.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/chat/ChatRepository.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/chat/ChatViewModel.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/ConsentRepository.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/GoalsRepository.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/partners/PartnersRepository.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/today/PendingLogStore.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayRepository.kt
+android/app/src/test/kotlin/dev/risecircle/shell/IntegrationLifecycleTest.kt
+android/app/src/test/kotlin/dev/risecircle/shell/IntegrationRequestsTest.kt
+quality/evidence/TRACK_D_INTEGRATION_GAPS.md
+quality/evidence/TrackD-Phase0-IntegrationFix.txt

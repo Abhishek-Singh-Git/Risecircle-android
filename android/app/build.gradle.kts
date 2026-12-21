@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -21,7 +23,21 @@ android {
     }
 
     sourceSets["androidTest"].assets.srcDir("schemas")
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    buildTypes.named("debug") {
+        val origin = providers.gradleProperty("rise.debugOrigin")
+            .orElse("https://127.0.0.1:8443").get()
+        require(origin.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?"))) {
+            "rise.debugOrigin must be an HTTPS host with optional port only"
+        }
+        val parsed = URI(origin)
+        require(parsed.host != null && (parsed.port == -1 || parsed.port in 1..65535))
+        buildConfigField("String", "API_ORIGIN", "\"$origin\"")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.java.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.java.get())

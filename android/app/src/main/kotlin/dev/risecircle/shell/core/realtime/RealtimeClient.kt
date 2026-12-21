@@ -2,8 +2,11 @@ package dev.risecircle.shell.core.realtime
 
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
+import dev.risecircle.shell.core.network.appOrigin
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -39,6 +43,13 @@ sealed interface RealtimeConnectionState {
     data object SnapshotRequired : RealtimeConnectionState
 }
 
+internal val eventsUrl = appOrigin.toString().replaceFirst("https://", "wss://") + "v1/events"
+
+internal fun eventRequest(wsUrl: String, token: String): Request {
+    require(wsUrl == eventsUrl)
+    return Request.Builder().url(wsUrl).header("Authorization", "Bearer $token").build()
+}
+
 @Singleton
 class RealtimeClient @Inject constructor(
     private val syncApi: SyncApi,
@@ -48,6 +59,8 @@ class RealtimeClient @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
     private val json = Json { ignoreUnknownKeys = true }
     private val wsClient: OkHttpClient = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
         .pingInterval(25, TimeUnit.SECONDS)
         .readTimeout(35, TimeUnit.SECONDS)
         .build()
@@ -59,24 +72,23 @@ class RealtimeClient @Inject constructor(
     private val _hints = MutableSharedFlow<WsHintEvent>(extraBufferCapacity = 64)
     val hints: SharedFlow<WsHintEvent> = _hints.asSharedFlow()
 
-    private val subscribedStreams = linkedSetOf<String>()
-    private val cursors = mutableMapOf<String, Long>()
-    private var activeSocket: WebSocket? = null
+    private val subscribedStreams = CopyOnWriteArraySet<String>()
+    private val hasSubscriptions = MutableStateFlow(false)
+    private val cursors = ConcurrentHashMap<String, Long>()
+    @Volatile private var activeSocket: WebSocket? = null
     private var runnerJob: Job? = null
     private var pongJob: Job? = null
-    private var lastPongMs: Long = 0L
+    @Volatile private var lastPongMs: Long = 0L
 
-    fun startForeground(wsUrl: String = "wss://127.0.0.1:8443/v1/events") {
+    @Synchronized
+    fun startForeground(wsUrl: String = eventsUrl) {
+        require(wsUrl == eventsUrl)
         if (runnerJob?.isActive == true) return
         runnerJob = scope.launch {
             var attempt = 0
             while (isActive) {
-                val state = sessions.state.value
-                if (state !is SessionState.Authenticated) {
-                    disconnectSocket()
-                    delay(1_000)
-                    continue
-                }
+                hasSubscriptions.first { it }
+                if (sessions.state.value !is SessionState.Authenticated) break
                 _connectionState.value = RealtimeConnectionState.Connecting
                 val bearerOutcome = sessions.withAuthenticatedCall { bearer ->
                     retrofit2.Response.success(bearer)
@@ -99,14 +111,26 @@ class RealtimeClient @Inject constructor(
         }
     }
 
+    @Synchronized
     fun stopForeground() {
         runnerJob?.cancel()
         runnerJob = null
         disconnectSocket()
     }
 
+    internal fun isSubscribed(stream: String) = stream in subscribedStreams
+
+    @Synchronized
+    internal fun clearSession() {
+        stopForeground()
+        subscribedStreams.clear()
+        hasSubscriptions.value = false
+        cursors.clear()
+    }
+
     suspend fun subscribe(stream: String) = withContext(dispatchers.io) {
         subscribedStreams.add(stream)
+        hasSubscriptions.value = true
         val cursor = cursors[stream] ?: 0L
         backfillStream(stream, cursor)
         activeSocket?.send("""{"type":"subscribe","streams":["$stream"]}""")
@@ -114,26 +138,32 @@ class RealtimeClient @Inject constructor(
 
     suspend fun unsubscribe(stream: String) = withContext(dispatchers.io) {
         subscribedStreams.remove(stream)
-        activeSocket?.send("""{"type":"unsubscribe","streams":["$stream"]}""")
+        cursors.remove(stream)
+        hasSubscriptions.value = subscribedStreams.isNotEmpty()
+        val sent = activeSocket?.send("""{"type":"unsubscribe","streams":["$stream"]}""")
+        if (subscribedStreams.isEmpty()) activeSocket?.close(1000, "unsubscribed")
+        sent
     }
 
     private suspend fun openSocketAndWait(wsUrl: String, bearer: String): Boolean {
         val closedSignal = kotlinx.coroutines.CompletableDeferred<Boolean>()
         var opened = false
-        val request = Request.Builder()
-            .url(wsUrl)
-            .header("Authorization", bearer)
-            .build()
+        val request = eventRequest(wsUrl, bearer)
+        val owner = kotlin.coroutines.coroutineContext[Job] ?: error("Missing socket owner")
 
         val socket = wsClient.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (!owner.isActive) {
+                    webSocket.cancel()
+                    return
+                }
                 opened = true
                 lastPongMs = System.currentTimeMillis()
                 _connectionState.value = RealtimeConnectionState.Connected
                 if (subscribedStreams.isNotEmpty()) {
                     val listJson = subscribedStreams.joinToString(",") { "\"$it\"" }
                     webSocket.send("""{"type":"subscribe","streams":[$listJson]}""")
-                    scope.launch {
+                    scope.launch(owner) {
                         subscribedStreams.toList().forEach { s ->
                             backfillStream(s, cursors[s] ?: 0L)
                         }
@@ -143,18 +173,20 @@ class RealtimeClient @Inject constructor(
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                if (!owner.isActive) return
                 val obj = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
                     ?: return
                 when (obj["type"]?.jsonPrimitive?.content) {
                     "pong" -> lastPongMs = System.currentTimeMillis()
                     "hint" -> {
                         val stream = obj["stream"]?.jsonPrimitive?.content ?: return
+                        if (!isSubscribed(stream)) return
                         val seq = obj["seq"]?.jsonPrimitive?.longOrNull ?: return
                         val eventId = obj["event_id"]?.jsonPrimitive?.content ?: return
                         val kind = obj["kind"]?.jsonPrimitive?.content ?: return
                         val prev = cursors[stream] ?: 0L
                         if (seq > prev + 1) {
-                            scope.launch { backfillStream(stream, prev) }
+                            scope.launch(owner) { backfillStream(stream, prev) }
                         } else if (seq > prev) {
                             cursors[stream] = seq
                         }
@@ -165,8 +197,10 @@ class RealtimeClient @Inject constructor(
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 webSocket.close(1000, null)
-                if (code == 4401 || code == 4403) {
+                if (owner.isActive && (code == 4401 || code == 4403)) {
                     subscribedStreams.clear()
+                    hasSubscriptions.value = false
+                    cursors.clear()
                 }
                 closedSignal.complete(opened)
             }
@@ -175,12 +209,21 @@ class RealtimeClient @Inject constructor(
                 closedSignal.complete(opened)
             }
         })
-        activeSocket = socket
-        val result = closedSignal.await()
-        pongJob?.cancel()
-        activeSocket = null
-        _connectionState.value = RealtimeConnectionState.Disconnected
-        return result
+        synchronized(this) {
+            if (!owner.isActive) {
+                socket.cancel()
+                return false
+            }
+            activeSocket = socket
+        }
+        try {
+            return closedSignal.await()
+        } finally {
+            socket.cancel()
+            synchronized(this) {
+                if (activeSocket === socket) disconnectSocket()
+            }
+        }
     }
 
     private fun startHeartbeatWatchdog(webSocket: WebSocket) {
@@ -201,10 +244,10 @@ class RealtimeClient @Inject constructor(
     }
 
     private suspend fun backfillStream(stream: String, cursor: Long) {
-        val outcome = sessions.withAuthenticatedCall { bearer ->
-            syncApi.sync(bearer, stream, cursor)
+        val outcome = sessions.withAuthenticatedCall { token ->
+            syncApi.sync("Bearer $token", stream, cursor)
         }
-        if (outcome is Outcome.Received) {
+        if (outcome is Outcome.Received && stream in subscribedStreams) {
             val dto = outcome.value
             cursors[stream] = dto.nextCursor
             if (dto.snapshotRequired) {

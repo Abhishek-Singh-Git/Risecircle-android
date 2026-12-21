@@ -14,10 +14,10 @@ class PartnersRepository @Inject constructor(
         circleId: String,
         date: String,
         available: Boolean
-    ): Outcome<AvailabilityResponseDto> = sessions.withAuthenticatedCall { bearer ->
-        api.putAvailability(bearer, AvailabilityPutRequestDto(circleId, date, available))
+    ): Outcome<AvailabilityResponseDto> = sessions.withAuthenticatedCall { token ->
+        api.putAvailability("Bearer $token", AvailabilityPutRequestDto(circleId, date, available))
     }
 
     suspend fun listAssignments(): Outcome<AssignmentListResponseDto> =
-        sessions.withAuthenticatedCall { bearer -> api.listAssignments(bearer) }
+        sessions.withAuthenticatedCall { token -> api.listAssignments("Bearer $token") }
 }

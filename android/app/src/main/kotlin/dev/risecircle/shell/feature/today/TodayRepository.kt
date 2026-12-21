@@ -17,10 +17,10 @@ class TodayRepository @Inject constructor(
     private val pendingStore: PendingLogStore
 ) {
     suspend fun getToday(): Outcome<TodayResponseDto> =
-        sessions.withAuthenticatedCall { bearer -> api.getToday(bearer) }
+        sessions.withAuthenticatedCall { token -> api.getToday("Bearer $token") }
 
     suspend fun getFeed(date: String? = null): Outcome<FeedResponseDto> =
-        sessions.withAuthenticatedCall { bearer -> api.getFeed(bearer, date) }
+        sessions.withAuthenticatedCall { token -> api.getFeed("Bearer $token", date) }
 
     suspend fun pendingLogs(): List<PendingLogEntry> {
         val auth = sessions.state.value as? SessionState.Authenticated ?: return emptyList()
@@ -39,17 +39,7 @@ class TodayRepository @Inject constructor(
             createdAtMs = System.currentTimeMillis()
         )
         pendingStore.enqueue(entry)
-        val outcome = sessions.withAuthenticatedCall { bearer ->
-            api.createLog(
-                bearer,
-                goalId,
-                ActivityLogCreateRequestDto(
-                    clientUuid = clientUuid,
-                    amount = amount,
-                    date = localDate
-                )
-            )
-        }
+        val outcome = sessions.sendLog(api, entry)
         when (outcome) {
             is Outcome.Received -> pendingStore.remove(clientUuid)
             is Outcome.Denied -> {
@@ -67,10 +57,23 @@ class TodayRepository @Inject constructor(
     suspend fun discardPending(clientUuid: String) = pendingStore.remove(clientUuid)
 
     suspend fun patchLog(logId: String, amount: Int, version: Long): Outcome<ActivityLogViewDto> =
-        sessions.withAuthenticatedCall { bearer ->
-            api.patchLog(bearer, logId, ActivityLogPatchRequestDto(amount = amount, version = version))
+        sessions.withAuthenticatedCall { token ->
+            api.patchLog("Bearer $token", logId, ActivityLogPatchRequestDto(amount = amount, version = version))
         }
 
     suspend fun deleteLog(logId: String): Outcome<Unit> =
-        sessions.withAuthenticatedCall { bearer -> api.deleteLog(bearer, logId) }
+        sessions.withAuthenticatedCall { token -> api.deleteLog("Bearer $token", logId) }
 }
+
+internal suspend fun SessionManager.sendLog(api: TodayApi, entry: PendingLogEntry) =
+    withAuthenticatedCall { token ->
+        api.createLog(
+            "Bearer $token",
+            entry.goalId,
+            ActivityLogCreateRequestDto(
+                clientUuid = entry.clientUuid,
+                amount = entry.amount,
+                date = entry.localDate
+            )
+        )
+    }

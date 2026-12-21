@@ -11,11 +11,11 @@ class GoalsRepository @Inject constructor(
     private val sessions: SessionManager
 ) {
     suspend fun listGoals(): Outcome<GoalListResponseDto> =
-        sessions.withAuthenticatedCall { bearer -> api.listGoals(bearer) }
+        sessions.withAuthenticatedCall { token -> api.listGoals("Bearer $token") }
 
     suspend fun createGoal(title: String, target: Int, unit: String): Outcome<GoalViewDto> =
-        sessions.withAuthenticatedCall { bearer ->
-            api.createGoal(bearer, GoalCreateRequestDto(title = title, target = target, unit = unit))
+        sessions.withAuthenticatedCall { token ->
+            api.createGoal("Bearer $token", GoalCreateRequestDto(title = title, target = target, unit = unit))
         }
 
     suspend fun updateGoal(
@@ -23,10 +23,10 @@ class GoalsRepository @Inject constructor(
         title: String?,
         target: Int?,
         version: Long
-    ): Outcome<GoalViewDto> = sessions.withAuthenticatedCall { bearer ->
-        api.updateGoal(bearer, goalId, GoalUpdateRequestDto(title = title, target = target, version = version))
+    ): Outcome<GoalViewDto> = sessions.withAuthenticatedCall { token ->
+        api.updateGoal("Bearer $token", goalId, GoalUpdateRequestDto(title = title, target = target, version = version))
     }
 
     suspend fun deleteGoal(goalId: String): Outcome<Unit> =
-        sessions.withAuthenticatedCall { bearer -> api.deleteGoal(bearer, goalId) }
+        sessions.withAuthenticatedCall { token -> api.deleteGoal("Bearer $token", goalId) }
 }

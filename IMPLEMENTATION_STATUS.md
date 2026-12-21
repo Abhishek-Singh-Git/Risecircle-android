@@ -15,7 +15,7 @@ Screenshots, visual approval, TalkBack and physical-device review remain pending
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Design system, motion, navigation and accessibility baseline | PASS (owner-run verified, 2026-12-21). Manual review pending. |
-| Step B | Integration fixes in a separate commit | Waiting for owner confirmation of the Phase 0 commit and push. |
+| Step B | Integration fixes in a separate commit | Owner confirmed Phase 0 commit and push. [Step B](quality/evidence/TrackD-Phase0-IntegrationFix.txt) implemented locally on 2026-12-22. Owner verification pending. Inbox navigation, remote logout after process loss and durable chat retries remain partial. |
 | 1 | Auth, Circles, Inbox, push preferences and Chat | Not started. Requires Step B verification, its separate commit and explicit owner approval. |
 | 2 | Today, goals, consent, partners, wellbeing, support and recovery | Not started |
 | 3 | Challenges, proof, disputes, rankings and rituals | Not started |
