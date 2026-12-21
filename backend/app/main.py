@@ -16,7 +16,15 @@ from app.adapters.redis.windows import connect
 from app.adapters.storage import InMemoryStorageAdapter
 from app.core.config import ConfigurationError, Environment, load_settings
 from app.core.db.runtime import Database
-from app.core.http.boundary import HEALTH, PROTECTED, PUBLIC, Boundary, http_error, invalid
+from app.core.http.boundary import (
+    HEALTH,
+    PROTECTED,
+    PUBLIC,
+    WEB_PUBLIC,
+    Boundary,
+    http_error,
+    invalid,
+)
 from app.core.http.contracts import attach_contract
 from app.core.http.wire import Health
 from app.core.limits.service import Admission
@@ -34,12 +42,12 @@ from app.domains.circles.router import router as circles_router
 from app.domains.competition.daily.router import router as daily_scores_router
 from app.domains.competition.teams.router import router as teams_router
 from app.domains.competition.weeks.router import router as weeks_router
-from app.domains.erasure.router import router as erasure_router
-from app.domains.rituals.router import router as rituals_router
 from app.domains.consent.router import router as consent_router
 from app.domains.devices.events import register_device_invalidation_handler
 from app.domains.devices.router import router as devices_router
 from app.domains.disputes.router import router as disputes_router
+from app.domains.erasure.router import router as erasure_router
+from app.domains.erasure.web.router import router as erasure_web_router
 from app.domains.goals.router import router as goals_router
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
@@ -49,6 +57,7 @@ from app.domains.media.view.router import router as media_view_router
 from app.domains.notifications.router import router as notifications_router
 from app.domains.partners.router import router as partners_router
 from app.domains.profile.router import router as profile_router
+from app.domains.rituals.router import router as rituals_router
 from app.domains.safety.router import router as safety_router
 from app.domains.sessions.router import router as sessions_router
 from app.domains.support.router import router as support_router
@@ -143,8 +152,10 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
     app.add_middleware(
         Boundary,
         host=host,
-        allowed=HEALTH if internal else frozenset(PUBLIC) | frozenset(PROTECTED),
-        actions=None if internal else (PUBLIC | PROTECTED),
+        allowed=HEALTH
+        if internal
+        else frozenset(PUBLIC) | frozenset(PROTECTED) | frozenset(WEB_PUBLIC),
+        actions=None if internal else (PUBLIC | PROTECTED | WEB_PUBLIC),
         protected=frozenset() if internal else frozenset(PROTECTED),
     )
     app.add_exception_handler(HTTPException, http_error)
@@ -198,6 +209,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         register_support_safety()
         register_challenge_notifications()
         app.include_router(v1)
+        app.include_router(erasure_web_router)
         app.include_router(realtime_router)
         attach_contract(app)
     return app

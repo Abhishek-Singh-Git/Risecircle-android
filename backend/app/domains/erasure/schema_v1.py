@@ -5,11 +5,14 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
+    LargeBinary,
     MetaData,
     Table,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -57,4 +60,33 @@ def tables(metadata: MetaData) -> tuple[Table, ...]:
         Column("recorded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         schema="erasure",
     )
-    return (erasure_requests, erasure_tasks, erasure_journal)
+    web_deletion_grants = Table(
+        "web_deletion_grants",
+        metadata,
+        Column("id", UUID(as_uuid=True), primary_key=True),
+        Column(
+            "principal_id",
+            UUID(as_uuid=True),
+            ForeignKey("identity.principals.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        Column("grant_digest", LargeBinary, nullable=False),
+        Column(
+            "created_at",
+            DateTime(timezone=True),
+            nullable=False,
+            server_default=text("transaction_timestamp()"),
+        ),
+        Column("expires_at", DateTime(timezone=True), nullable=False),
+        Column("consumed_at", DateTime(timezone=True), nullable=True),
+        UniqueConstraint("grant_digest", name="uq_web_deletion_grants_digest"),
+        CheckConstraint("octet_length(grant_digest) = 32", name="grant_digest"),
+        CheckConstraint(
+            "expires_at > created_at AND expires_at <= created_at + interval '5 minutes'",
+            name="expiry_window",
+        ),
+        Index("ix_web_deletion_grants_principal", "principal_id"),
+        Index("ix_web_deletion_grants_expiry", "expires_at"),
+        schema="erasure",
+    )
+    return (erasure_requests, erasure_tasks, erasure_journal, web_deletion_grants)

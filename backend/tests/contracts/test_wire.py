@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
-from app.core.http.boundary import PROTECTED, PUBLIC, require_current
+from app.core.http.boundary import PROTECTED, PUBLIC, WEB_PUBLIC, require_current
 from app.core.http.contracts import ROOT, artifacts
 from app.core.http.wire import Cursors, Envelope, Page, PageRequest, Position, Resource
 from app.main import create_app, create_internal_app
@@ -27,6 +27,13 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/auth/password/verify"),
         ("POST", "/v1/auth/password/confirm"),
         ("GET", "/v1/erasure/receipts/{receipt_token}"),
+        ("GET", "/v1/erasure-status"),
+    }
+    expected_web_public = {
+        ("GET", "/delete-account"),
+        ("POST", "/delete-account/request"),
+        ("POST", "/delete-account/verify"),
+        ("POST", "/delete-account/confirm"),
     }
     expected_protected = {
         ("POST", "/v1/auth/logout"),
@@ -120,6 +127,7 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/me/deletion"),
     }
     assert set(PUBLIC) == expected_public
+    assert set(WEB_PUBLIC) == expected_web_public
     assert set(PROTECTED) == expected_protected
     assert set(app.openapi()["paths"]) == {
         path for _, path in (expected_public | expected_protected)

@@ -459,7 +459,8 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onLogoutAll: () -> Unit,
     onOpenCircles: () -> Unit = {},
-    onOpenBlocked: () -> Unit = {}
+    onOpenBlocked: () -> Unit = {},
+    onOpenDeleteAccount: () -> Unit = {}
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -511,6 +512,15 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("logout_all")
             ) {
                 Text("Sign out all devices")
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            OutlinedButton(
+                onClick = onOpenDeleteAccount,
+                enabled = !busy,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_delete_account")
+            ) {
+                Text("Delete account", color = MaterialTheme.colorScheme.error)
             }
         }
     }

@@ -1,0 +1,39 @@
+S65 Verification Evidence - 2026-12-21
+Status: PASS (automated backend, DB/migration, contracts, Android compile/JVM/lint, and emulator Compose tests PASS; visual screenshot/TalkBack review remains pending real-device capture)
+
+Implemented:
+- Batch 1 — Backend web routes, header status route, migration & contracts:
+  - backend/app/domains/erasure/web/{__init__,service,router}.py
+  - backend/app/domains/erasure/web/templates/delete_account.html (Jinja2 autoescaped, no JS)
+  - backend/app/domains/erasure/router.py (added GET /v1/erasure-status with X-Erasure-Receipt header; preserved S64 GET /v1/erasure/receipts/{receipt_token})
+  - backend/app/domains/erasure/schema_v1.py & backend/app/core/lifecycle/inventory.py (erasure.web_deletion_grants classified 24h purge)
+  - backend/app/jobs/email/otp.py & backend/app/jobs/registry.py (email.deletion_otp.send)
+  - backend/app/core/http/boundary.py & backend/app/main.py (WEB_PUBLIC & WEB_FORM_ROUTES; /v1/* remains strict JSON)
+  - backend/migrations/versions/s65_001.py (down_revision = s64_001)
+  - contracts/openapi.json (+75/-0 additive lines) & backend/tests/contracts/test_wire.py
+- Batch 2 — Backend live test:
+  - backend/tests/integration/erasure/test_web_deletion_live.py
+- Batch 3 — Android feature/profile/deletion:
+  - android/app/src/main/kotlin/dev/risecircle/shell/feature/profile/deletion/{DeletionWire,DeletionRepository,DeletionViewModel,DeletionScreen}.kt
+  - SessionManager.clearLocalAfterDeletion, PushRepository.clearLocalPushState, ProfileScreen Delete account entry, AppGraph AccountDeletionRoute (protected deep-link guard + back-stack pop on completion)
+- Batch 4 — Android tests:
+  - android/app/src/test/kotlin/dev/risecircle/shell/DeletionViewModelTest.kt (5 MockWebServer JVM tests)
+  - android/app/src/androidTest/kotlin/dev/risecircle/shell/DeletionJourneyTest.kt (5 Compose UI tests)
+- Batch 5 — Runbook:
+  - ops/runbooks/deletion/README.md
+
+Verified results (2026-12-21):
+1. Offline backend checks (sandbox):
+   - contracts regen (`python -m app.core.http.contracts`), ruff check/format, mypy --strict -> PASS
+   - pytest (test_wire, test_http, test_registry, test_denials) -> 48 passed in 2.60s
+2. Live backend Docker (owner-run):
+   - cd backend; .\.venv\Scripts\pytest.exe tests/integration/erasure/test_web_deletion_live.py tests/integration/erasure/test_erasure_live.py -q -> 2 passed, 1 warning in 38.37s (harmless .pytest_cache WinError 5 warning)
+3. Android JVM unit tests & lint (owner-run):
+   - .\android\gradlew.bat -p android --console=plain :app:testDebugUnitTest :app:lintDebug -> BUILD SUCCESSFUL in 1m 5s
+   - 40/40 JVM tests passed across 13 suites (including DeletionViewModelTest 5/5)
+   - Lint: 0 errors, 42 warnings
+4. Android emulator Compose tests (owner-run on Pixel_6_API_37(AVD) - 17):
+   - .\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=dev.risecircle.shell.DeletionJourneyTest" -> BUILD SUCCESSFUL in 2m 24s (5/5 passed, 0 skipped, 0 failed)
+
+Open visual follow-up:
+- Real device screenshots, TalkBack walkthrough, and 200% font scale review remain pending capture.

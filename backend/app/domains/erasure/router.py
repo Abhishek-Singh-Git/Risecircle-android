@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
 from app.core.db.runtime import Database
 from app.core.http.wire import ERRORS
@@ -78,3 +78,22 @@ async def get_erasure_receipt(
     receipt_token: str,
 ) -> DeletionReceiptView:
     return await service.get_receipt_status(_database(request), receipt_token=receipt_token)
+
+
+@router.get(
+    "/erasure-status",
+    status_code=200,
+    response_model=DeletionReceiptView,
+    responses=_ERASURE_ERRORS,
+)
+async def get_erasure_status(
+    request: Request,
+    response: Response,
+    x_erasure_receipt: Annotated[str | None, Header(alias="X-Erasure-Receipt")] = None,
+) -> DeletionReceiptView:
+    response.headers["Cache-Control"] = "no-store"
+    if not x_erasure_receipt or len(request.headers.getlist("x-erasure-receipt")) != 1:
+        raise HTTPException(status_code=404, detail="receipt_not_found")
+    return await service.get_receipt_status(
+        _database(request), receipt_token=x_erasure_receipt.strip()
+    )

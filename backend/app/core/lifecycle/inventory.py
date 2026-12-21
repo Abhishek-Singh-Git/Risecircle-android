@@ -251,6 +251,9 @@ RETENTION_INVENTORY: dict[str, RetentionSpec] = {
     "erasure.erasure_journal": RetentionSpec(
         "erasure.erasure_journal", "erasure", 24 * 180, "operational_state"
     ),
+    "erasure.web_deletion_grants": RetentionSpec(
+        "erasure.web_deletion_grants", "erasure", 24, "purge"
+    ),
     # Client / External stores
     "android.room.usage_events": RetentionSpec("android.room.usage_events", "usage", 48, "purge"),
     "media.s3_proof_bucket": RetentionSpec("media.s3_proof_bucket", "media", 1, "immediate_purge"),

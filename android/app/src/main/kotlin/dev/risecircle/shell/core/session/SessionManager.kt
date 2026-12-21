@@ -241,6 +241,10 @@ class SessionManager internal constructor(
         }
     }
 
+    internal suspend fun clearLocalAfterDeletion(notice: String) {
+        clearLocalOnly(notice = notice)
+    }
+
     private suspend fun clearLocalOnly(notice: String?) {
         accessToken = null
         sessionId = null

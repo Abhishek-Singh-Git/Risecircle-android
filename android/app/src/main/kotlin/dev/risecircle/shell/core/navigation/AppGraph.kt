@@ -1,6 +1,7 @@
 package dev.risecircle.shell.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,6 +36,8 @@ import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
 import dev.risecircle.shell.feature.disputes.DisputesScreen
 import dev.risecircle.shell.feature.disputes.DisputesViewModel
+import dev.risecircle.shell.feature.profile.deletion.DeletionScreen
+import dev.risecircle.shell.feature.profile.deletion.DeletionViewModel
 import dev.risecircle.shell.feature.proof.ProofScreen
 import dev.risecircle.shell.feature.proof.ProofViewModel
 import dev.risecircle.shell.feature.rankings.RankingsScreen
@@ -74,6 +77,7 @@ interface AppGraph {
 @Serializable internal data class DisputeRoute(val attemptId: String, val caseId: String? = null)
 @Serializable internal data class RankingsRoute(val circleId: String)
 @Serializable internal data object RitualsRoute
+@Serializable internal data object AccountDeletionRoute
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
@@ -212,7 +216,8 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 onLogout = { model.logout(allDevices = false) },
                 onLogoutAll = { model.logout(allDevices = true) },
                 onOpenCircles = { controller.navigate(CirclesHub) { launchSingleTop = true } },
-                onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } }
+                onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } },
+                onOpenDeleteAccount = { controller.navigate(AccountDeletionRoute) { launchSingleTop = true } }
             )
             else -> SignInScreen(
                 ui = ui,
@@ -416,6 +421,54 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onCheckIn = ritualsModel::checkIn,
             onBack = { controller.popBackStack() }
         )
+    }
+    composable<AccountDeletionRoute> { entry ->
+        val deletionModel: DeletionViewModel = hiltViewModel(entry)
+        val dUi by deletionModel.ui.collectAsStateWithLifecycle()
+        val currentSession = session
+        if (currentSession !is SessionState.Authenticated && dUi.receipt == null) {
+            SignInScreen(
+                ui = ui,
+                sessionState = currentSession,
+                onEmail = model::updateEmail,
+                onPassword = model::updatePassword,
+                onSignIn = model::signIn,
+                onGoSignUp = { controller.navigate(AuthSignUp) { launchSingleTop = true } },
+                onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
+            )
+        } else {
+            LaunchedEffect(currentSession is SessionState.Authenticated) {
+                if (currentSession is SessionState.Authenticated && dUi.impact == null && dUi.receipt == null) {
+                    deletionModel.loadImpact()
+                }
+            }
+            DisposableEffect(Unit) {
+                onDispose { deletionModel.clearSecrets() }
+            }
+            DeletionScreen(
+                state = dUi,
+                onRetryImpact = deletionModel::loadImpact,
+                onOpenCircle = { cid ->
+                    deletionModel.clearSecrets()
+                    controller.navigate(CircleDetail(cid)) { launchSingleTop = true }
+                },
+                onPassword = deletionModel::updatePassword,
+                onConfirmToggle = deletionModel::updateConfirmed,
+                onSubmitDeletion = deletionModel::submitDeletion,
+                onCheckStatus = deletionModel::checkStatus,
+                onDoneAfterAccepted = {
+                    deletionModel.clearSecrets()
+                    controller.navigate(AuthSignIn) {
+                        popUpTo(Lab) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onBack = {
+                    deletionModel.clearSecrets()
+                    controller.popBackStack()
+                }
+            )
+        }
     }
 }
 

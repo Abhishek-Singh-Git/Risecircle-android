@@ -72,19 +72,21 @@ class PushRepository @Inject constructor(
         return outcome
     }
 
+    suspend fun clearLocalPushState() = withContext(dispatchers.io) {
+        context.pushPrefs.edit { prefs ->
+            prefs.remove(keyLastToken)
+            prefs.remove(keyLastSession)
+        }
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        nm?.cancelAll()
+    }
+
     suspend fun unbindCurrentDevice(): Outcome<Unit> {
         val inst = installationId()
         val outcome = sessions.withAuthenticatedCall { token ->
             api.unbindDevice("Bearer $token", inst)
         }
-        withContext(dispatchers.io) {
-            context.pushPrefs.edit { prefs ->
-                prefs.remove(keyLastToken)
-                prefs.remove(keyLastSession)
-            }
-            val nm = context.getSystemService(android.app.NotificationManager::class.java)
-            nm?.cancelAll()
-        }
+        clearLocalPushState()
         return outcome
     }
 

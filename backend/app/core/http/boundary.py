@@ -27,6 +27,7 @@ LOG.setLevel(logging.INFO)
 if not LOG.handlers:
     LOG.addHandler(logging.StreamHandler())
 MAX_BYTES = 65536
+MAX_FORM_BYTES = 8192
 PUBLIC: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/register"): Action("auth.register", seconds=3600, ip=10),
     ("POST", "/v1/auth/otp/send"): Action("auth.otp.send", seconds=3600, ip=10),
@@ -37,7 +38,21 @@ PUBLIC: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/password/verify"): Action("auth.password.verify", seconds=900, ip=20),
     ("POST", "/v1/auth/password/confirm"): Action("auth.password.confirm", seconds=900, ip=20),
     ("GET", "/v1/erasure/receipts/{receipt_token}"): Action("erasure.receipt", seconds=60, ip=60),
+    ("GET", "/v1/erasure-status"): Action("erasure.status", seconds=60, ip=60),
 }
+WEB_PUBLIC: dict[tuple[str, str], Action | Withdrawal] = {
+    ("GET", "/delete-account"): Action("erasure.web.page", seconds=60, ip=60),
+    ("POST", "/delete-account/request"): Action("erasure.web.request", seconds=3600, ip=10),
+    ("POST", "/delete-account/verify"): Action("erasure.web.verify", seconds=900, ip=20),
+    ("POST", "/delete-account/confirm"): Action("erasure.web.confirm", seconds=900, ip=20),
+}
+WEB_FORM_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("POST", "/delete-account/request"),
+        ("POST", "/delete-account/verify"),
+        ("POST", "/delete-account/confirm"),
+    }
+)
 PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/auth/logout"): Withdrawal.REVOKE,
     ("POST", "/v1/auth/logout-all"): Withdrawal.REVOKE,
@@ -185,24 +200,18 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/uploads/{intent_id}/confirm"): Action(
         "media.intent.confirm", seconds=60, actor=30, ip=60
     ),
-    ("GET", "/v1/uploads/{intent_id}"): Action(
-        "media.intent.status", seconds=60, actor=120, ip=60
-    ),
+    ("GET", "/v1/uploads/{intent_id}"): Action("media.intent.status", seconds=60, actor=120, ip=60),
     ("POST", "/v1/attempts/{attempt_id}/view-grants"): Action(
         "media.view.grant", seconds=60, actor=30, ip=60
     ),
-    ("GET", "/v1/media/view/{opaque}"): Action(
-        "media.view.redeem", seconds=60, actor=30, ip=60
-    ),
+    ("GET", "/v1/media/view/{opaque}"): Action("media.view.redeem", seconds=60, actor=30, ip=60),
     ("POST", "/v1/views/{grant_id}/confirm"): Action(
         "media.view.confirm", seconds=60, actor=30, ip=60
     ),
     ("POST", "/v1/attempts/{attempt_id}/disputes"): Action(
         "disputes.open", seconds=60, actor=20, ip=40
     ),
-    ("GET", "/v1/disputes/{case_id}"): Action(
-        "disputes.read", seconds=60, actor=120, ip=60
-    ),
+    ("GET", "/v1/disputes/{case_id}"): Action("disputes.read", seconds=60, actor=120, ip=60),
     ("PUT", "/v1/disputes/{case_id}/statement"): Action(
         "disputes.statement", seconds=60, actor=20, ip=40
     ),
@@ -464,7 +473,8 @@ def _object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-async def _body(request: Request) -> bytes:
+async def _body(request: Request, *, allow_form: bool = False) -> bytes:
+    limit = MAX_FORM_BYTES if allow_form else MAX_BYTES
     lengths = request.headers.getlist("content-length")
     if lengths:
         if (
@@ -473,35 +483,37 @@ async def _body(request: Request) -> bytes:
             or "transfer-encoding" in request.headers
         ):
             raise HTTPException(400)
-        if int(lengths[0]) > MAX_BYTES:
+        if int(lengths[0]) > limit:
             raise HTTPException(413)
     data = bytearray()
     async with asyncio.timeout(5):
         async for chunk in request.stream():
-            if len(data) + len(chunk) > MAX_BYTES:
+            if len(data) + len(chunk) > limit:
                 raise HTTPException(413)
             data.extend(chunk)
     if lengths and int(lengths[0]) != len(data):
         raise HTTPException(400)
     if data:
         types = request.headers.getlist("content-type")
+        expected_type = "application/x-www-form-urlencoded" if allow_form else "application/json"
         if (
             len(types) != 1
-            or types[0].partition(";")[0].strip().lower() != "application/json"
+            or types[0].partition(";")[0].strip().lower() != expected_type
             or "content-encoding" in request.headers
         ):
             raise HTTPException(415)
         if request.method in {"GET", "HEAD"}:
             raise HTTPException(400)
-        try:
-            json.loads(
-                data.decode("utf-8"),
-                parse_constant=_constant,
-                parse_float=_float,
-                object_pairs_hook=_object,
-            )
-        except (ValueError, RecursionError):
-            raise HTTPException(400) from None
+        if not allow_form:
+            try:
+                json.loads(
+                    data.decode("utf-8"),
+                    parse_constant=_constant,
+                    parse_float=_float,
+                    object_pairs_hook=_object,
+                )
+            except (ValueError, RecursionError):
+                raise HTTPException(400) from None
     return bytes(data)
 
 
@@ -619,7 +631,7 @@ class Boundary:
                 if not isinstance(admission, Admission):
                     raise HTTPException(503)
                 await admission.admit(request, self.actions[key])
-            data = await _body(request)
+            data = await _body(request, allow_form=(key in WEB_FORM_ROUTES))
             delivered = False
 
             async def replay() -> Message:

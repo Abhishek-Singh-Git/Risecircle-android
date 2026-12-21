@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delete RiseCircle Account</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f6f4ef; color: #1b221e; margin: 0; padding: 24px; line-height: 1.5; }
+    main { max-width: 560px; margin: 0 auto; background: #ffffff; border: 1px solid #d9d5cc; border-radius: 14px; padding: 24px; }
+    h1 { font-size: 1.4rem; margin: 0 0 12px; }
+    h2 { font-size: 1.05rem; margin: 20px 0 8px; }
+    p, li { font-size: 0.95rem; }
+    label { display: block; font-weight: 600; margin: 14px 0 4px; }
+    input[type="email"], input[type="text"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #8a918c; border-radius: 8px; font-size: 1rem; }
+    .checkbox-row { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; font-weight: 400; }
+    button { background: #9b2c2c; color: #ffffff; border: 0; border-radius: 8px; padding: 11px 18px; font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    button.secondary { background: #2c4a3e; }
+    .notice { background: #eef3ef; border: 1px solid #b8cbc0; border-radius: 8px; padding: 12px; margin: 12px 0; }
+    .error { background: #fdf0ef; border: 1px solid #d9a09a; color: #7a1f1f; border-radius: 8px; padding: 12px; margin: 12px 0; }
+    code { background: #f1efe9; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Delete RiseCircle Account</h1>
+    <p>Deleting your account revokes all sessions and push tokens immediately, removes your profile and private data, and runs an irreversible erasure cascade. You can also start this flow inside the RiseCircle app under <strong>Account &rarr; Delete account</strong>.</p>
+
+    {% if message %}
+      <div class="notice" role="status">{{ message }}</div>
+    {% endif %}
+
+    {% if error %}
+      <div class="error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if stage == "request" %}
+      <form method="post" action="/delete-account/request" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="email">Account email address</label>
+        <input id="email" name="email" type="email" maxlength="254" required>
+        <button class="secondary" type="submit">Send verification code</button>
+      </form>
+      <h2>Lost your device?</h2>
+      <p>Use this web form with the email address linked to your account. We send a 6-digit verification code valid for 10 minutes. Submitting this form alone never deletes an account.</p>
+      <h2>What is removed?</h2>
+      <ul>
+        <li>Access, refresh tokens, sessions, and registered push tokens are revoked immediately.</li>
+        <li>Your personal credentials, goals, activity logs, private messages, and pending media intents are purged.</li>
+        <li>If you currently lead an active circle, you must transfer ownership or disband that circle inside the app before deletion can complete.</li>
+      </ul>
+    {% elif stage == "verify" %}
+      <form method="post" action="/delete-account/verify" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="email">Account email address</label>
+        <input id="email" name="email" type="email" maxlength="254" value="{{ email }}" required>
+        <label for="code">6-digit verification code</label>
+        <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+        <button class="secondary" type="submit">Verify code</button>
+      </form>
+      <p><a href="/delete-account">Request a new code</a></p>
+    {% elif stage == "blockers" %}
+      <div class="error" role="alert">
+        <strong>Action required before deletion</strong>
+        <p>You lead one or more active circles. Sign in on the RiseCircle app to transfer leadership or disband each circle, then start deletion again:</p>
+        <ul>
+          {% for circle in owned_circles %}
+            <li>{{ circle.name }} ({{ circle.member_count }} member{% if circle.member_count != 1 %}s{% endif %})</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <p><a href="/delete-account">Start over</a></p>
+    {% elif stage == "confirm" %}
+      <p>Your email is verified. This confirmation grant expires in 5 minutes and can be used once.</p>
+      <form method="post" action="/delete-account/confirm" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="deletion_grant" value="{{ deletion_grant }}">
+        <label class="checkbox-row">
+          <input type="checkbox" name="confirm_irreversible" value="yes" required>
+          <span>I understand account deletion is permanent and irreversible.</span>
+        </label>
+        <button type="submit">Permanently delete my account</button>
+      </form>
+      <p><a href="/delete-account">Cancel</a></p>
+    {% elif stage == "receipt" %}
+      <div class="notice" role="status">
+        <p><strong>Deletion accepted (status: {{ receipt.status }}).</strong></p>
+        <p>Save this receipt token now. It is shown only once and is not included in URLs.</p>
+        <p><code>{{ receipt.receipt_token }}</code></p>
+        <p>Check status with <code>GET /v1/erasure-status</code> sending header <code>X-Erasure-Receipt</code>. Receipt expires at <code>{{ receipt.expires_at.isoformat() }}</code>.</p>
+      </div>
+      <p>All existing sessions, push bindings, and account access have been revoked immediately.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

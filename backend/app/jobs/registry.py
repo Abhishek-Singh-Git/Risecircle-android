@@ -11,8 +11,13 @@ from app.jobs.challenges.processor import challenge_lifecycle_effect
 from app.jobs.credit_rebuild.processor import credit_rebuild_effect
 from app.jobs.daily_scores.processor import daily_scores_effect
 from app.jobs.disputes.processor import dispute_escalate_effect
+from app.jobs.email.otp import (
+    make_deletion_otp_deliver,
+    make_otp_deliver,
+    make_reset_otp_deliver,
+    otp_effect,
+)
 from app.jobs.erasure.processor import erasure_cascade_effect
-from app.jobs.email.otp import make_otp_deliver, make_reset_otp_deliver, otp_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
 from app.jobs.interventions.processor import intervention_stage_effect
 from app.jobs.log_evaluation.processor import log_evaluation_effect
@@ -23,8 +28,8 @@ from app.jobs.notifications.support_sync import support_revocation_effect
 from app.jobs.orphans.processor import media_orphan_effect
 from app.jobs.partners.processor import partner_rotation_effect
 from app.jobs.purge.processor import media_purge_effect
-from app.jobs.review_deadlines.processor import review_due_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
+from app.jobs.review_deadlines.processor import review_due_effect
 from app.jobs.revocation.processor import consent_revocation_effect
 from app.jobs.rituals.processor import rituals_sync_effect
 from app.jobs.rosters.processor import rosters_lock_effect
@@ -60,7 +65,7 @@ DOMAINS: dict[str, Domain] = {
         retention="identity.retention",
         authorization="identity.authz",
         moderation="identity.moderation",
-        jobs=("email.otp.send", "email.reset_otp.send"),
+        jobs=("email.otp.send", "email.reset_otp.send", "email.deletion_otp.send"),
     ),
     "sessions": Domain(
         deletion="sessions.deletion",
@@ -230,6 +235,7 @@ DOMAINS: dict[str, Domain] = {
 EVENTS: dict[str, tuple[str, ...]] = {
     "identity.otp.requested": ("email.otp.send",),
     "identity.reset_otp.requested": ("email.reset_otp.send",),
+    "identity.deletion_otp.requested": ("email.deletion_otp.send",),
     "erasure.cascade.requested": ("erasure.cascade.run",),
     "session.invalidated": ("session.invalidate.fanout",),
     "profile.boundary.scheduled": ("boundary.day.process",),
@@ -279,6 +285,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
 JOBS: dict[str, Handler] = {
     "email.otp.send": Handler(effect=otp_effect, deliver=make_otp_deliver()),
     "email.reset_otp.send": Handler(effect=otp_effect, deliver=make_reset_otp_deliver()),
+    "email.deletion_otp.send": Handler(effect=otp_effect, deliver=make_deletion_otp_deliver()),
     "session.invalidate.fanout": Handler(
         effect=session_invalidation_effect,
         deliver=session_invalidation_deliver,
