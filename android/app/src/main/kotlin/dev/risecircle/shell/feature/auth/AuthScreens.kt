@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import dev.risecircle.shell.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
@@ -50,11 +52,27 @@ import dev.risecircle.shell.core.ui.CircleMark
 import dev.risecircle.shell.core.ui.PrimaryAction
 
 @Composable
+private fun AuthMark(openLab: (() -> Unit)?) {
+    if (openLab == null) {
+        CircleMark()
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            CircleMark()
+            TextButton(onClick = openLab, modifier = Modifier.heightIn(min = 48.dp).testTag("open_lab")) {
+                Text(stringResource(R.string.open_lab))
+            }
+        }
+    }
+}
+
+@Composable
 private fun AuthPage(
     title: String,
     subtitle: String,
     ui: AuthUiState,
     sessionNotice: String? = null,
+    openLab: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -67,7 +85,7 @@ private fun AuthPage(
                 .padding(horizontal = 24.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            CircleMark()
+            AuthMark(openLab)
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineLarge,
@@ -159,14 +177,16 @@ fun SignInScreen(
     onPassword: (String) -> Unit,
     onSignIn: () -> Unit,
     onGoSignUp: () -> Unit,
-    onGoRecover: () -> Unit
+    onGoRecover: () -> Unit,
+    openLab: (() -> Unit)? = null
 ) {
     val sessionNotice = (sessionState as? SessionState.SignedOut)?.notice
     AuthPage(
         title = "Welcome back",
         subtitle = "Sign in to your circle with your verified email.",
         ui = ui,
-        sessionNotice = sessionNotice
+        sessionNotice = sessionNotice,
+        openLab = openLab
     ) {
         OutlinedTextField(
             value = ui.email,
@@ -460,7 +480,8 @@ fun ProfileScreen(
     onLogoutAll: () -> Unit,
     onOpenCircles: () -> Unit = {},
     onOpenBlocked: () -> Unit = {},
-    onOpenDeleteAccount: () -> Unit = {}
+    onOpenDeleteAccount: () -> Unit = {},
+    openLab: (() -> Unit)? = null
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -471,7 +492,7 @@ fun ProfileScreen(
                 .padding(horizontal = 24.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            CircleMark()
+            AuthMark(openLab)
             Text(
                 text = profile.displayName,
                 style = MaterialTheme.typography.headlineLarge,

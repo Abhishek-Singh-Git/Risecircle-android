@@ -1,0 +1,100 @@
+Track D | Phase 0 | 2026-12-21
+Status | PASS (owner-run verification, 2026-12-21)
+Baseline | local main 870cb07. Owner-run Android checks only. Hosted verification deferred by owner choice. No deployment.
+Approval | Owner approved dynamic colours, glass navigation, expressive motion and the new app entry. Root DESIGN.md reflects these decisions. D01–D22 remain in force.
+
+Scope and invariants
+
+- Android shell and shared UI only. The two feature screen edits add optional navigation callbacks. No domain logic, ViewModel, Repository, Wire, AuthTransport, backend, API shape, schema, security rule, Android permission, dependency, checksum or release change.
+- Use bundled Fraunces 600 and DM Sans 400/600. Wallpaper tints on API 31+ fall back to brand roles on contrast failure. The pill blurs only a background tint, never underlying content. Opaque fallback for API 29–30, reduced motion, low RAM or missing hardware acceleration.
+- Spring press and return, system haptics, cancellable hold and swipe with button equivalents, progress, morphing action, expanding surface, sheet, bounded Canvas celebration and status presentation. The practice controls are local to Developer lab > View diagnostics > Practice gestures. A diagnostic label is the sole shared-bounds transition.
+- SessionState controls entry. SignedOut opens Sign in, Restoring has a neutral placeholder, Authenticated opens Today. Reading live state inside destinations prevents the graph from capturing the first form or session. Protected content leaves composition when the session ends. The deletion flow can finish publishing its one-time receipt after sign-out. No new credentials in routes or saved state.
+- Today is a navigation landing with no example activity. The pill offers Today, Circles, Challenges, Rankings and Profile. Choose a real circle for Challenges or Rankings. Shared rituals opens from Circles. Profile retains blocking and deletion links. Developer lab is debug-only from sign-in or Profile. Launcher and deep-link declarations are unchanged.
+- No private feature workarounds. Proof, support and recovery still have no visible product entry. Wellbeing remains unrouted. The other integration gaps are documented only in quality/evidence/TRACK_D_INTEGRATION_GAPS.md. This phase does not certify complete feature reachability.
+- Signed-in process restoration still depends on the existing session bootstrap gap. Lab restoration uses the existing benign saved draft. No feature changes to offline writes, retries, transactions, workers or data retention. A gesture is never authorization or evidence that a remote operation succeeded.
+
+Static checks performed locally
+
+- git diff --check and a separate whitespace / path scope scan including new files.
+- Read existing dependency locks and cached API signatures. Compose animation and foundation 1.10.5, Material 3 1.4.0, BOM 2026.03.00. No new dependency.
+- Standalone Kotlin PSI syntax inspection of 137 source files, zero syntax errors. The initial JShell invocation had a classpath issue and a Windows preferences warning. The corrected inspection counted every parsed source. No Android build, symbol resolution, lint or runtime result is implied.
+- Python standard-library checks of resource XML, verifier syntax, test name registrations and gap references. 49 distinct string names, no missing string references in changed sources. 105 source locations checked for file and line range existence. The original test lines remain present.
+- Static review counted 82 withAuthenticatedCall callbacks. 55 format the header, 26 send raw HTTP credentials and one obtains the raw WebSocket token. The upgrade sends it unformatted. 27 affected sends, seven files. No header changes here.
+- The aggregate runner still has pre-existing inventory and permission mismatches. The recorded earlier 26 device successes and two skipped live tests apply to the earlier build only.
+
+New Phase 0 tests | 9/9 passed (2 JVM and 7 device), included in the totals below
+
+JVM
+- ShellPolicyTest.statusKeepsUnknownWritesSeparateFromOfflineReads
+- ShellPolicyTest.shortSwipeNeverConfirmsAndStaggerIsBounded
+
+Device
+- ShellNavigationTest.restoringAndSignOutRemoveMemberContentImmediately
+- ShellNavigationTest.fiveTypedTabsAtDoubleFontReturnToTodayWithoutDuplicates
+- RiseComponentsTest.denialDropsPrivateContentBeforeAnimationFinishes
+- RiseComponentsTest.earlyReleaseCancelsAndLongHoldFiresOnlyOnce
+- RiseComponentsTest.reducedMotionOffersButtonsAndSwipeCancellation
+- RiseComponentsTest.expandedSurfaceAndSheetHaveExplicitExits
+- RiseComponentsTest.paletteGuardsBodyAndActionContrast
+
+ShellNavigationTest uses the production gate and typed tab navigation with test content. It does not prove a live login, a two-user exchange or that feature repositories work. Existing shell and auth checks now enter the lab explicitly. The process-loss helper must see Lifecycle lab and Sample draft before typing.
+
+Owner verification | 2026-12-21 | Windows PowerShell, Pixel_6_API_37 (Android 17)
+
+The first build stopped at RiseSurfaces.kt because rememberSaveable lacked its saveable package import. The owner reran both commands after the import correction.
+
+Set-Location 'C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android'
+$env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+BUILD SUCCESSFUL in 2m 45s | 42/42 JVM tests passed. No failures, errors or skips.
+
+.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest
+BUILD SUCCESSFUL in 14m 7s | 40 unique emulator tests, 38 passed, 2 skipped, 0 failures and 0 errors.
+
+XML reports are authoritative. Gradle displayed 42/40 in the progress counter. The connected XML contains exactly 40 unique test cases. FoundationTest.foundationRedisOutage and FoundationTest.emulatorToAsgiPostgresAndWorkerPath were skipped as expected because live backend arguments were absent. Neither live scenario is verified by this run.
+
+JVM reports | android/app/build/test-results/testDebugUnitTest/TEST-*.xml
+Device report | android/app/build/outputs/androidTest-results/connected/TEST-Pixel_6_API_37(AVD) - 17-_app-.xml
+
+Manual evidence still missing
+
+- Capture sign-in and Developer lab > View diagnostics > Practice gestures in both themes. Check a short cancelled hold, long hold, short swipe, completed swipe, both button alternatives, details sheet, back and rotation. Confirm a celebration happens once and disappears with motion disabled.
+- With a legitimate session check Today and all five tabs, the circle chooser, Back, account exit and immediate private-content removal. Never bypass authentication for screenshots. Exclude personal data, tokens, private messages and proofs.
+- Verify 200% fonts, compact and landscape layouts, TalkBack order, keyboard actions, reduced motion, system haptics off, contrast, API 29–30 opaque fallback and API 31+ wallpaper/glass rendering. The emulator StrictMode check passed. Physical-device smoothness and main-thread review remain pending.
+- No emulator screenshot or visual approval exists for this change. The parked ui-draft images are mockups. All 20 deferred UI records, P1/P2/P3 and S69 stay open where applicable.
+
+Rollback | Restore only the listed Phase 0 changes against 870cb07, preserving later local work. No data migration or dependency rollback.
+Stop | Wait for the owner to confirm the Phase 0 commit and push before Step B. Phase 1 requires a separately verified and committed integration pass and explicit owner approval.
+
+Changed files (28)
+
+DESIGN.md
+IMPLEMENTATION_STATUS.md
+android/app/src/androidTest/kotlin/dev/risecircle/shell/AuthCheckpointTest.kt
+android/app/src/androidTest/kotlin/dev/risecircle/shell/AuthUiTest.kt
+android/app/src/androidTest/kotlin/dev/risecircle/shell/RiseComponentsTest.kt
+android/app/src/androidTest/kotlin/dev/risecircle/shell/ShellNavigationTest.kt
+android/app/src/androidTest/kotlin/dev/risecircle/shell/ShellTest.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/SessionGate.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/ShellNavigation.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/AnimatedStateHost.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/CelebrationOverlay.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/FloatingPillNav.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/LabScreen.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RiseActions.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RiseComponents.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RiseHaptics.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RiseMotion.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RiseSurfaces.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RiseTheme.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/auth/AuthScreens.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesScreens.kt
+android/app/src/main/res/values/strings.xml
+android/app/src/test/kotlin/dev/risecircle/shell/ShellPolicyTest.kt
+quality/e2e/auth/maestro_auth_flow.yaml
+quality/evidence/TRACK_D_INTEGRATION_GAPS.md
+quality/evidence/TrackD-Phase0.txt
+scripts/android_verify.py

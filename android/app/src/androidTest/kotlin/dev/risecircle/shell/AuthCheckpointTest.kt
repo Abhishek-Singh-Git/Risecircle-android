@@ -41,6 +41,8 @@ class AuthCheckpointTest {
         }
         ui.activityRule.scenario.recreate()
         ui.waitForIdle()
+        ui.onNodeWithTag("signin_email").assertIsDisplayed()
+        ui.onNodeWithTag("open_lab").performScrollTo().assertIsDisplayed().performClick()
         ui.onNodeWithTag("account").performScrollTo().assertIsDisplayed().performClick()
         ui.onNodeWithTag("signin_email").assertIsDisplayed()
         assertEquals(0, ui.onAllNodesWithTag("profile_name").fetchSemanticsNodes().size)
@@ -50,6 +52,8 @@ class AuthCheckpointTest {
 
     @Test
     fun protectedDeepLinkBlockedWhenSignedOut() {
+        ui.onNodeWithTag("signin_email").assertIsDisplayed()
+        ui.onNodeWithTag("open_lab").performScrollTo().assertIsDisplayed().performClick()
         ui.onNodeWithTag("account").performScrollTo().assertIsDisplayed().performClick()
         ui.onNodeWithTag("signin_email").assertIsDisplayed()
         ui.onNodeWithTag("signin_password").assertIsDisplayed()

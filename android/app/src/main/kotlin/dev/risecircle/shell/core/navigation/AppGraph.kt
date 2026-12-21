@@ -1,6 +1,29 @@
 package dev.risecircle.shell.core.navigation
 
+import android.content.pm.ApplicationInfo
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.currentBackStackEntryAsState
+import dev.risecircle.shell.core.ui.FloatingPillNav
+import dev.risecircle.shell.core.ui.LocalReduceMotion
+import dev.risecircle.shell.core.ui.RiseMotion
+import dev.risecircle.shell.core.ui.ShellTab
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,49 +105,97 @@ interface AppGraph {
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Composable
     override fun Root() {
-        val controller = rememberNavController()
         val authModel: AuthViewModel = hiltViewModel()
-        val ui by authModel.ui.collectAsStateWithLifecycle()
+        val ui = authModel.ui.collectAsStateWithLifecycle()
         val session by authModel.sessionState.collectAsStateWithLifecycle()
         val navEvent by authModel.nav.collectAsStateWithLifecycle()
+        val debug = LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val controller = rememberNavController()
+        val entry by controller.currentBackStackEntryAsState()
+        val destination = entry?.destination
+        val currentTab = destination?.section()
+        val reduced = LocalReduceMotion.current
+        val start: Any = remember { if (session is SessionState.Authenticated) Today else AuthSignIn }
 
-        LaunchedEffect(navEvent) {
-            when (navEvent) {
-                AuthNavEvent.ToVerifyEmail -> controller.navigate(AuthVerifyOtp) { launchSingleTop = true }
-                AuthNavEvent.ToSignIn -> controller.navigate(AuthSignIn) {
-                    popUpTo(Lab) { inclusive = false }
-                    launchSingleTop = true
+        // SessionState is the only source of authority, including after process recreation.
+        LaunchedEffect(session, destination) {
+            val screen = destination ?: return@LaunchedEffect
+            if (debug && (screen.hasRoute<Lab>() || screen.hasRoute<Details>())) return@LaunchedEffect
+            when (session) {
+                is SessionState.Authenticated -> if (screen.isPublicEntry()) controller.replaceStack(Today)
+                is SessionState.SignedOut -> if (!screen.isPublicEntry() && !screen.hasRoute<AccountDeletionRoute>()) {
+                    controller.replaceStack(AuthSignIn)
                 }
-                AuthNavEvent.ToRecoverVerify -> controller.navigate(AuthRecoverVerify) {
-                    launchSingleTop = true
+                SessionState.Restoring -> Unit
+            }
+        }
+        LaunchedEffect(navEvent, session) {
+            if (session is SessionState.Restoring) return@LaunchedEffect
+            if (session is SessionState.SignedOut) {
+                when (navEvent) {
+                    AuthNavEvent.ToVerifyEmail -> controller.navigate(AuthVerifyOtp) { launchSingleTop = true }
+                    AuthNavEvent.ToSignIn -> if (controller.currentDestination?.hasRoute<AuthSignIn>() != true) {
+                        controller.replaceStack(AuthSignIn)
+                    }
+                    AuthNavEvent.ToRecoverVerify -> controller.navigate(AuthRecoverVerify) { launchSingleTop = true }
+                    AuthNavEvent.ToRecoverConfirm -> controller.navigate(AuthRecoverConfirm) { launchSingleTop = true }
+                    AuthNavEvent.ToProfile, null -> Unit
                 }
-                AuthNavEvent.ToRecoverConfirm -> controller.navigate(AuthRecoverConfirm) {
-                    launchSingleTop = true
-                }
-                AuthNavEvent.ToProfile -> controller.navigate(AuthProfile) {
-                    popUpTo(AuthSignIn) { inclusive = true }
-                    launchSingleTop = true
-                }
-                null -> Unit
             }
             if (navEvent != null) authModel.consumeNav()
         }
 
-        NavHost(controller, startDestination = Lab) {
-            composable<Lab> { entry ->
-                LabRoute(
-                    model = hiltViewModel<LabViewModel>(entry),
-                    openDetails = { controller.navigate(Details) { launchSingleTop = true } },
-                    openAuth = {
-                        val dest = if (session is SessionState.Authenticated) AuthProfile else AuthSignIn
-                        controller.navigate(dest) { launchSingleTop = true }
+        CompositionLocalProvider(LocalSession provides session) {
+            if (session is SessionState.Restoring) {
+                SessionPlaceholder()
+                return@CompositionLocalProvider
+            }
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                SharedTransitionLayout(Modifier.weight(1f).fillMaxWidth()) {
+                    // Only the non-sensitive diagnostic title is shared across destinations.
+                    val detailBounds: @Composable (AnimatedVisibilityScope) -> Modifier = { scope ->
+                        if (LocalReduceMotion.current) Modifier else Modifier.sharedBounds(
+                            rememberSharedContentState("device-diagnostics"), scope
+                        )
                     }
-                )
+                    NavHost(
+                        navController = controller,
+                        startDestination = start,
+                        modifier = if (currentTab == null) Modifier.fillMaxSize() else Modifier.fillMaxSize()
+                            .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+                        enterTransition = {
+                            if (reduced) EnterTransition.None else fadeIn(RiseMotion.response(false)) +
+                                slideInHorizontally(RiseMotion.settle(false)) { it / 14 }
+                        },
+                        exitTransition = { if (reduced) ExitTransition.None else fadeOut(RiseMotion.response(false)) },
+                        popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(RiseMotion.response(false)) },
+                        popExitTransition = {
+                            if (reduced) ExitTransition.None else fadeOut(RiseMotion.response(false)) +
+                                slideOutHorizontally(RiseMotion.settle(false)) { it / 14 }
+                        }
+                    ) {
+                        if (debug) {
+                            composable<Lab> { lab ->
+                                LabRoute(
+                                    model = hiltViewModel<LabViewModel>(lab),
+                                    openDetails = { controller.navigate(Details) { launchSingleTop = true } },
+                                    openAuth = { controller.popBackStack() },
+                                    detailsModifier = detailBounds(this)
+                                )
+                            }
+                            composable<Details> {
+                                DeviceDetails(detailBounds(this)) { controller.popBackStack() }
+                            }
+                        }
+                        authRoutes(controller, authModel, ui, if (debug) {
+                            { controller.navigate(Lab) { launchSingleTop = true } }
+                        } else null)
+                    }
+                }
+                if (session is SessionState.Authenticated && currentTab != null) {
+                    FloatingPillNav(currentTab, controller::selectSection)
+                }
             }
-            composable<Details> {
-                DeviceDetails { controller.popBackStack() }
-            }
-            authRoutes(controller, authModel, ui, session)
         }
     }
 }
@@ -132,13 +203,14 @@ class DiagnosticGraph @Inject constructor() : AppGraph {
 private fun androidx.navigation.NavGraphBuilder.authRoutes(
     controller: NavHostController,
     model: AuthViewModel,
-    ui: dev.risecircle.shell.feature.auth.AuthUiState,
-    session: SessionState
+    ui: State<dev.risecircle.shell.feature.auth.AuthUiState>,
+    openLab: (() -> Unit)?
 ) {
-    composable<AuthSignIn> {
+    publicScreen<AuthSignIn> {
         SignInScreen(
-            ui = ui,
-            sessionState = session,
+            ui = ui.value,
+            sessionState = LocalSession.current,
+            openLab = openLab,
             onEmail = model::updateEmail,
             onPassword = model::updatePassword,
             onSignIn = model::signIn,
@@ -146,9 +218,9 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
         )
     }
-    composable<AuthSignUp> {
+    publicScreen<AuthSignUp> {
         SignUpScreen(
-            ui = ui,
+            ui = ui.value,
             onDisplayName = model::updateDisplayName,
             onEmail = model::updateEmail,
             onPassword = model::updatePassword,
@@ -162,9 +234,9 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             }
         )
     }
-    composable<AuthVerifyOtp> {
+    publicScreen<AuthVerifyOtp> {
         VerifyOtpScreen(
-            ui = ui,
+            ui = ui.value,
             onCode = model::updateOtpCode,
             onVerify = model::verifyEmail,
             onResend = model::resendVerificationOtp,
@@ -174,9 +246,9 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             }
         )
     }
-    composable<AuthRecoverRequest> {
+    publicScreen<AuthRecoverRequest> {
         RecoverRequestScreen(
-            ui = ui,
+            ui = ui.value,
             onEmail = model::updateEmail,
             onSend = model::requestPasswordReset,
             onBack = {
@@ -185,9 +257,9 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             }
         )
     }
-    composable<AuthRecoverVerify> {
+    publicScreen<AuthRecoverVerify> {
         RecoverVerifyScreen(
-            ui = ui,
+            ui = ui.value,
             onCode = model::updateOtpCode,
             onVerify = model::verifyPasswordReset,
             onBack = {
@@ -196,9 +268,9 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             }
         )
     }
-    composable<AuthRecoverConfirm> {
+    publicScreen<AuthRecoverConfirm> {
         RecoverConfirmScreen(
-            ui = ui,
+            ui = ui.value,
             onNewPassword = model::updateNewPassword,
             onConfirm = model::confirmPasswordReset,
             onCancel = {
@@ -207,30 +279,41 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             }
         )
     }
+    memberScreen<Today> {
+        TodayLanding(
+            openCircles = { controller.selectSection(ShellTab.Circles) }
+        )
+    }
+    memberScreen<ChooseChallengeCircle> {
+        CircleChooser(
+            tab = ShellTab.Challenges,
+            choose = { id -> controller.navigate(ChallengesRoute(id)) { launchSingleTop = true } },
+            openCircles = { controller.selectSection(ShellTab.Circles) },
+            history = { controller.navigate(ChallengeHistoryRoute) { launchSingleTop = true } }
+        )
+    }
+    memberScreen<ChooseRankingsCircle> {
+        CircleChooser(
+            tab = ShellTab.Rankings,
+            choose = { id -> controller.navigate(RankingsRoute(id)) { launchSingleTop = true } },
+            openCircles = { controller.selectSection(ShellTab.Circles) }
+        )
+    }
     composable<AuthProfile> {
-        // Prevent protected deep-link bypass when not authenticated.
-        when (val currentSession = session) {
-            is SessionState.Authenticated -> ProfileScreen(
-                profile = currentSession.profile,
-                busy = ui.busy,
+        SessionGate { active ->
+            ProfileScreen(
+                profile = active.profile,
+                busy = ui.value.busy,
                 onLogout = { model.logout(allDevices = false) },
                 onLogoutAll = { model.logout(allDevices = true) },
-                onOpenCircles = { controller.navigate(CirclesHub) { launchSingleTop = true } },
+                onOpenCircles = { controller.selectSection(ShellTab.Circles) },
                 onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } },
-                onOpenDeleteAccount = { controller.navigate(AccountDeletionRoute) { launchSingleTop = true } }
-            )
-            else -> SignInScreen(
-                ui = ui,
-                sessionState = currentSession,
-                onEmail = model::updateEmail,
-                onPassword = model::updatePassword,
-                onSignIn = model::signIn,
-                onGoSignUp = { controller.navigate(AuthSignUp) { launchSingleTop = true } },
-                onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
+                onOpenDeleteAccount = { controller.navigate(AccountDeletionRoute) { launchSingleTop = true } },
+                openLab = openLab
             )
         }
     }
-    composable<CirclesHub> { entry ->
+    memberScreen<CirclesHub> { entry ->
         val circlesModel: CirclesViewModel = hiltViewModel(entry)
         val cUi by circlesModel.ui.collectAsStateWithLifecycle()
         CirclesHubScreen(
@@ -246,11 +329,12 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onWithdrawRequest = circlesModel::withdrawJoinRequest,
             onAcceptTransfer = circlesModel::acceptTransfer,
             onOpenCircle = { cid -> controller.navigate(CircleDetail(cid)) { launchSingleTop = true } },
+            onOpenRituals = { controller.navigate(RitualsRoute) { launchSingleTop = true } },
             onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } },
             onBack = { controller.popBackStack() }
         )
     }
-    composable<CircleDetail> { entry ->
+    memberScreen<CircleDetail> { entry ->
         val route = entry.toRoute<CircleDetail>()
         val circlesModel: CirclesViewModel = hiltViewModel(entry)
         val safetyModel: SafetyViewModel = hiltViewModel(entry)
@@ -282,7 +366,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             }
         )
     }
-    composable<SafetyBlocks> { entry ->
+    memberScreen<SafetyBlocks> { entry ->
         val safetyModel: SafetyViewModel = hiltViewModel(entry)
         val sUi by safetyModel.ui.collectAsStateWithLifecycle()
         BlockedListScreen(
@@ -292,7 +376,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<SupportJourney> {
+    memberScreen<SupportJourney> {
         val supportJourney = androidx.compose.runtime.remember { SupportJourneyViewModel() }
         val jUi by supportJourney.uiState.collectAsStateWithLifecycle()
         SupportJourneyScreen(
@@ -303,7 +387,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<RecoveryRoute> {
+    memberScreen<RecoveryRoute> {
         val recovery = androidx.compose.runtime.remember {
             RecoveryController(monotonicClockMs = android.os.SystemClock::elapsedRealtime)
         }
@@ -320,7 +404,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<ChallengesRoute> { entry ->
+    memberScreen<ChallengesRoute> { entry ->
         val route = entry.toRoute<ChallengesRoute>()
         val challengesModel: ChallengesViewModel = hiltViewModel(entry)
         val safetyModel: SafetyViewModel = hiltViewModel(entry)
@@ -346,7 +430,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<ProofRoute> { entry ->
+    memberScreen<ProofRoute> { entry ->
         val route = entry.toRoute<ProofRoute>()
         val proofModel: ProofViewModel = hiltViewModel(entry)
         val pUi by proofModel.ui.collectAsStateWithLifecycle()
@@ -365,7 +449,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<ChallengeHistoryRoute> { entry ->
+    memberScreen<ChallengeHistoryRoute> { entry ->
         val challengesModel: ChallengesViewModel = hiltViewModel(entry)
         val cUi by challengesModel.ui.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { challengesModel.refreshChallenges() }
@@ -378,7 +462,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<DisputeRoute> { entry ->
+    memberScreen<DisputeRoute> { entry ->
         val route = entry.toRoute<DisputeRoute>()
         val disputesModel: DisputesViewModel = hiltViewModel(entry)
         val dUi by disputesModel.ui.collectAsStateWithLifecycle()
@@ -395,7 +479,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<RankingsRoute> { entry ->
+    memberScreen<RankingsRoute> { entry ->
         val route = entry.toRoute<RankingsRoute>()
         val rankingsModel: RankingsViewModel = hiltViewModel(entry)
         val rUi by rankingsModel.ui.collectAsStateWithLifecycle()
@@ -409,7 +493,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    composable<RitualsRoute> { entry ->
+    memberScreen<RitualsRoute> { entry ->
         val ritualsModel: RitualsViewModel = hiltViewModel(entry)
         val rUi by ritualsModel.ui.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { ritualsModel.refresh() }
@@ -425,17 +509,16 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
     composable<AccountDeletionRoute> { entry ->
         val deletionModel: DeletionViewModel = hiltViewModel(entry)
         val dUi by deletionModel.ui.collectAsStateWithLifecycle()
-        val currentSession = session
+        val currentSession = LocalSession.current
+        // A successful deletion clears the session before publishing the one-time receipt.
+        // While that result is in flight, neither show the old form nor discard its owner.
         if (currentSession !is SessionState.Authenticated && dUi.receipt == null) {
-            SignInScreen(
-                ui = ui,
-                sessionState = currentSession,
-                onEmail = model::updateEmail,
-                onPassword = model::updatePassword,
-                onSignIn = model::signIn,
-                onGoSignUp = { controller.navigate(AuthSignUp) { launchSingleTop = true } },
-                onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
-            )
+            SessionPlaceholder()
+            LaunchedEffect(dUi.submitting) {
+                if (!dUi.submitting && controller.currentBackStackEntry == entry) {
+                    controller.replaceStack(AuthSignIn)
+                }
+            }
         } else {
             LaunchedEffect(currentSession is SessionState.Authenticated) {
                 if (currentSession is SessionState.Authenticated && dUi.impact == null && dUi.receipt == null) {
@@ -458,10 +541,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 onCheckStatus = deletionModel::checkStatus,
                 onDoneAfterAccepted = {
                     deletionModel.clearSecrets()
-                    controller.navigate(AuthSignIn) {
-                        popUpTo(Lab) { inclusive = false }
-                        launchSingleTop = true
-                    }
+                    controller.replaceStack(AuthSignIn)
                 },
                 onBack = {
                     deletionModel.clearSecrets()

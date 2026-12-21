@@ -1,5 +1,26 @@
 # Implementation ledger
 
+## 2026-12-21 | Track D Phase 0 | PASS (owner-run verified)
+
+Local base `870cb07`. The owner approved dynamic colours, glass navigation, expressive motion and app entry. [DESIGN.md](DESIGN.md) records the choices. The changes cover the Compose theme, motion and accessibility primitives, session-gated shell, five typed tabs, debug lab access and navigation-only hooks. Today has no sample user data. No feature logic, API, database, permission, dependency or release changes.
+
+After the rememberSaveable import correction, the owner ran both Android commands successfully on 2026-12-21. Compilation and all 42 JVM tests passed. On Pixel_6_API_37 (Android 17), XML confirms 40 unique tests, 38 passed and 2 expected FoundationTest skips without live backend arguments. There were no failures or errors. The console counter reached 42/40. All nine new Phase 0 tests passed within those totals.
+
+Screenshots, visual approval, TalkBack and physical-device review remain pending. The aggregate runner has separate inventory and permission gaps. Hosted checks remain deferred by owner choice.
+
+[Phase 0 evidence](quality/evidence/TrackD-Phase0.txt) contains the exact file inventory, local commands, test cases, capture checklist and rollback. [Integration gaps](quality/evidence/TRACK_D_INTEGRATION_GAPS.md) records 27 raw-token sends in seven files and later feature blockers. No integration fixes were made. Proof, support, recovery and wellbeing remain outside the visible product flow pending their own work. The 20 UI evidence deferrals and P1/P2/P3 release gates remain unchanged.
+
+### Track D phase table
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Design system, motion, navigation and accessibility baseline | PASS (owner-run verified, 2026-12-21). Manual review pending. |
+| Step B | Integration fixes in a separate commit | Waiting for owner confirmation of the Phase 0 commit and push. |
+| 1 | Auth, Circles, Inbox, push preferences and Chat | Not started. Requires Step B verification, its separate commit and explicit owner approval. |
+| 2 | Today, goals, consent, partners, wellbeing, support and recovery | Not started |
+| 3 | Challenges, proof, disputes, rankings and rituals | Not started |
+| 4 | Deletion and final accessibility, screenshot and emulator review | Not started |
+
 ## 2026-12-21 | Backend 5-suite live batch (`test_streaks_live`, `test_usage_live`, `test_support_live`, `test_interventions_live`, `test_timeout_queue_live`)
 
 Owner ran 5 live integration tests in `backend/` -> **5 passed in 60.45s** (harmless `.pytest_cache` WinError 5 warning). Recorded in `S30.txt`, `S36.txt`, `S37.txt`, `S38.txt`, and `S40.txt`. All 5 remain honestly `PARTIAL`: `S37`/`S38` await `D12`/`D11` owner review and concurrency/race tests; `S30` uses SQL update rather than API log deletion; `S36` omits an explicit `unavailable` state assertion; `S40` omits concurrent promotion-vs-revocation/second-worker race. These 5 backend tests do **not** satisfy `S61`'s emulator drill (`S61` remains `PARTIAL`).

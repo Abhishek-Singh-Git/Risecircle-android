@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import dev.risecircle.shell.R
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -33,7 +35,8 @@ fun CirclesHubScreen(
     onAcceptTransfer: (String) -> Unit,
     onOpenCircle: (String) -> Unit,
     onOpenBlocked: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenRituals: (() -> Unit)? = null
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefresh() }
 
@@ -51,6 +54,13 @@ fun CirclesHubScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() }
                 )
+            }
+            if (onOpenRituals != null) {
+                item(key = "shared_rituals") {
+                    TextButton(onClick = onOpenRituals, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.open_rituals))
+                    }
+                }
             }
             if (state.busy) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }

@@ -2,6 +2,11 @@ appId: dev.risecircle.shell
 # Pinned tool version: Maestro CLI 1.39.10
 ---
 - launchApp
+- assertVisible: "Welcome back"
+- tapOn: "Developer lab"
+- scrollUntilVisible:
+    element: "Account & Sign-In"
+    direction: DOWN
 - assertVisible: "Account & Sign-In"
 - tapOn: "Account & Sign-In"
 - assertVisible: "Welcome back"

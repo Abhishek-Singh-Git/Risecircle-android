@@ -19,6 +19,8 @@ class AuthUiTest {
     @Test
     fun authScreensSignInSignUpOtpRecoveryAndBackNavigation() {
         // Enter Account & Sign-In flow from Lab shell.
+        ui.onNodeWithTag("signin_email").assertIsDisplayed()
+        ui.onNodeWithTag("open_lab").performScrollTo().assertIsDisplayed().performClick()
         ui.onNodeWithTag("account").performScrollTo().assertIsDisplayed().performClick()
         ui.onNodeWithTag("signin_email").assertIsDisplayed()
         ui.onNodeWithTag("signin_password").assertIsDisplayed()

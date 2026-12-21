@@ -27,6 +27,8 @@ EMULATOR = SDK / "emulator" / ("emulator.exe" if WINDOWS else "emulator")
 IMAGE = "system-images;android-37.0;google_apis_playstore;x86_64"
 WRAPPER_SHA = "b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13"
 UNIT = {
+    "statusKeepsUnknownWritesSeparateFromOfflineReads",
+    "shortSwipeNeverConfirmsAndStaggerIsBounded",
     "goldenWireContracts",
     "retryAfterAndBoundedReplay",
     "unsafeDropAndUnauthorizedAreNeverReplayed",
@@ -49,6 +51,13 @@ UNIT = {
     "circlesWireMatchesServerContracts",
 }
 DEVICE = {
+    "restoringAndSignOutRemoveMemberContentImmediately",
+    "fiveTypedTabsAtDoubleFontReturnToTodayWithoutDuplicates",
+    "denialDropsPrivateContentBeforeAnimationFinishes",
+    "earlyReleaseCancelsAndLongHoldFiresOnlyOnce",
+    "reducedMotionOffersButtonsAndSwipeCancellation",
+    "expandedSurfaceAndSheetHaveExplicitExits",
+    "paletteGuardsBodyAndActionContrast",
     "populatedUpgradeAndReopen",
     "freshIvTamperAndKeyLoss",
     "queuedIntentAcrossProcesses",
@@ -274,7 +283,18 @@ def process_restore() -> None:
         PACKAGE + "/.MainActivity",
     )
     adb(*launch)
-    dump = screen("android.widget.EditText")
+    # Never put the synthetic draft into a sign-in or recovery field.
+    start = screen("Developer lab")
+    lab = re.search(
+        r'<node [^>]*(?:text|content-desc)="Developer lab"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+        start,
+    )
+    if lab is None:
+        raise SystemExit("FAIL could not locate debug lab entry")
+    left, top, right, bottom = map(int, lab.groups())
+    adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+    dump = screen("Sample draft")
+    require("Lifecycle lab" in dump and "Welcome back" not in dump, "unexpected draft screen")
     field = re.search(
         r'<node [^>]*class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
         dump,

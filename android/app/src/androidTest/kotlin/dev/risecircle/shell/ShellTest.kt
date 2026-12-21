@@ -31,6 +31,7 @@ class ShellTest {
     }
 
     @Test fun recreationSeparatesAllThreeStateLifetimes() {
+        click("open_lab")
         ui.onNodeWithTag("draft").performTextInput("Mint")
         ui.onNodeWithTag("draft").performImeAction()
         click("temporary")
@@ -45,6 +46,7 @@ class ShellTest {
     }
 
     @Test fun rotationRetainsDraft() {
+        click("open_lab")
         ui.onNodeWithTag("draft").performTextInput("Rotate")
         val before = ui.activity.resources.configuration.orientation
         ui.activityRule.scenario.onActivity {
@@ -57,6 +59,7 @@ class ShellTest {
     }
 
     @Test fun backStackAndKeyedRetry() {
+        click("open_lab")
         click("temporary")
         click("temporary")
         ui.onNodeWithTag("starts").assertTextEquals("Checks started: 1")
@@ -123,6 +126,7 @@ class ShellTest {
     @Test fun interactionDoesNotBlockMainThread() {
         val counter = ui.activity.mainThreadViolations
         ui.runOnIdle { counter.set(0) }
+        click("open_lab")
         click("retry")
         click("saved")
         ui.waitForIdle()

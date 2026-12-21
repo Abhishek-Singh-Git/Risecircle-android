@@ -22,10 +22,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.risecircle.shell.R
 
 @Composable
-fun LabRoute(model: LabViewModel, openDetails: () -> Unit, openAuth: () -> Unit = {}) {
+fun LabRoute(
+    model: LabViewModel,
+    openDetails: () -> Unit,
+    openAuth: () -> Unit = {},
+    detailsModifier: Modifier = Modifier
+) {
     val state by model.state.collectAsStateWithLifecycle()
     CheckEffect(LocalLifecycleOwner.current.lifecycle, state.key, model::startOnce)
-    LabScreen(state, model::accept, openDetails, openAuth)
+    LabScreen(state, model::accept, openDetails, openAuth, detailsModifier)
 }
 
 @Composable
@@ -41,14 +46,14 @@ internal fun CheckEffect(lifecycle: Lifecycle, key: Int, onStart: (Int) -> Unit)
 }
 
 @Composable
-private fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun Page(title: String, titleModifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().imePadding()
                 .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            Text(title, titleModifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             content()
         }
     }
@@ -59,7 +64,8 @@ internal fun LabScreen(
     state: LabState,
     accept: (LabAction) -> Unit,
     openDetails: () -> Unit,
-    openAuth: () -> Unit = {}
+    openAuth: () -> Unit = {},
+    detailsModifier: Modifier = Modifier
 ) {
     var temporary by remember { mutableIntStateOf(0) }
     var saved by rememberSaveable { mutableIntStateOf(0) }
@@ -100,7 +106,7 @@ internal fun LabScreen(
             onClick = { saved++ },
             modifier = Modifier.testTag("saved").heightIn(min = 48.dp)
         ) { Text(stringResource(R.string.remembered, saved)) }
-        Button(onClick = openDetails, modifier = Modifier.testTag("details").heightIn(min = 48.dp)) {
+        Button(onClick = openDetails, modifier = detailsModifier.testTag("details").heightIn(min = 48.dp)) {
             Text(stringResource(R.string.details))
         }
         OutlinedButton(onClick = openAuth, modifier = Modifier.testTag("account").heightIn(min = 48.dp)) {
@@ -110,12 +116,52 @@ internal fun LabScreen(
 }
 
 @Composable
-fun DeviceDetails(back: () -> Unit) {
+fun DeviceDetails(titleModifier: Modifier = Modifier, back: () -> Unit) {
     val scale = LocalConfiguration.current.fontScale
-    Page(stringResource(R.string.details_title)) {
+    Page(stringResource(R.string.details_title), titleModifier) {
         Text(stringResource(R.string.device, Build.VERSION.SDK_INT, scale))
         OutlinedButton(onClick = back, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.back))
         }
+        InteractionPractice()
+    }
+}
+
+// Debug-only, local feedback. This never invokes an account or product action.
+@Composable
+private fun InteractionPractice() {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var held by rememberSaveable { mutableStateOf(false) }
+    var swiped by rememberSaveable { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf(false) }
+    var completions by rememberSaveable { mutableIntStateOf(0) }
+    val count = (if (held) 1 else 0) + (if (swiped) 1 else 0)
+    Box {
+        ExpandableCard(stringResource(R.string.interaction_lab), expanded, { expanded = !expanded }) {
+            Column(verticalArrangement = Arrangement.spacedBy(RiseSpace.gap)) {
+                InteractiveProgress(stringResource(R.string.practice_progress, count), count / 2f) { sheet = true }
+                if (!held) HoldToCompleteButton(stringResource(R.string.practice_hold), {
+                    if (!held && swiped) completions++
+                    held = true
+                })
+                if (!swiped) SwipeToConfirm(stringResource(R.string.practice_swipe), {
+                    if (!swiped && held) completions++
+                    swiped = true
+                })
+                if (count == 2) {
+                    Text(stringResource(R.string.practice_done), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                MorphFab(
+                    label = stringResource(R.string.practice_reset),
+                    expanded = count == 2,
+                    onClick = { held = false; swiped = false },
+                    icon = { Text("↺") }
+                )
+            }
+        }
+        CelebrationOverlay(completions)
+    }
+    AnchoredSheet(sheet, stringResource(R.string.interaction_lab), onDismiss = { sheet = false }) {
+        Text(stringResource(R.string.interaction_note))
     }
 }

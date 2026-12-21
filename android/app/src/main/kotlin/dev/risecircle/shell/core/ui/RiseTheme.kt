@@ -1,9 +1,16 @@
 package dev.risecircle.shell.core.ui
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
@@ -85,7 +92,41 @@ private val corners = Shapes(
     RoundedCornerShape(24.dp), RoundedCornerShape(32.dp)
 )
 
+internal fun contrast(a: Color, b: Color): Float {
+    val x = a.luminance()
+    val y = b.luminance()
+    return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+}
+
+internal fun risePalette(dark: Boolean, wallpaper: ColorScheme? = null): ColorScheme {
+    val brand = if (dark) night else light
+    if (wallpaper == null) return brand
+    val accent = lerp(brand.primary, wallpaper.primary, .24f)
+    val tint = lerp(brand.primaryContainer, wallpaper.primaryContainer, .32f)
+    if (contrast(accent, brand.onPrimary) < 4.5f ||
+        contrast(accent, brand.background) < 4.5f ||
+        contrast(accent, brand.surface) < 4.5f ||
+        contrast(tint, brand.onPrimaryContainer) < 4.5f
+    ) return brand
+    return brand.copy(primary = accent, primaryContainer = tint, surfaceTint = accent)
+}
+
 @Composable
-fun RiseTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) night else light, shapes = corners, typography = type, content = content)
+fun RiseTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = true,
+    reduceMotion: Boolean = systemReducesMotion(),
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val colors = remember(context, config, dark, dynamicColor) {
+        val system = if (dynamicColor && Build.VERSION.SDK_INT >= 31) {
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else null
+        risePalette(dark, system)
+    }
+    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+        MaterialTheme(colorScheme = colors, shapes = corners, typography = type, content = content)
+    }
 }
