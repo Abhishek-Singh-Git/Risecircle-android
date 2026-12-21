@@ -1,0 +1,31 @@
+S67 - Define secure environments and immutable delivery
+Date: 2026-12-21
+Status: PASS | Offline IaC skeleton, hardened backend Dockerfile, staging validate workflow, deploy runbook, and policy tests all verified GREEN (owner-run Docker image build + Terraform fmt/init/validate + sandbox policy tests/ruff/mypy). Zero live AWS provisioning, zero `terraform apply`, zero cloud spend until `P3`.
+
+Decision basis:
+- `docs/decisions/D22.md` (`APPROVED`, 2026-12-21): `ap-south-1` (Mumbai), named owner `Abhishek Singh`, `\$100/month` staging ceiling (AWS Budgets alerts at 50/80/100%), best-effort single-owner business-hours staging rota (formal 2-person / 24x7 rota deferred to production / `P3`).
+
+Delivered artifacts:
+- `backend/Dockerfile` (multi-stage `python:3.12.16-slim-bookworm`, pinned `uv:0.13.15 --frozen --no-dev`, non-root `USER 10001:10001`, `STOPSIGNAL SIGTERM`, `HEALTHCHECK`, graceful shutdown)
+- `backend/.dockerignore`
+- `ops/terraform/versions.tf` (Terraform `>= 1.9.0`, `hashicorp/aws ~> 5.80`, remote S3 backend commented until `P3`)
+- `ops/terraform/variables.tf` (`ap-south-1`, `Abhishek Singh`, `\$100` budget, `db_backup_retention_days` 1–35)
+- `ops/terraform/main.tf` (VPC/subnets, KMS key with rotation, immutable ECR with scan-on-push, private unversioned encrypted S3 proof-media bucket, private encrypted RDS PG 17.6 with PITR, ECS Fargate cluster, 6 separate workload IAM task roles, AWS Budgets 50/80/100%)
+- `ops/terraform/outputs.tf`
+- `ops/runbooks/deploy/README.md`
+- `.github/workflows/stage.yml` (`workflow_dispatch`, `contents: read`, `terraform init -backend=false` + `validate`, zero `apply`/`push`)
+- `backend/tests/unit/test_s67_infra_policy.py`
+
+Verified results (2026-12-21, sandbox):
+- `ruff check tests/unit/test_s67_infra_policy.py`: `All checks passed!`
+- `mypy --strict tests/unit/test_s67_infra_policy.py`: `Success: no issues found in 1 source file`
+- `pytest -p no:cacheprovider tests/unit/test_s67_infra_policy.py -v`: **3 passed in 0.03s**
+
+Owner-run verification results (2026-12-21, Docker Desktop):
+- `docker build -t risecircle-backend:s67-local backend`: **PASS** (52.5s; manifest list `sha256:c31370177a114944690f17dc28a14fef1cf51ceabe9e86fd8`, manifest `sha256:c1749a696876276a5c3e504f622218928e1f3f2cd3666a4eceabe8`)
+- `terraform fmt -check -recursive` (`hashicorp/terraform:1.9.8`): **PASS** (exit 0)
+- `terraform init -backend=false` (`hashicorp/terraform:1.9.8`): **PASS** (`hashicorp/aws v5.100.0` locked in `ops/terraform/.terraform.lock.hcl`)
+- `terraform validate` (`hashicorp/terraform:1.9.8`): **PASS** (`Success! The configuration is valid.`)
+
+Remaining external gates (out of S67 offline scope):
+- Live AWS provisioning, `terraform apply`, cloud spend, and remote S3 state backend bootstrap remain gated on `P3`.
