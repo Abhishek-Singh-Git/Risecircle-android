@@ -1,5 +1,6 @@
-S61 Verification Evidence - 2026-12-14
-Status: PARTIAL | Debug compile and JVM suite PASS (owner, 2026-12-14).
+S61 Verification Evidence - 2026-12-21
+Status: PARTIAL | Backend checkpoint and Android debug compile/JVM PASS (2026-12-14); no competition emulator drill test exists yet.
+2026-12-21 | Owner ran `.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest` on `Pixel_6_API_37(AVD) - 17`: BUILD SUCCESSFUL in 4m 24s (28 tests: 26 passed, 2 skipped [`FoundationTest`], 0 failed). No dedicated competition/rankings instrumentation test exists yet; S61 stays PARTIAL pending the emulator drill.
 2026-12-16 | Evidence still needed: RankingsViewModelTest passed for wording only. Owner competition emulator drill remains pending.
 
 Original record (historical commands and pending items superseded above):
