@@ -11,6 +11,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
@@ -27,13 +28,15 @@ class UsageRefreshWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val gen = (sessionManager.state.value as? SessionState.Authenticated)?.sessionId ?: "device-local"
+        val active = sessionManager.state.value as? SessionState.Authenticated
         if (!accessChecker.hasUsageAccess()) {
-            usageReader.purgeOnRevocation(gen)
+            usageReader.purgeOnRevocation(active?.sessionId)
             cancel(applicationContext)
             return Result.success()
         }
-        usageReader.refreshToday(sourceGeneration = gen)
+        // A scheduler wake-up alone does not authorize reading device activity.
+        if (active == null) return Result.success()
+        usageReader.refreshToday(sourceGeneration = active.sessionId, zoneId = ZoneId.of(active.profile.zone))
         return Result.success()
     }
 

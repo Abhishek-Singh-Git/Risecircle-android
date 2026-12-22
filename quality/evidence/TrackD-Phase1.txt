@@ -1,7 +1,7 @@
 Track D / Phase 1 / Auth, circles, inbox, push preferences and chat
-2026-12-22 | Base 8e94b27 | PENDING owner verification
+2026-12-22 | Base 8e94b27 | Commit d67c8ea | Automated PASS per owner
 
-The owner verified the Step B commit separately. No Phase 1 Android build, test run, screenshot, TalkBack session or live service journey is recorded yet. The Android-only changes use existing dependencies, APIs, permissions and approved D01–D22. No provider setup, backend, DB, migration, security policy, wire schema, signing, hosted CI, deployment or S69–S77 change.
+Owner confirmed a green Phase 1, commit and push before Phase 2. Local JVM XML matched 68/68 methods. The available connected XML belongs to the earlier 40-test suite and cannot establish Phase 1 device counts. No screenshot, TalkBack session or live service journey is verified by that confirmation. The Android-only changes use existing dependencies, APIs, permissions and approved D01–D22. No provider setup, backend, DB, migration, security policy, wire schema, signing, hosted CI, deployment or S69–S77 change.
 
 Boundaries and behavior
 - Android owns interactions and presentation. The server decides identity, membership, audience, message visibility, write results, quiet hours and read state. The client adds no public endpoint or database transaction. Private routes require an active SessionState. A notification identifier carries no authority.
@@ -43,7 +43,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 Run the connected suite after the first command succeeds. Use XML for unique class and method results. Retain failures and skipped names separately. FoundationTest live cases require backend arguments and remain unverified if skipped.
 JVM XML under android/app/build/test-results/testDebugUnitTest/
 Device XML under android/app/build/outputs/androidTest-results/connected/
-The owner's pasted output is required before the automated status can change. Hosted checks remain deferred by owner choice.
+Detailed Phase 1 device results remain unavailable. Hosted checks remain deferred by owner choice.
 
 Manual evidence still required
 - Use synthetic accounts and the trusted development HTTPS/WSS origin only. No real credentials or private messages in screenshots or logs.

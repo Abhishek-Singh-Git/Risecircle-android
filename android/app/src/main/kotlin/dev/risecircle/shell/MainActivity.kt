@@ -26,10 +26,16 @@ import dev.risecircle.shell.core.realtime.RealtimeClient
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
 import dev.risecircle.shell.core.ui.RiseTheme
+import dev.risecircle.shell.core.usage.UsageReader
 import dev.risecircle.shell.feature.chat.ChatDraftStore
-import kotlinx.coroutines.CancellationException
+import dev.risecircle.shell.feature.consent.ConsentRepository
+import dev.risecircle.shell.feature.consent.ConsentRevokeWorker
+import dev.risecircle.shell.feature.recovery.RecoveryStore
+import dev.risecircle.shell.feature.today.PendingLogStore
+import dev.risecircle.shell.feature.today.PendingLogSyncWorker
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +55,10 @@ class ShellApplication : Application(), Configuration.Provider {
     @Inject internal lateinit var inbox: InboxActions
     @Inject internal lateinit var drafts: ChatDraftStore
     @Inject lateinit var push: PushRepository
+    @Inject lateinit var logs: PendingLogStore
+    @Inject lateinit var agreements: ConsentRepository
+    @Inject lateinit var recovery: RecoveryStore
+    @Inject lateinit var usage: UsageReader
     private var observer: Job? = null
 
     // Owned by the process so rotation cannot cancel refresh-token rotation or rebind twice.
@@ -56,6 +66,7 @@ class ShellApplication : Application(), Configuration.Provider {
         if (observer != null) return
         observer = CoroutineScope(SupervisorJob() + threads.io).launch {
             sessions.restoreSession()
+            var previous: SessionState.Authenticated? = null
             sessions.state.collect { session ->
                 if (session is SessionState.Authenticated) {
                     PushSyncWorker.enqueueCurrentToken(this@ShellApplication)
@@ -72,7 +83,39 @@ class ShellApplication : Application(), Configuration.Provider {
                 } catch (_: Exception) {
                     // Never stop session observation on storage failure. Access still requires the same scope.
                 }
+                if (session is SessionState.Authenticated) {
+                    observeStorage {
+                        if (agreements.pendingRevocations().isNotEmpty()) {
+                            ConsentRevokeWorker.enqueuePriority(this@ShellApplication)
+                        }
+                    }
+                    observeStorage {
+                        if (logs.ownedBy(session).isNotEmpty()) PendingLogSyncWorker.enqueueDrain(this@ShellApplication)
+                    }
+                    previous = session
+                } else if (session is SessionState.SignedOut) {
+                    val former = previous
+                    // An authentication failure alone must never discard unsent activity.
+                    if (former != null && (session.pendingRemoteLogout || session.notice == null)) {
+                        observeStorage { logs.purgeOwner(former) }
+                    }
+                    if (former != null || session.pendingRemoteLogout) {
+                        observeStorage { recovery.purgeAllOnLogout() }
+                        observeStorage { usage.purgeOnRevocation(former?.sessionId) }
+                    }
+                    previous = null
+                }
             }
+        }
+    }
+
+    private suspend fun observeStorage(action: suspend () -> Unit) {
+        try {
+            action()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A locked store can be revisited after unlock. Never clear an unreadable queue.
         }
     }
 

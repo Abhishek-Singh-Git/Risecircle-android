@@ -1,85 +1,85 @@
 package dev.risecircle.shell.feature.wellbeing
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import dev.risecircle.shell.core.ui.JournalField
+import dev.risecircle.shell.core.ui.JournalPage
+import dev.risecircle.shell.core.ui.PageLink
+import dev.risecircle.shell.core.ui.PageStatus
+import dev.risecircle.shell.core.ui.PrimaryAction
+import dev.risecircle.shell.core.ui.QuietAction
+import dev.risecircle.shell.core.ui.QuietText
+import dev.risecircle.shell.core.ui.SectionTitle
+import dev.risecircle.shell.core.ui.loadNotice
+import dev.risecircle.shell.core.ui.localTimestamp
 import dev.risecircle.shell.core.usage.UsageCoverage
-import dev.risecircle.shell.core.usage.UsageSnapshot
+import java.time.Instant
 
 @Composable
 fun WellbeingScreen(
-    state: WellbeingUiState,
-    onOpenSettings: () -> Unit,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier
+    state: WellbeingUiState, onOpenSettings: () -> Unit, onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    back: (() -> Unit)? = null, recovery: (() -> Unit)? = null, controls: (() -> Unit)? = null,
+    dismiss: () -> Unit = {}, saveThreshold: (Int) -> Unit = {}
 ) {
-    Surface(modifier = modifier.padding(16.dp)) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Device-Private Usage Summary",
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            if (!state.hasUsageAccess) {
-                Text(
-                    text = "Purpose disclosure: RiseCircle computes your unlocked foreground " +
-                        "screen time locally on this device only. Raw app events are never " +
-                        "uploaded and are automatically purged on revocation or after 48 hours.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Button(onClick = onOpenSettings) {
-                    Text("Review Disclosure & Open Usage Access")
+    val sample = state.snapshot
+    JournalPage("Screen time", "Private to this Android device.", back, modifier) {
+        loadNotice(state.loading, state.issue, onRefresh)
+        item("privacy") {
+            Text("Usage Access lets RiseCircle measure unlocked time in foreground apps, including work and study. " +
+                "Overlapping apps count once. Raw activity stays on this device.")
+            QuietText("Android can refresh this summary in the background. Local summaries expire after 48 hours. " +
+                "You can turn access off in Android settings. No friend receives this summary.")
+        }
+        if (!state.loading && state.hasUsageAccess) {
+            item("today") {
+                SectionTitle("Observed today")
+                Text(sample.summary(), style = MaterialTheme.typography.headlineLarge)
+                QuietText(when (sample?.coverage) {
+                    UsageCoverage.COMPLETE -> "Measured time"
+                    UsageCoverage.PARTIAL -> "Partial coverage. Missing time is unknown."
+                    else -> "No reliable measurement yet."
+                })
+                if (sample != null) {
+                    QuietText("As of " + formatEvent(sample.asOfMs))
+                    if (sample.isStale) PageStatus("Over 30 minutes old. Refresh before relying on this.", true)
+                    SectionTitle("Android events")
+                    QuietText("These are device signals. They don’t prove anyone is online.")
+                    Text("Last foreground app event · " + formatEvent(sample.lastForegroundMs))
+                    Text("Lock screen hidden · " + formatEvent(sample.lastKeyguardHiddenMs))
+                    Text("Screen interactive · " + formatEvent(sample.lastScreenInteractiveMs))
                 }
-            } else {
-                val snap: UsageSnapshot? = state.snapshot
-                val observedLabel = when {
-                    snap == null -> "Unknown (not yet measured)"
-                    snap.coverage == UsageCoverage.DENIED -> "Denied (Usage Access revoked)"
-                    snap.coverage == UsageCoverage.UNKNOWN || snap.observedSeconds == null -> "Unknown"
-                    else -> "${snap.observedSeconds / 60} min (${snap.observedSeconds} s)"
-                }
-                Text(
-                    text = "Observed unlocked foreground: $observedLabel",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                if (snap != null) {
-                    Text(
-                        text = "Coverage: ${snap.coverage.name}" +
-                            if (snap.isStale) " (STALE >30m)" else "",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "Last foreground event: ${snap.lastForegroundMs?.toString() ?: "Unknown"}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "Last keyguard-hidden proxy: ${snap.lastKeyguardHiddenMs?.toString() ?: "Unknown"}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "Last screen-interactive proxy: ${snap.lastScreenInteractiveMs?.toString() ?: "Unknown"}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                OutlinedButton(onClick = onRefresh, enabled = !state.loading) {
-                    Text(if (state.loading) "Refreshing..." else "Refresh Usage Summary")
-                }
+                QuietAction("Refresh screen time", action = onRefresh)
             }
+            if (state.offer && recovery != null) item("offer") {
+                PageStatus("You reached your screen time threshold. Ready for a pause?")
+                PrimaryAction("Choose a break", recovery)
+                QuietAction("Not now", action = dismiss)
+            }
+            item("threshold") {
+                var input by remember(state.threshold) { mutableStateOf(state.threshold.toString()) }
+                SectionTitle("A gentle reminder")
+                QuietText("At most once a day here. Currently " + state.threshold + " minutes.")
+                JournalField("Threshold · 15 to 720 minutes", input, 3, true) { input = it }
+                val minutes = input.toIntOrNull() ?: 0
+                QuietAction("Save threshold", minutes in 15..720 && minutes != state.threshold) { saveThreshold(minutes) }
+            }
+        } else if (!state.loading) item("access") {
+            PageStatus("Screen time is unknown while Usage Access is off.")
+            QuietAction("Check access again", action = onRefresh)
+        }
+        item("settings") {
+            PageLink("Open Android Usage Access", onOpenSettings)
+            if (controls != null) PageLink("Budgets & hidden apps", controls, "Review what is sent before saving")
+            if (recovery != null) PageLink("Breathing & focus", recovery)
         }
     }
 }
+
+private fun formatEvent(time: Long?) = time?.let { localTimestamp(Instant.ofEpochMilli(it).toString()) } ?: "Unknown"

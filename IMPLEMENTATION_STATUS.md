@@ -1,10 +1,16 @@
 # Implementation ledger
 
-## 2026-12-22 | Track D Phase 1 | PENDING owner verification
+## 2026-12-22 | Track D Phase 2 | PASS (owner-run automated checks)
+
+Base d67c8ea. Android changes cover Today, private goals and history, circle agreements, partners, voluntary support, device-private wellbeing, budget and hidden-app list replacement, and voluntary recovery. Authenticated routes and the existing server remain authoritative. T1–T2 and G1–G4 have local changes with live review pending. G5 remains isolated from product navigation and open for S69. No deployment, new library, backend, API schema, migration, platform permission or decision change.
+
+[Phase 2 evidence](quality/evidence/TrackD-Phase2.txt) records scope, per-file changes, static checks, owner commands, unresolved limits and rollback. Owner XML confirms 81 JVM passes and 53 emulator passes with two expected FoundationTest skips. All 21 new tests passed. Phase 3 follows the separate Phase 2 commit and push. No existing test was removed. The aggregate runner inventory remains a separate issue.
+
+## 2026-12-22 | Track D Phase 1 | PASS for owner-reported automated verification
 
 Base `8e94b27` includes the Step B automated results. Phase 1 adds Android auth and account screens, circle and safety actions, an authenticated inbox and push settings, and member-only text chat. The app checks current membership and message access before recovering an encrypted pending send. Retrying requires a user action and reuses its original UUID. Navigation carries identifiers only. No API, database, migration, manifest, dependency, decision or release change.
 
-[Phase 1 evidence](quality/evidence/TrackD-Phase1.txt) lists each change, the owner commands, static review, manual checks, limitations and rollback. [Integration gaps](quality/evidence/TRACK_D_INTEGRATION_GAPS.md) distinguishes code from outstanding verification. Compilation, 9 added JVM tests, 7 added device tests, prior regressions and TalkBack, visual and live journeys remain unverified on this revision. The previous green result belongs to Step B. Hosted checks remain deferred. Phase 2 follows the owner’s green run and separate commit.
+[Phase 1 evidence](quality/evidence/TrackD-Phase1.txt) lists each change, the owner commands, static review, manual checks, limitations and rollback. [Integration gaps](quality/evidence/TRACK_D_INTEGRATION_GAPS.md) distinguishes code from outstanding verification. The owner confirmed the green run, commit d67c8ea and push. The saved JVM XML covered 68 tests. The connected XML available during the audit predated the seven new device tests, so there is no independent device count for this revision. TalkBack, visual and live journeys remain open. Hosted checks remain deferred.
 
 ## 2026-12-21 | Track D Phase 0 | PASS (owner-run verified)
 
@@ -22,8 +28,8 @@ Screenshots, visual approval, TalkBack and physical-device review remain pending
 | --- | --- | --- |
 | 0 | Design system, motion, navigation and accessibility baseline | PASS (owner-run verified, 2026-12-21). Manual review pending. |
 | Step B | Integration fixes in a separate commit | Owner confirmed Phase 0 commit and push. [Step B](quality/evidence/TrackD-Phase0-IntegrationFix.txt) automated checks PASS (owner-run, 2026-12-22, commit 5c9cc6d). All 59 JVM tests passed, including 17 new tests. Emulator results were 38 passed and 2 live FoundationTest skips. Manual checks remain open. Inbox navigation, remote logout after process loss and durable chat retries remain partial. |
-| 1 | Auth, Circles, Inbox, push preferences and Chat | [Implemented locally](quality/evidence/TrackD-Phase1.txt). PENDING owner compilation, tests and manual checks. |
-| 2 | Today, goals, consent, partners, wellbeing, support and recovery | Not started |
+| 1 | Auth, Circles, Inbox, push preferences and Chat | [Owner-reported automated PASS](quality/evidence/TrackD-Phase1.txt) at d67c8ea. Device counts and manual review remain open. |
+| 2 | Today, goals, consent, partners, wellbeing, support and recovery | [PASS for owner-run automated checks](quality/evidence/TrackD-Phase2.txt). Manual accessibility, screenshots and live journeys pending. |
 | 3 | Challenges, proof, disputes, rankings and rituals | Not started |
 | 4 | Deletion and final accessibility, screenshot and emulator review | Not started |
 

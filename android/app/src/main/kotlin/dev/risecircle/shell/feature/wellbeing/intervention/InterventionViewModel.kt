@@ -16,7 +16,8 @@ data class InterventionUiState(
     val stageReason: String? = null,
     val isStale: Boolean = false,
     val dismissedToday: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val revision: Int = 0
 )
 
 @HiltViewModel
@@ -35,20 +36,22 @@ class InterventionViewModel @Inject constructor(
     }
 
     fun saveBudgets(rules: List<InterventionRuleDto>) {
+        if (_uiState.value.loading || rules.size > 100 ||
+            rules.distinctBy { it.appPackage }.size != rules.size ||
+            rules.any { it.dailyBudgetMinutes !in 5..480 || !validPackage(it.appPackage) }) return
+        _uiState.value = _uiState.value.copy(loading = true, errorMessage = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(loading = true, errorMessage = null)
             when (val res = repository.saveRules(rules)) {
                 is Outcome.Received -> _uiState.value = _uiState.value.copy(
                     loading = false,
-                    rules = res.value.rules
+                    rules = res.value.rules, revision = _uiState.value.revision + 1
                 )
                 is Outcome.Unavailable -> _uiState.value = _uiState.value.copy(
                     loading = false,
                     errorMessage = "Offline"
                 )
-                else -> _uiState.value = _uiState.value.copy(
-                    loading = false,
-                    errorMessage = "Unable to save intervention budgets"
+                else -> _uiState.value = InterventionUiState(
+                    errorMessage = "Couldn’t confirm your budgets. Review before trying again."
                 )
             }
         }
@@ -70,3 +73,6 @@ class InterventionViewModel @Inject constructor(
         }
     }
 }
+
+private val packagePattern = Regex("[a-zA-Z0-9._-]{3,160}")
+internal fun validPackage(value: String): Boolean = packagePattern.matches(value)

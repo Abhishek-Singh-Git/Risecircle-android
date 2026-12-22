@@ -5,7 +5,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
+import dev.risecircle.shell.core.ui.issue
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +23,9 @@ data class ConsentUiState(
     val pendingRevocations: Set<String> = emptySet(),
     val hiddenPackages: List<String> = emptyList(),
     val selectedScopes: Set<String> = emptySet(),
-    val error: String? = null
+    val error: String? = null,
+    val notice: String? = null,
+    val revision: Int = 0
 )
 
 @HiltViewModel
@@ -29,96 +36,130 @@ class ConsentViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ConsentUiState())
     val uiState: StateFlow<ConsentUiState> = _uiState.asStateFlow()
 
-    fun refresh() {
-        _uiState.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch(dispatchers.io) {
-            val pending = repository.pendingRevocations()
-            when (val outcome = repository.listContracts()) {
-                is Outcome.Received -> _uiState.update {
-                    it.copy(
-                        loading = false,
-                        contracts = outcome.value.items,
-                        pendingRevocations = pending,
-                        error = null
-                    )
+    private var work: Job? = null
+
+    internal fun hide() {
+        work?.cancel()
+        _uiState.value = ConsentUiState()
+    }
+
+    fun refresh() = perform()
+
+    private fun perform(
+        revoke: String? = null,
+        success: String = "Agreement updated.",
+        write: (suspend () -> Outcome<*>)? = null
+    ) {
+        val old = _uiState.value
+        if (old.loading) return
+        _uiState.value = old.copy(loading = true, error = null, notice = null,
+            pendingRevocations = if (revoke == null) old.pendingRevocations else old.pendingRevocations + revoke)
+        work = viewModelScope.launch {
+            try {
+                val actor = repository.actorId() ?: run {
+                    _uiState.value = ConsentUiState(error = "Sign in again.")
+                    return@launch
                 }
-                is Outcome.Denied -> _uiState.update {
-                    it.copy(loading = false, pendingRevocations = pending, error = outcome.problem.name)
+                val result = write?.invoke()
+                val failed = result != null && result !is Outcome.Received
+                val revision = old.revision + if (!failed && write != null) 1 else 0
+                val message = when {
+                    write == null -> null
+                    !failed -> success
+                    revoke != null -> "Withdrawal pending. Access may continue until the server confirms."
+                    else -> null
                 }
-                is Outcome.Unavailable -> _uiState.update {
-                    it.copy(loading = false, pendingRevocations = pending, error = "Offline")
+                val hidden = (result as? Outcome.Received<*>)?.value as? HiddenAppsResponseDto
+                if (hidden != null) {
+                    _uiState.value = ConsentUiState(hiddenPackages = hidden.packages,
+                        revision = revision, notice = message)
+                    return@launch
                 }
-                Outcome.Unknown -> _uiState.update {
-                    it.copy(loading = false, pendingRevocations = pending, error = "Unexpected error")
+                val pending = repository.pendingRevocations()
+                if (failed && (result as? Outcome.Denied)?.status != 409) {
+                    _uiState.value = ConsentUiState(error = result?.issue(), pendingRevocations = pending,
+                        notice = message, revision = revision)
+                    return@launch
                 }
+                when (val list = repository.listContracts()) {
+                    is Outcome.Received -> {
+                        repository.reconcile(list.value.items, actor)
+                        _uiState.value = ConsentUiState(
+                            contracts = list.value.items.filter { actor == it.doerId || actor == it.helperId },
+                            pendingRevocations = repository.pendingRevocations(),
+                            selectedScopes = if (write == null) old.selectedScopes else emptySet(),
+                            hiddenPackages = old.hiddenPackages,
+                            revision = revision, notice = message,
+                            error = if (failed) "Agreement changed. Review the latest version." else null
+                        )
+                    }
+                    else -> _uiState.value = ConsentUiState(error = list.issue(), pendingRevocations = pending,
+                        revision = revision, notice = message)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.value = ConsentUiState(error = "Couldn’t confirm the change. Check your agreements again.",
+                    pendingRevocations = _uiState.value.pendingRevocations)
             }
         }
     }
 
     fun toggleScope(scope: String) {
+        if (scope !in allowedSupportScopes || _uiState.value.loading) return
         _uiState.update { state ->
-            val next = if (scope in state.selectedScopes) {
-                state.selectedScopes - scope
-            } else {
-                state.selectedScopes + scope
-            }
-            state.copy(selectedScopes = next)
+            state.copy(selectedScopes = if (scope in state.selectedScopes) state.selectedScopes - scope
+                else state.selectedScopes + scope)
+        }
+    }
+
+    internal fun resetChoices() = _uiState.update { it.copy(selectedScopes = emptySet()) }
+
+    internal fun offer(circle: String, helper: String, expiresAt: String, replace: ContractViewDto?) {
+        val state = _uiState.value
+        val scopes = state.selectedScopes.sorted()
+        if (helper.isBlank() || scopes.isEmpty() || scopes.any { it !in allowedSupportScopes }) return
+        if (replace != null && (replace !in state.contracts || replace.circleId != circle ||
+            replace.helperId != helper || replace.doerId != repository.actorId() ||
+            replace.id in state.pendingRevocations)) return
+        perform(success = "Offer sent. The helper needs to accept this version.") {
+            if (replace == null) repository.offerContract(circle,
+                ContractCreateRequestDto(helper, scopes, expiresAt = expiresAt))
+            else repository.replaceContract(replace.id,
+                ContractReplaceRequestDto(replace.version, scopes, expiresAt = expiresAt))
         }
     }
 
     fun accept(contractId: String, version: Long) {
-        viewModelScope.launch(dispatchers.io) {
-            when (val outcome = repository.acceptContract(contractId, version)) {
-                is Outcome.Received -> refresh()
-                is Outcome.Denied -> {
-                    if (outcome.status == 409) refresh()
-                    _uiState.update { it.copy(error = outcome.problem.name) }
-                }
-                is Outcome.Unavailable -> _uiState.update { it.copy(error = "Offline") }
-                Outcome.Unknown -> _uiState.update { it.copy(error = "Unexpected error") }
-            }
-        }
+        val current = _uiState.value
+        val contract = current.contracts.find { it.id == contractId && it.version == version } ?: return
+        if (contract.helperId != repository.actorId() || contract.state != "pending" ||
+            !contract.supported() || contractId in current.pendingRevocations) return
+        perform(success = "Version $version accepted.") { repository.acceptContract(contractId, version) }
     }
 
-    fun decline(contractId: String, version: Long) {
-        viewModelScope.launch(dispatchers.io) {
-            when (val outcome = repository.declineContract(contractId, version)) {
-                is Outcome.Received -> refresh()
-                is Outcome.Denied -> _uiState.update { it.copy(error = outcome.problem.name) }
-                is Outcome.Unavailable -> _uiState.update { it.copy(error = "Offline") }
-                Outcome.Unknown -> _uiState.update { it.copy(error = "Unexpected error") }
-            }
-        }
+    fun decline(contractId: String, version: Long) =
+        perform(success = "Offer declined.") { repository.declineContract(contractId, version) }
+
+    fun revoke(contractId: String) = perform(contractId, "Withdrawal confirmed.") {
+        repository.revokeContract(contractId)
     }
 
-    fun revoke(contractId: String) {
-        viewModelScope.launch(dispatchers.io) {
-            when (val outcome = repository.revokeContract(contractId)) {
-                is Outcome.Received -> refresh()
-                is Outcome.Denied -> _uiState.update { it.copy(error = outcome.problem.name) }
-                is Outcome.Unavailable, Outcome.Unknown -> {
-                    val pending = repository.pendingRevocations()
-                    _uiState.update {
-                        it.copy(
-                            pendingRevocations = pending,
-                            error = "Offline: revocation queued for priority retry"
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun updateHiddenApps(packages: List<String>) {
-        viewModelScope.launch(dispatchers.io) {
-            when (val outcome = repository.putHiddenApps(packages)) {
-                is Outcome.Received -> _uiState.update {
-                    it.copy(hiddenPackages = outcome.value.packages, error = null)
-                }
-                is Outcome.Denied -> _uiState.update { it.copy(error = outcome.problem.name) }
-                is Outcome.Unavailable -> _uiState.update { it.copy(error = "Offline") }
-                Outcome.Unknown -> _uiState.update { it.copy(error = "Unexpected error") }
-            }
-        }
+    fun updateHiddenApps(packages: List<String>) = perform(success = "Hidden app list saved.") {
+        repository.putHiddenApps(packages)
     }
 }
+
+internal val allowedSupportScopes = mapOf(
+    "reminder" to "Reminders", "nudge" to "Personal nudges", "partner_alert" to "Partner alerts"
+)
+
+internal fun ContractViewDto.supported(): Boolean = conditions == null && scopes.values.any { it } &&
+    scopes.all { (key, enabled) ->
+        key in allowedSupportScopes || (!enabled && key in unavailableScopes)
+    }
+
+private val unavailableScopes = setOf("total", "named_app", "last_used", "unlock_indicator", "active_indicator", "timeout")
+
+internal fun expiryFor(now: Instant, days: Int): String? =
+    if (days in 1..30) now.plus(days.toLong(), ChronoUnit.DAYS).toString() else null

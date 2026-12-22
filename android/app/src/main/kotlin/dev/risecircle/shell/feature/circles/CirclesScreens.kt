@@ -255,6 +255,7 @@ fun CircleDetailScreen(
     onPauseDetail: () -> Unit = {},
     currentUserId: String? = null,
     onOpenChat: (() -> Unit)? = null,
+    onOpenSupport: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     LifecycleResumeEffect(circleId) {
@@ -339,6 +340,8 @@ fun CircleDetailScreen(
                             MagneticButton("Open chat", onOpenChat, Modifier.fillMaxWidth(), available)
                         }
                     }
+                    if (onOpenSupport != null) PageLink("Support & partners", onOpenSupport,
+                        "Agreements, nudges and availability", enabled = available)
                     PageLink("Rankings & Badges", onOpenRankings, enabled = available)
                 }
                 if (leader && state.circleRequests.isNotEmpty()) {

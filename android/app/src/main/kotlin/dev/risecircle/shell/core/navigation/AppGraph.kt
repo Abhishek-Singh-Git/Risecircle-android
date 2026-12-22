@@ -2,9 +2,9 @@ package dev.risecircle.shell.core.navigation
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -21,43 +21,43 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.compose.currentBackStackEntryAsState
-import dev.risecircle.shell.core.ui.FloatingPillNav
-import dev.risecircle.shell.core.ui.LocalReduceMotion
-import dev.risecircle.shell.core.ui.RiseMotion
-import dev.risecircle.shell.core.ui.ShellTab
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityComponent
+import dev.risecircle.shell.core.concurrency.Clock
 import dev.risecircle.shell.core.push.DeviceNotificationControls
 import dev.risecircle.shell.core.push.InboxActions
 import dev.risecircle.shell.core.push.InboxScreen
 import dev.risecircle.shell.core.push.InboxViewModel
 import dev.risecircle.shell.core.push.PreferencesScreen
 import dev.risecircle.shell.core.session.SessionState
-import dev.risecircle.shell.feature.chat.ChatPage
-import dev.risecircle.shell.feature.chat.ChatViewModel
 import dev.risecircle.shell.core.ui.DeviceDetails
+import dev.risecircle.shell.core.ui.FloatingPillNav
 import dev.risecircle.shell.core.ui.LabRoute
 import dev.risecircle.shell.core.ui.LabViewModel
+import dev.risecircle.shell.core.ui.LocalReduceMotion
+import dev.risecircle.shell.core.ui.RiseMotion
+import dev.risecircle.shell.core.ui.ShellTab
 import dev.risecircle.shell.feature.auth.AuthNavEvent
 import dev.risecircle.shell.feature.auth.AuthViewModel
 import dev.risecircle.shell.feature.auth.ProfileScreen
@@ -67,10 +67,11 @@ import dev.risecircle.shell.feature.auth.RecoverVerifyScreen
 import dev.risecircle.shell.feature.auth.SignInScreen
 import dev.risecircle.shell.feature.auth.SignUpScreen
 import dev.risecircle.shell.feature.auth.VerifyOtpScreen
-import androidx.navigation.toRoute
 import dev.risecircle.shell.feature.challenges.ChallengesScreen
 import dev.risecircle.shell.feature.challenges.ChallengesViewModel
 import dev.risecircle.shell.feature.challenges.history.ChallengeHistoryScreen
+import dev.risecircle.shell.feature.chat.ChatPage
+import dev.risecircle.shell.feature.chat.ChatViewModel
 import dev.risecircle.shell.feature.circles.CircleDetailScreen
 import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
@@ -84,13 +85,11 @@ import dev.risecircle.shell.feature.rankings.RankingsScreen
 import dev.risecircle.shell.feature.rankings.RankingsViewModel
 import dev.risecircle.shell.feature.rituals.RitualsScreen
 import dev.risecircle.shell.feature.rituals.RitualsViewModel
-import dev.risecircle.shell.feature.recovery.RecoveryController
-import dev.risecircle.shell.feature.recovery.RecoveryScreen
 import dev.risecircle.shell.feature.safety.BlockedListScreen
 import dev.risecircle.shell.feature.safety.SafetyViewModel
-import dev.risecircle.shell.feature.support.SupportJourneyScreen
-import dev.risecircle.shell.feature.support.SupportJourneyViewModel
+import dev.risecircle.shell.feature.today.PendingLogStore
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 interface AppGraph {
@@ -112,7 +111,7 @@ interface AppGraph {
 @Serializable internal data class InboxRoute(val itemId: String? = null)
 @Serializable internal data object NotificationPreferences
 @Serializable internal data object SafetyBlocks
-@Serializable internal data object SupportJourney
+@Serializable internal data class SupportJourney(val circleId: String)
 @Serializable internal data object RecoveryRoute
 @Serializable internal data class ChallengesRoute(val circleId: String = "")
 @Serializable internal data class ProofRoute(val attemptId: String, val isReviewer: Boolean = false)
@@ -124,6 +123,8 @@ interface AppGraph {
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
     @Inject internal lateinit var inbox: InboxActions
+    @Inject lateinit var clock: Clock
+    @Inject lateinit var logs: PendingLogStore
 
     @Composable
     override fun Root() {
@@ -219,7 +220,7 @@ class DiagnosticGraph @Inject constructor() : AppGraph {
                                 DeviceDetails(detailBounds(this)) { controller.popBackStack() }
                             }
                         }
-                        authRoutes(controller, authModel, ui, if (debug) {
+                        authRoutes(controller, authModel, ui, clock, logs, if (debug) {
                             { controller.navigate(Lab) { launchSingleTop = true } }
                         } else null)
                     }
@@ -236,6 +237,8 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
     controller: NavHostController,
     model: AuthViewModel,
     ui: State<dev.risecircle.shell.feature.auth.AuthUiState>,
+    clock: Clock,
+    logs: PendingLogStore,
     openLab: (() -> Unit)?
 ) {
     publicScreen<AuthSignIn> {
@@ -333,12 +336,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             }
         )
     }
-    memberScreen<Today> {
-        TodayLanding(
-            openCircles = { controller.selectSection(ShellTab.Circles) },
-            openInbox = { controller.navigate(InboxRoute()) { launchSingleTop = true } }
-        )
-    }
+    growthRoutes(controller, clock)
     memberScreen<ChooseChallengeCircle> {
         CircleChooser(
             tab = ShellTab.Challenges,
@@ -415,6 +413,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBlock = safetyModel::block,
             currentUserId = (LocalSession.current as? SessionState.Authenticated)?.profile?.id,
             onOpenChat = { controller.navigate(ChatRoute(route.circleId)) { launchSingleTop = true } },
+            onOpenSupport = { controller.navigate(SupportJourney(route.circleId)) { launchSingleTop = true } },
             onOpenRankings = {
                 controller.navigate(RankingsRoute(circleId = route.circleId)) {
                     launchSingleTop = true
@@ -462,34 +461,6 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             state = sUi,
             onRefresh = safetyModel::refreshBlocks,
             onUnblock = safetyModel::unblock,
-            onBack = { controller.popBackStack() }
-        )
-    }
-    memberScreen<SupportJourney> {
-        val supportJourney = androidx.compose.runtime.remember { SupportJourneyViewModel() }
-        val jUi by supportJourney.uiState.collectAsStateWithLifecycle()
-        SupportJourneyScreen(
-            state = jUi,
-            onDismissToday = supportJourney::dismissForToday,
-            onOverrideNow = supportJourney::overrideOfflineImmediately,
-            onRevokeGrant = supportJourney::onGrantRevoked,
-            onBack = { controller.popBackStack() }
-        )
-    }
-    memberScreen<RecoveryRoute> {
-        val recovery = androidx.compose.runtime.remember {
-            RecoveryController(monotonicClockMs = android.os.SystemClock::elapsedRealtime)
-        }
-        val rState by recovery.state.collectAsStateWithLifecycle()
-        val rOffer by recovery.offer.collectAsStateWithLifecycle()
-        RecoveryScreen(
-            state = rState,
-            offer = rOffer,
-            onStartBreathing = { recovery.startBreathing() },
-            onStartFocus = { recovery.startFocus() },
-            onPause = recovery::pause,
-            onCancel = recovery::cancel,
-            onDismissOffer = recovery::dismissOffer,
             onBack = { controller.popBackStack() }
         )
     }
@@ -599,6 +570,18 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
         val deletionModel: DeletionViewModel = hiltViewModel(entry)
         val dUi by deletionModel.ui.collectAsStateWithLifecycle()
         val currentSession = LocalSession.current
+        val deletionOwner = remember(entry) { currentSession as? SessionState.Authenticated }
+        LaunchedEffect(dUi.receipt) {
+            if (dUi.receipt != null && deletionOwner != null) {
+                try {
+                    logs.purgeOwner(deletionOwner)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Never mask the one-time erasure receipt with an Android storage exception.
+                }
+            }
+        }
         // A successful deletion clears the session before publishing the one-time receipt.
         // While that result is in flight, neither show the old form nor discard its owner.
         if (currentSession !is SessionState.Authenticated && dUi.receipt == null) {

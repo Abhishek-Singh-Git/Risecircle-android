@@ -38,15 +38,15 @@ class RecoveryController(
                 RecoveryState.MIN_EXCESSIVE_USAGE_MINUTES,
                 RecoveryState.MAX_EXCESSIVE_USAGE_MINUTES
             )
-            if ((observedUsageMinutes ?: 0) < clamped) return null
+            if (observedUsageMinutes == null || observedUsageMinutes < clamped) return null
         }
         val prompt = when (source) {
             RecoverySource.EXCESSIVE_USAGE ->
-                "You've been scrolling for a while. Want a 20-minute focus reset or breathing break?"
+                "You reached your screen time threshold. Take a breathing break or try 20 minutes of focus?"
             RecoverySource.DISTRACTION_LAPSE ->
                 "Take a calm 50-second breathing break or start a 20-minute focus block."
             RecoverySource.FAILED_GOAL ->
-                "Today's goal slipped — you can reset with a short breathing or focus session."
+                "Want a fresh start with a short breathing or focus session?"
             RecoverySource.VOLUNTARY -> ""
         }
         val created = RecoveryOffer(source = source, date = localDate, promptText = prompt)
@@ -137,7 +137,62 @@ class RecoveryController(
         }
     }
 
+    internal fun restore(marker: PersistedRecoveryMarker, reduced: Boolean) {
+        lastAutoPromptDate = marker.lastAutoPromptDate
+        val id = marker.sessionId ?: return
+        savedBootCount = marker.bootCount
+        val start = marker.phaseStartElapsedMs
+        if (start < 0 || marker.targetDurationMs <= 0) return
+        val pausedAt = marker.pausedAtMs
+        _state.value = if (marker.targetDurationMs == RecoveryState.TOTAL_BREATHING_MS) {
+            RecoveryState.Breathing(id, start, cycleIndex = 1, phase = BreathingPhase.INHALE,
+                secondsRemainingInPhase = 4, reducedMotion = reduced)
+        } else {
+            RecoveryState.FocusTimer(id, start, marker.targetDurationMs, marker.targetDurationMs)
+        }
+        if (marker.bootCount < 0 || marker.bootCount != bootCountProvider() || monotonicClockMs() < start) {
+            val focus = _state.value as? RecoveryState.FocusTimer
+            _state.value = focus?.copy(paused = true, rebootRestartPrompt = true) ?: RecoveryState.Idle
+            return
+        }
+        if (pausedAt != null) {
+            val elapsed = (pausedAt - start).coerceAtLeast(0L)
+            when (val current = _state.value) {
+                is RecoveryState.FocusTimer -> _state.value = current.copy(paused = true,
+                    remainingMs = (current.targetDurationMs - elapsed).coerceAtLeast(0L))
+                is RecoveryState.Breathing -> {
+                    val inCycle = elapsed % RecoveryState.CYCLE_MS
+                    val inhale = inCycle < RecoveryState.INHALE_MS
+                    val end = if (inhale) RecoveryState.INHALE_MS else RecoveryState.CYCLE_MS
+                    _state.value = current.copy(pausedElapsedMs = pausedAt,
+                        cycleIndex = (elapsed / RecoveryState.CYCLE_MS).toInt() + 1,
+                        phase = if (inhale) BreathingPhase.INHALE else BreathingPhase.EXHALE,
+                        secondsRemainingInPhase = ((end - inCycle + 999L) / 1000L).toInt())
+                }
+                else -> Unit
+            }
+        }
+        tick()
+    }
+
+    internal fun resume() {
+        val now = monotonicClockMs()
+        when (val current = _state.value) {
+            is RecoveryState.Breathing -> current.pausedElapsedMs?.let { pausedAt ->
+                _state.value = current.copy(startedElapsedMs = now - (pausedAt - current.startedElapsedMs),
+                    pausedElapsedMs = null)
+            }
+            is RecoveryState.FocusTimer -> if (current.paused && !current.rebootRestartPrompt) {
+                _state.value = current.copy(paused = false, startedElapsedMs = now -
+                    (current.targetDurationMs - current.remainingMs))
+            }
+            else -> Unit
+        }
+        tick()
+    }
+
     fun pause() {
+        tick()
         val cur = _state.value
         val now = monotonicClockMs()
         if (cur is RecoveryState.Breathing && cur.pausedElapsedMs == null) {

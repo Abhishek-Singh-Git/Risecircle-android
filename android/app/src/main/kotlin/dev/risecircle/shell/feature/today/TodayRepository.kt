@@ -5,9 +5,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.risecircle.shell.core.network.Outcome
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 @Singleton
 class TodayRepository @Inject constructor(
@@ -24,7 +29,7 @@ class TodayRepository @Inject constructor(
 
     suspend fun pendingLogs(): List<PendingLogEntry> {
         val auth = sessions.state.value as? SessionState.Authenticated ?: return emptyList()
-        return pendingStore.listForSession(auth.sessionId)
+        return pendingStore.ownedBy(auth)
     }
 
     suspend fun logActivity(goalId: String, localDate: String, amount: Int): Outcome<ActivityLogViewDto> {
@@ -36,22 +41,33 @@ class TodayRepository @Inject constructor(
             goalId = goalId,
             localDate = localDate,
             amount = amount,
-            createdAtMs = System.currentTimeMillis()
+            createdAtMs = System.currentTimeMillis(),
+            ownerId = auth.profile.id
         )
-        pendingStore.enqueue(entry)
-        val outcome = sessions.sendLog(api, entry)
-        when (outcome) {
-            is Outcome.Received -> pendingStore.remove(clientUuid)
-            is Outcome.Denied -> {
-                if (outcome.status == 409) {
-                    pendingStore.markStaleConflict(clientUuid)
-                } else {
-                    pendingStore.remove(clientUuid)
-                }
+        try {
+            pendingStore.enqueue(entry)
+            return submit(entry)
+        } finally {
+            // Navigation may cancel the foreground HTTP request after the durable write.
+            if (!currentCoroutineContext().isActive) withContext(NonCancellable + pendingStore.io) {
+                PendingLogSyncWorker.enqueueDrain(context)
             }
-            is Outcome.Unavailable, Outcome.Unknown -> PendingLogSyncWorker.enqueueDrain(context)
+        }
+    }
+
+    private suspend fun submit(entry: PendingLogEntry): Outcome<ActivityLogViewDto> {
+        val outcome = sessions.sendLog(api, entry)
+        pendingStore.settle(entry, outcome)
+        if (logDisposition(entry, outcome) == LogDisposition.RETRY) {
+            withContext(pendingStore.io) { PendingLogSyncWorker.enqueueDrain(context) }
+            return if (outcome is Outcome.Received) Outcome.Unknown else outcome
         }
         return outcome
+    }
+
+    internal suspend fun retry(id: String): Outcome<ActivityLogViewDto> {
+        val entry = pendingLogs().firstOrNull { it.clientUuid == id } ?: return Outcome.Unknown
+        return submit(entry)
     }
 
     suspend fun discardPending(clientUuid: String) = pendingStore.remove(clientUuid)
@@ -67,6 +83,8 @@ class TodayRepository @Inject constructor(
 
 internal suspend fun SessionManager.sendLog(api: TodayApi, entry: PendingLogEntry) =
     withAuthenticatedCall { token ->
+        val active = state.value as? SessionState.Authenticated
+        if (active == null || !entry.belongsTo(active)) throw IOException("Session changed")
         api.createLog(
             "Bearer $token",
             entry.goalId,

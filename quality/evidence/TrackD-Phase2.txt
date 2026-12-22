@@ -1,0 +1,120 @@
+Track D / Phase 2 / Today, goals, consent, partners, wellbeing, support and recovery
+2026-12-22 | Base d67c8ea | PASS (owner-run automated checks)
+
+The owner confirmed Phase 1 green, committed and pushed. No independent count was inferred for its missing connected XML. Phase 2 is a separate Android change. No Gradle, emulator, Docker, hosted CI, cloud, signing or deployment operation was run here.
+
+Ownership and boundaries
+- Authenticated Android destinations render only the current user's data. The server owns authorization, date, versions, transactions, resource identity, disclosure scope, limits, streaks and confirmation. Routes carry opaque resource IDs. App display state never grants access.
+- Rotation uses destination ViewModels. Unsubmitted form text is transient and may need re-entry on recreation or navigation. No proof, credentials, recipient detail, usage event or editable private text is added to saved navigation arguments.
+- Submitted activity is persisted before send. Only a receipt with matching UUID, goal and date removes it automatically. Review rejections in Today. Date conflicts cannot be silently moved. Explicit discard removes the local copy, never a server record. Session changes trigger a new owner check. Older entries have only a session ID.
+- Encrypted withdrawal IDs survive unconfirmed failure. An active account must match before retry. A 401/transient outcome retries. Other denials require review. A failed ID does not skip the remaining IDs. Reconnection and an authenticated session are required to finish.
+- Screen time stays local. Package names supplied for hiding and budget settings go only to the existing authenticated endpoints after complete-list review. No peer activity, real restriction, automatic episode effect or fake enforcement in navigation. Recovery has no network, score or medical claim. Missed-day prompts originate from private history, never from unfinished Today.
+- D01–D22 remain unchanged. D03, D04 and D08–D13 guide the daily, consent, rotation, usage, quota and recovery behavior. G5 remains a release gate. H1–H9 belong to Phase 3. No new libraries, permissions, services, backend changes, migration IDs, OpenAPI edits or database changes.
+- PO-05, PO-06, PO-08 apply. The parked light and dark references are design mockups. No screenshots captured here. The owner runs the Android suite locally. The assistant does not commit, push or start the next phase before results.
+
+Static review
+- Kotlin 2.3.20 PSI parsed all 162 Kotlin sources, with zero syntax errors. This does not resolve types, run Hilt, compile Compose or exercise a device.
+- Reviewed imports across 32 changed Kotlin files. No wildcard additions, missing project import targets or unexplained common-symbol matches. Qualified Lifecycle.State, TimeUnit.SECONDS, Instant, AuthUiState, NavGraphBuilder and local update references were checked.
+- 24 existing HTTP method and path combinations in the Phase 2 feature areas match contracts/openapi.json after normalizing variable names. Nine member routes are registered once. No live traffic was tested.
+- Static light/dark contrast ratios against paper were 14.91/15.52 for primary text, 5.35/9.95 for supporting text and 7.02/9.05 for brand actions. Primary button text was 7.57/9.05. Device-specific wallpaper, images, font clipping, focus order and screen reader output require manual review.
+- Source inventory totals 81 JVM and 55 device methods, including two conditional FoundationTest methods. Owner XML matches both inventory totals. Existing tests and scripts are untouched. The combined runner retains its independent inventory and APK permission guard issues.
+
+Owner verification in PowerShell with Pixel_6_API_37 running
+Set-Location "C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android"
+$env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+if ($LASTEXITCODE -eq 0) { .\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest }
+
+Owner results, 2026-12-22
+- Compilation and JVM suite succeeded in 3m 14s. XML confirms 81 unique passes including all 13 new tests. Kotlin reported annotation target and unnecessary safe-call warnings.
+- Pixel_6_API_37 on Android 17 succeeded in 7m 24s. XML confirms 55 unique cases, 53 passed including all 8 new tests, zero failures. The console counter reached 57/55.
+- FoundationTest.foundationRedisOutage and FoundationTest.emulatorToAsgiPostgresAndWorkerPath skipped as expected without live arguments. Live journeys, screenshots and manual TalkBack review remain pending.
+
+Evidence locations
+- JVM XML in android/app/build/test-results/testDebugUnitTest/
+- Connected XML in android/app/build/outputs/androidTest-results/connected/
+- Check the current run's XML by class and method, including both Phase Two classes. Report failures and skips separately. The two FoundationTest cases need live arguments. No assumption skip counts toward live verification.
+
+Manual and live checks still required
+1. Today and goals (S29–S31). Create, edit next-day target, log twice rapidly, change a log and review history. Check that only server totals count. Airplane mode, process exit, reconnect, midnight, 409, denied access, logout and account change must preserve the correct UUID and never move an entry to a different day.
+2. Circle support (S33–S34, S41, S43). With two approved test users compare preview and request, accept the exact version, replace it, send an authorized nudge and withdraw from support. Drop the network before withdrawal. Check pending wording, restart, restore, reauthenticate and verify actual server revocation. Check denial and available/unavailable partner changes.
+3. Screen time (S35). Review disclosure before opening settings. Grant and revoke Usage Access and return. Check measured zero vs unknown, stale and partial observations, device-private source timestamps and the no-access branch. Confirm full replacements only on disposable test data. The current API offers no readback for hidden and budget lists or availability. No live episode lookup supplies a dismissal ID.
+4. Recovery (S42). Check five 4/6-second rounds, 20-minute focus, pause, rotation, background, process kill and reboot. Check one combined daily offer and no prompt for an open day. Automatic distraction-episode entry remains unavailable. The entered screen-time threshold is device-private.
+5. Capture Today, goal form, permission preview, pending withdrawal, support, partners, unknown usage, budget review and paused recovery in both themes at normal and 200% type using synthetic accounts. Check TalkBack heading order and button labels, switch/keyboard navigation, reduced motion, narrow-screen wrapping, IME and 48 dp targets. No visual or accessibility approval is implied.
+
+Known limitations and rollback
+- Refresh Today to reconcile background completion. The existing feed call returns up to 50 entries. A nudge retry key is in memory only. A wake-up with no verified session cannot collect usage. No application action bypasses P1, P2 or P3. Physical device testing and S69–S77 remain outside this work.
+- Resolve all pending activity and withdrawal intents and finish any recovery session before using an older test build. Earlier binaries cannot read the new sealed records. Retain this build for reconciliation of pending work. Revert only the isolated Phase 2 commit after reconciliation. No database rollback.
+- Next eligible work is Phase 3 after owner verification and separate commit and push.
+
+Changed files
+- android/app/src/androidTest/kotlin/dev/risecircle/shell/TrackDPhaseTwoUiTest.kt — 8 device tests for double-font controls, motion, denial and encrypted pending activity.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt — Register the authenticated journeys, circle entry and accepted deletion cleanup.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/GrowthRoutes.kt — Bind nine typed member destinations, lifecycle checks and the foreground timer loop.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/ShellNavigation.kt — Retire the navigation-only Today placeholder.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/storage/PrivateRecords.kt — Reuse Vault and Operation for Keystore-backed DataStore records.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/ui/JournalPage.kt — Shared scrollable, inset-aware layout, heading, input, status and action components.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/usage/UsageRefreshWorker.kt — Purge on lost access and skip collection without a verified session. Use the profile zone.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesScreens.kt — Add Support & partners to authorized circle detail.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/ConsentRepository.kt — Account-scoped withdrawals, legacy reconciliation, matching receipt and worker retry policy.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/ConsentScreen.kt — Helper choice, scope preview, exact version and prominent withdrawal controls.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/ConsentViewModel.kt — Offer, replacement, decision, hidden list, pending withdrawal and conflict handling.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/GoalHistory.kt — Read the existing history contract and offer a break after a confirmed closed miss.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/GoalsScreen.kt — Daily goal form, target changes, deletion confirmation and private history.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/GoalsViewModel.kt — Bound input, guard in-flight writes and clear stale responses on denial.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/partners/PartnersScreen.kt — Confirm daily opt-in or withdrawal and explain assignment limits.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/partners/PartnersViewModel.kt — Use the server day and require confirmed availability writes.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryController.kt — Resume and restore paused or running sessions with monotonic timing.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryScreen.kt — Breathing and focus controls, reduced-motion visual, restart and exit.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryStore.kt — Seal session markers and atomically enforce one prompt per local date.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryViewModel.kt — Read boot count off Main and serialize lifecycle checkpoints.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/support/SupportScreen.kt — Show received notes, genuine quota, recipient, allowed actions and withdrawal.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/support/SupportViewModel.kt — Guard duplicate nudges, reuse an uncertain effect ID and hide stale action data.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/today/PendingLogStore.kt — Seal the log queue and review denials, ownership and date before a worker retry.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayRepository.kt — Use the original client UUID through uncertain sends and manual retry.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayScreen.kt — Checklist, progress, pending review, private activity and links to related journeys.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayViewModel.kt — Distinguish pending writes, confirmed results and load failures.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/intervention/BudgetScreen.kt — Review and explicitly confirm replacement of budget and hiding lists separately.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/intervention/InterventionViewModel.kt — Validate package and budget bounds, prevent overlapping saves.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/WellbeingScreen.kt — Disclose collection and separate measured, unknown, partial and denied states.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/WellbeingViewModel.kt — Recheck access on resume and offer private recovery from a fresh complete reading.
+- android/app/src/main/kotlin/dev/risecircle/shell/MainActivity.kt — Resume pending work for a verified account and clear private state on sign-out.
+- android/app/src/test/kotlin/dev/risecircle/shell/TrackDPhaseTwoTest.kt — 13 JVM tests for contracts, privacy, queues, goals, support and time.
+- IMPLEMENTATION_STATUS.md — Phase 1 owner report and Phase 2 automated results.
+- quality/evidence/TrackD-Phase1.txt — Record the owner confirmation and XML limit.
+- quality/evidence/TRACK_D_INTEGRATION_GAPS.md — Reconcile T1, T2 and G1–G5 with code and remaining checks.
+- quality/evidence/TrackD-Phase2.txt — This inventory and verification record.
+
+New test methods
+- TrackDPhaseTwoUiTest.todaySeparatesAnUnconfirmedEntryAndRetriesItsOriginalIdentity
+- TrackDPhaseTwoUiTest.emptyGoalFormCannotSubmitAndUnitSelectionIsExplicit
+- TrackDPhaseTwoUiTest.helperConfirmsExactVersionAndCannotAcceptUnavailableScope
+- TrackDPhaseTwoUiTest.supportWithdrawalUsesRealContractAndNeverAnnouncesOfflineSuccess
+- TrackDPhaseTwoUiTest.availabilityRequiresExplicitConfirmationAndPreservesServerDay
+- TrackDPhaseTwoUiTest.deniedUsageDropsMeasurementAndSettingsRemainReachable
+- TrackDPhaseTwoUiTest.breathingCanPauseAndEndWithMotionDisabledAtDoubleFont
+- TrackDPhaseTwoUiTest.reopenedPendingStoreRetainsDeniedEntryUntilExplicitDiscard
+- TrackDPhaseTwoTest.withdrawalOnlyClearsAnExactRevokedReceiptAndContinuesPastDenials
+- TrackDPhaseTwoTest.mismatchedAccountCannotSendWithdrawalOrActivity
+- TrackDPhaseTwoTest.offerAndReplacementSendOnlyChosenScopesAndExactPriorVersion
+- TrackDPhaseTwoTest.budgetAndAvailabilityPreserveExplicitOptOutWithoutSendingObservationData
+- TrackDPhaseTwoTest.withdrawalUsesBearerAndReturnsAuthoritativeState
+- TrackDPhaseTwoTest.pendingLogsNeedMatchingReceiptAndPreserveFailuresForReview
+- TrackDPhaseTwoTest.grantExpiryUnknownScopesAndPendingWithdrawalFailClosed
+- TrackDPhaseTwoTest.goalHistoryRequiresClosedMissAndTheCorrectServerDay
+- TrackDPhaseTwoTest.goalDenialDropsPreviouslyAuthorizedTitles
+- TrackDPhaseTwoTest.nudgeWithUncertainResultReusesEffectAndIgnoresDoubleTap
+- TrackDPhaseTwoTest.pausedBreathingSurvivesRecreationAndUsesElapsedTime
+- TrackDPhaseTwoTest.restoredFocusDoesNotSilentlyRestartAfterReboot
+- TrackDPhaseTwoTest.unknownUsageIsNeverMeasuredZeroAndInputsAreBounded
+
+Owner-only staging after green
+Run from the repository root. Review git status and the staged diff before committing.
+git status --short
+git add -- android/app/src/androidTest/kotlin/dev/risecircle/shell/TrackDPhaseTwoUiTest.kt android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/GrowthRoutes.kt android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/ShellNavigation.kt android/app/src/main/kotlin/dev/risecircle/shell/core/storage/PrivateRecords.kt android/app/src/main/kotlin/dev/risecircle/shell/core/ui/JournalPage.kt android/app/src/main/kotlin/dev/risecircle/shell/core/usage/UsageRefreshWorker.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesScreens.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/ConsentRepository.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/ConsentScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/consent/ConsentViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/GoalHistory.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/GoalsScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/goals/GoalsViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/partners/PartnersScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/partners/PartnersViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryController.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryStore.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/recovery/RecoveryViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/support/SupportScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/support/SupportViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/today/PendingLogStore.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayRepository.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/today/TodayViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/intervention/BudgetScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/intervention/InterventionViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/WellbeingScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/wellbeing/WellbeingViewModel.kt android/app/src/main/kotlin/dev/risecircle/shell/MainActivity.kt android/app/src/test/kotlin/dev/risecircle/shell/TrackDPhaseTwoTest.kt IMPLEMENTATION_STATUS.md quality/evidence/TRACK_D_INTEGRATION_GAPS.md quality/evidence/TrackD-Phase1.txt quality/evidence/TrackD-Phase2.txt
+git diff --cached --check
+git diff --cached --stat
+git commit -m "feat(track-d): Phase 2 - personal goals, consent, partner support and private recovery"
+git push origin main

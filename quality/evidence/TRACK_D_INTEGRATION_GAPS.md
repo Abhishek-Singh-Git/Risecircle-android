@@ -1,8 +1,24 @@
 # Track D integration gaps
 
+## Phase 2 update, 2026-12-22
+
+Local base d67c8ea. These entries supersede the earlier descriptions of the same issues. [Phase 2 evidence](TrackD-Phase2.txt) has the file inventory and owner checks. Owner compilation, JVM and emulator suites passed on 2026-12-22. Manual and live validation remain open.
+
+| Gap | Android work | Remaining evidence or limitation |
+| --- | --- | --- |
+| T1 | GrowthRoutes, TodayScreen, GoalsScreen, GoalHistory and PartnersScreen connect the daily checklist, log actions, private activity, goal management, closed days and partner opt-in. Denials clear server rows. The API supplies the local date, assignments and confirmed progress. | Exercise double taps, version conflicts, midnight, rotation and withdrawal. Feed shows the current response of up to 50 entries. Availability has a PUT and assignment list but no own-availability GET. |
+| T2 | PendingLogStore and TodayRepository encrypt existing and new rows, retain the original date and UUID, check the verified owner and keep denied writes for review. No purge on worker authentication failure. An explicit discard removes a local entry. Signed-in observation reschedules pending work. | Verify airplane mode, forced process exit, reconnect and a changed account. Older rows without owner identity stay limited to their original session. Refresh Today after a background drain. |
+| G1 | At this base, a denied worker already retained its intent but returned failure. ConsentRepository now binds encrypted IDs to the account, retries on 401 or transient failure, keeps other denials for review and checks the matching revoked response. Legacy IDs require a matching authenticated list. ConsentScreen previews helper, scopes, expiry and prior version. Unsupported scopes cannot be accepted. | Verify offline withdrawal, restart, identity change, 409 reload, both parties and exact scope approval. A queued withdrawal is unconfirmed. |
+| G2 | Circle detail routes to SupportScreen. An actual agreement withdrawal uses ConsentViewModel and the revoke API. Named nudges require an active grant and returned quota. Repeated attempts for the same unconfirmed draft reuse an effect ID while the screen is active. | Two-account delivery and revocation need a live check. A user leaving the page loses the in-memory nudge draft. Synthetic support and fake controls have no product route. |
+| G3 | WellbeingScreen is reachable from Today. Resume checks Android access, privacy text explains the local summary, missing coverage stays unknown. BudgetScreen requires explicit confirmation of a complete replacement. | No GET for budgets or hidden packages. The app cannot prefill those lists from the server. No authenticated episode discovery endpoint supplies an ID for dismissal. No usage upload, peer dashboard or enforcement was added. |
+| G4 | RecoveryController, RecoveryViewModel and RecoveryStore use foreground monotonic ticks, encrypted pause and boot markers, reduced motion, restart handling and daily prompt suppression. Goal history requires a closed missed day. Screen time requires fresh complete coverage. | Verify process death, reboot, background elapsed time, TalkBack and large fonts. No authenticated distraction episode source, so automatic episode-triggered recovery remains open. Manual recovery is always available from Today while signed in. |
+| G5 | Unchanged. FakeRestrictionAdapter remains in main for the existing diagnostic fixtures. No product binding. | S69 isolation, S73/P1 and S75/P2 remain blocked. No deployment or self-approval. |
+
+The static inventory is now 81 JVM and 55 device methods. The older combined runner still requires exactly 22 and 25 and rejects the declared usage permission. No script, assertion, test inventory, backend or permission change was made to force a green result. H1–H9 remain Phase 3 work.
+
 ## Phase 1 update, 2026-12-22
 
-Base `8e94b27`. The following entries supersede matching Android findings below. All new code awaits owner verification. See [Phase 1 evidence](TrackD-Phase1.txt) for the file list and test plan. No existing backend contract was extended.
+Base `8e94b27`. The following entries supersede matching Android findings below. The owner subsequently confirmed the automated run and commit d67c8ea. See [Phase 1 evidence](TrackD-Phase1.txt) for the file list and test plan. No existing backend contract was extended.
 
 | Gap | Local change | Remaining work or limit |
 | --- | --- | --- |
