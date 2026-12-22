@@ -1,15 +1,40 @@
 package dev.risecircle.shell.feature.safety
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import dev.risecircle.shell.core.ui.PrimaryAction
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import dev.risecircle.shell.core.ui.LoadingRows
+import dev.risecircle.shell.core.ui.PageStatus
+import dev.risecircle.shell.core.ui.PageTitle
+import dev.risecircle.shell.core.ui.PageToolbar
+import dev.risecircle.shell.core.ui.RiseSpace
 
 @Composable
 fun BlockedListScreen(
@@ -18,59 +43,46 @@ fun BlockedListScreen(
     onUnblock: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    LaunchedEffect(Unit) { onRefresh() }
-
-    Scaffold { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefresh() }
+    var selection by remember(state.blocks) { mutableStateOf<String?>(null) }
+    selection?.let { id ->
+        AlertDialog(
+            onDismissRequest = { selection = null },
+            title = { Text("Unblock this account?") },
+            text = { Text("Contact will be possible again. Previous support permissions stay off.\n\n$id",
+                Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                Button(onClick = { selection = null; onUnblock(id) }) { Text("Unblock") }
+            },
+            dismissButton = { TextButton(onClick = { selection = null }) { Text("Cancel") } }
+        )
+    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(RiseSpace.margin),
+            verticalArrangement = Arrangement.spacedBy(RiseSpace.inset)) {
             item {
-                Text(
-                    "Blocked people",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Blocked members cannot interact with you or view your contributions.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (state.busy) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            }
-            state.error?.let { err ->
-                item {
-                    Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                PageToolbar("Back", onBack) {
+                    TextButton(onClick = onRefresh, enabled = !state.busy) { Text("Refresh") }
                 }
+                PageTitle("Blocked people", "Blocking stops contact. Names are hidden here for privacy.")
             }
-            if (state.blocks.isEmpty() && !state.busy) {
-                item {
-                    Text("No blocked accounts.", style = MaterialTheme.typography.bodyMedium)
-                }
-            } else {
-                items(state.blocks, key = { it.blockedPrincipalId }) { item ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text(item.blockedPrincipalId, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { onUnblock(item.blockedPrincipalId) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Unblock")
-                        }
-                        HorizontalDivider(Modifier.padding(top = 12.dp))
-                    }
-                }
+            if (state.busy) item { LoadingRows() }
+            state.error?.let { item { PageStatus(it, true) } }
+            state.notice?.let { item { PageStatus(it) } }
+            if (state.blocks.isEmpty() && !state.busy && state.error == null) {
+                item { Text("No blocked accounts.") }
             }
-            item {
-                Spacer(Modifier.height(8.dp))
-                PrimaryAction("Back", onBack)
+            items(state.blocks, key = { it.blockedPrincipalId }) { account ->
+                val id = account.blockedPrincipalId
+                Column(verticalArrangement = Arrangement.spacedBy(RiseSpace.gap)) {
+                    Text("Blocked on ${account.updatedAt.take(10)} UTC", style = MaterialTheme.typography.titleMedium)
+                    Text("Account reference $id", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = { selection = id }, enabled = !state.busy,
+                        modifier = Modifier.heightIn(min = RiseSpace.target).semantics {
+                            contentDescription = "Unblock account ending in ${id.takeLast(6)}"
+                        }) { Text("Unblock") }
+                    HorizontalDivider()
+                }
             }
         }
     }
@@ -90,7 +102,8 @@ fun ReportDialog(
             OutlinedTextField(
                 value = reason,
                 onValueChange = { if (it.length <= 500) reason = it },
-                label = { Text("Reason (1-500 characters)") },
+                label = { Text("Reason") }, maxLines = 4,
+                supportingText = { Text("${reason.length} of 500 characters") },
                 modifier = Modifier.fillMaxWidth()
             )
         },

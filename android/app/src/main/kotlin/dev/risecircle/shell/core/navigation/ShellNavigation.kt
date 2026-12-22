@@ -1,23 +1,48 @@
 package dev.risecircle.shell.core.navigation
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import dev.risecircle.shell.R
-import dev.risecircle.shell.core.ui.*
+import dev.risecircle.shell.core.ui.CircleMark
+import dev.risecircle.shell.core.ui.FirstReveal
+import dev.risecircle.shell.core.ui.Landscape
+import dev.risecircle.shell.core.ui.LoadingRows
+import dev.risecircle.shell.core.ui.LocalReduceMotion
+import dev.risecircle.shell.core.ui.PageLink
+import dev.risecircle.shell.core.ui.PrimaryAction
+import dev.risecircle.shell.core.ui.RiseSpace
+import dev.risecircle.shell.core.ui.ShellTab
 import dev.risecircle.shell.feature.circles.CirclesViewModel
 import kotlinx.serialization.Serializable
 
@@ -61,7 +86,7 @@ internal fun NavHostController.replaceStack(route: Any) {
 }
 
 @Composable
-internal fun TodayLanding(openCircles: () -> Unit) {
+internal fun TodayLanding(openCircles: () -> Unit, openInbox: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(Modifier.safeDrawingPadding(), contentPadding = PaddingValues(RiseSpace.margin),
             verticalArrangement = Arrangement.spacedBy(RiseSpace.inset)) {
@@ -75,6 +100,7 @@ internal fun TodayLanding(openCircles: () -> Unit) {
                     stringResource(R.string.today_title), stringResource(R.string.today_detail))
             }
             item("circles") { PrimaryAction(stringResource(R.string.open_circles), openCircles) }
+            item("inbox") { PageLink("Inbox", openInbox, "Private updates from your circles") }
         }
     }
 }

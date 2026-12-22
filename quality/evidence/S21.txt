@@ -1,7 +1,8 @@
 S21 — Checkpoint · role isolation and capacity
 Date: 2026-12-21
 Status: PARTIAL | Backend/security/E2E checkpoint PASS (2026-12-21, verifier #13) and Debug compile/JVM PASS (2026-12-14).
-UI/UX — deferred to future GUI/frontend phase: emulator role-isolation and capacity UI journey (separate from backend locked Docker verification).
+2026-12-22 | Track D Phase 1 | PENDING owner verification. The existing capacity, approval, ownership transfer and leave fixtures remain in place. The updated emulator journey and real multi-user role isolation still need evidence. See TrackD-Phase1.txt.
+UI/UX — pending owner evidence for Track D: emulator role-isolation and capacity UI journey (separate from backend locked Docker verification).
 2026-12-21 | Verified live Docker backend run (`#10`, independently re-verified by `@verifier` `#13`, `-p no:cacheprovider`): `tests/security/circles/test_role_isolation_matrix.py::test_role_isolation_and_rls_matrix` + `../quality/e2e/circles/test_roles_capacity_checkpoint.py::test_circles_capacity_and_role_checkpoint` -> **2 passed in 28.30s**. All non-UI S21 backend checks PASS; only the emulator UI journey remains deferred.
 2026-12-16 | Evidence still needed: Verify the locked backend-only run with Docker and the emulator role journey. The targeted isolation and capacity tests already passed.
 

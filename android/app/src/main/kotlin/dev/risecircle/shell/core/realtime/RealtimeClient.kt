@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,6 +75,9 @@ class RealtimeClient @Inject constructor(
     private val _hints = MutableSharedFlow<WsHintEvent>(extraBufferCapacity = 64)
     val hints: SharedFlow<WsHintEvent> = _hints.asSharedFlow()
 
+    private val closeEpoch = MutableStateFlow(0L)
+    internal val accessLoss = closeEpoch.asStateFlow()
+    private val repair = Mutex()
     private val subscribedStreams = CopyOnWriteArraySet<String>()
     private val hasSubscriptions = MutableStateFlow(false)
     private val cursors = ConcurrentHashMap<String, Long>()
@@ -178,6 +184,14 @@ class RealtimeClient @Inject constructor(
                     ?: return
                 when (obj["type"]?.jsonPrimitive?.content) {
                     "pong" -> lastPongMs = System.currentTimeMillis()
+                    "subscribed" -> {
+                        val stream = obj["stream"]?.jsonPrimitive?.content ?: return
+                        val head = obj["head_seq"]?.jsonPrimitive?.longOrNull ?: return
+                        val cursor = cursors[stream] ?: 0L
+                        if (isSubscribed(stream) && head > cursor) {
+                            scope.launch(owner) { backfillStream(stream, cursor) }
+                        }
+                    }
                     "hint" -> {
                         val stream = obj["stream"]?.jsonPrimitive?.content ?: return
                         if (!isSubscribed(stream)) return
@@ -185,12 +199,15 @@ class RealtimeClient @Inject constructor(
                         val eventId = obj["event_id"]?.jsonPrimitive?.content ?: return
                         val kind = obj["kind"]?.jsonPrimitive?.content ?: return
                         val prev = cursors[stream] ?: 0L
+                        if (seq <= prev) return
                         if (seq > prev + 1) {
                             scope.launch(owner) { backfillStream(stream, prev) }
                         } else if (seq > prev) {
                             cursors[stream] = seq
                         }
-                        _hints.tryEmit(WsHintEvent(stream, seq, eventId, kind))
+                        if (!_hints.tryEmit(WsHintEvent(stream, seq, eventId, kind))) {
+                            _connectionState.value = RealtimeConnectionState.SnapshotRequired
+                        }
                     }
                 }
             }
@@ -198,14 +215,13 @@ class RealtimeClient @Inject constructor(
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 webSocket.close(1000, null)
                 if (owner.isActive && (code == 4401 || code == 4403)) {
-                    subscribedStreams.clear()
-                    hasSubscriptions.value = false
-                    cursors.clear()
+                    denySocket()
                 }
                 closedSignal.complete(opened)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (owner.isActive && (response?.code == 401 || response?.code == 403)) denySocket()
                 closedSignal.complete(opened)
             }
         })
@@ -243,16 +259,43 @@ class RealtimeClient @Inject constructor(
         }
     }
 
-    private suspend fun backfillStream(stream: String, cursor: Long) {
-        val outcome = sessions.withAuthenticatedCall { token ->
-            syncApi.sync("Bearer $token", stream, cursor)
-        }
-        if (outcome is Outcome.Received && stream in subscribedStreams) {
-            val dto = outcome.value
-            cursors[stream] = dto.nextCursor
-            if (dto.snapshotRequired) {
+    private fun denySocket() {
+        subscribedStreams.clear()
+        hasSubscriptions.value = false
+        cursors.clear()
+        closeEpoch.update { it + 1 }
+    }
+
+    // Feed only change identifiers to consumers. They reload from authorized REST projections.
+    private suspend fun backfillStream(stream: String, cursor: Long) = repair.withLock {
+        var next = maxOf(cursor, cursors[stream] ?: 0L)
+        // Bound a hot stream. Chat also reloads its authoritative projection on snapshot.
+        var pages = 0
+        while (stream in subscribedStreams) {
+            if (++pages > 10) {
                 _connectionState.value = RealtimeConnectionState.SnapshotRequired
+                break
             }
+            val outcome = sessions.withAuthenticatedCall { token ->
+                syncApi.sync("Bearer $token", stream, next)
+            }
+            if (outcome !is Outcome.Received || stream !in subscribedStreams) break
+            val page = outcome.value
+            if (page.stream != stream) break
+            if (page.snapshotRequired) {
+                cursors.merge(stream, page.nextCursor) { old, new -> maxOf(old, new) }
+                _connectionState.value = RealtimeConnectionState.SnapshotRequired
+                break
+            }
+            if (page.nextCursor <= next || page.nextCursor > page.headSeq) break
+            for (change in page.changes) {
+                if (change.seq > next && stream in subscribedStreams) {
+                    _hints.emit(WsHintEvent(stream, change.seq, change.eventId, change.kind))
+                }
+            }
+            next = page.nextCursor
+            cursors.merge(stream, next) { old, new -> maxOf(old, new) }
+            if (next >= page.headSeq) break
         }
     }
 

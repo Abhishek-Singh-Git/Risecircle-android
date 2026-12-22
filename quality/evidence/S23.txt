@@ -1,5 +1,6 @@
 S23 - Deliver and reconcile Android push
 Status: PASS (backend and five Kotlin push files, Android debug compile and JVM unit tests)
+2026-12-22 | Track D Phase 1 | PENDING owner verification. An explicit device-alert control replaces the automatic login prompt. Sign-out clears local push state. Permission, notification tap and device checks are pending. No Firebase setup or provider delivery was attempted. See TrackD-Phase1.txt.
 Date: 2026-12-14
 
 Backend checks recorded in e7d3a3d (unchanged):

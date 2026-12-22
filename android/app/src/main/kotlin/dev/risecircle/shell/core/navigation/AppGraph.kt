@@ -10,11 +10,21 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.key
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +47,14 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ActivityComponent
+import dev.risecircle.shell.core.push.DeviceNotificationControls
+import dev.risecircle.shell.core.push.InboxActions
+import dev.risecircle.shell.core.push.InboxScreen
+import dev.risecircle.shell.core.push.InboxViewModel
+import dev.risecircle.shell.core.push.PreferencesScreen
 import dev.risecircle.shell.core.session.SessionState
+import dev.risecircle.shell.feature.chat.ChatPage
+import dev.risecircle.shell.feature.chat.ChatViewModel
 import dev.risecircle.shell.core.ui.DeviceDetails
 import dev.risecircle.shell.core.ui.LabRoute
 import dev.risecircle.shell.core.ui.LabViewModel
@@ -91,6 +108,9 @@ interface AppGraph {
 @Serializable internal data object AuthProfile
 @Serializable internal data object CirclesHub
 @Serializable internal data class CircleDetail(val circleId: String)
+@Serializable internal data class ChatRoute(val circleId: String)
+@Serializable internal data class InboxRoute(val itemId: String? = null)
+@Serializable internal data object NotificationPreferences
 @Serializable internal data object SafetyBlocks
 @Serializable internal data object SupportJourney
 @Serializable internal data object RecoveryRoute
@@ -103,6 +123,8 @@ interface AppGraph {
 @Serializable internal data object AccountDeletionRoute
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
+    @Inject internal lateinit var inbox: InboxActions
+
     @Composable
     override fun Root() {
         val authModel: AuthViewModel = hiltViewModel()
@@ -128,6 +150,16 @@ class DiagnosticGraph @Inject constructor() : AppGraph {
                 }
                 SessionState.Restoring -> Unit
             }
+        }
+        val pending by inbox.pendingTarget.collectAsStateWithLifecycle()
+        LaunchedEffect(pending, session, destination) {
+            val target = pending ?: return@LaunchedEffect
+            val active = session as? SessionState.Authenticated ?: return@LaunchedEffect
+            if (destination == null || destination.isPublicEntry()) return@LaunchedEffect
+            if (active.sessionId == target.sessionId) {
+                controller.navigate(InboxRoute(target.itemId)) { launchSingleTop = true }
+            }
+            inbox.clearTarget()
         }
         LaunchedEffect(navEvent, session) {
             if (session is SessionState.Restoring) return@LaunchedEffect
@@ -210,12 +242,18 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
         SignInScreen(
             ui = ui.value,
             sessionState = LocalSession.current,
-            openLab = openLab,
+            openLab = openLab?.let { open -> { model.clearSecretsOnLeave(); open() } },
             onEmail = model::updateEmail,
             onPassword = model::updatePassword,
             onSignIn = model::signIn,
-            onGoSignUp = { controller.navigate(AuthSignUp) { launchSingleTop = true } },
-            onGoRecover = { controller.navigate(AuthRecoverRequest) { launchSingleTop = true } }
+            onGoSignUp = {
+                model.clearSecretsOnLeave()
+                controller.navigate(AuthSignUp) { launchSingleTop = true }
+            },
+            onGoRecover = {
+                model.clearSecretsOnLeave()
+                controller.navigate(AuthRecoverRequest) { launchSingleTop = true }
+            }
         )
     }
     publicScreen<AuthSignUp> {
@@ -235,6 +273,10 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
         )
     }
     publicScreen<AuthVerifyOtp> {
+        if (ui.value.email.isBlank()) {
+            LaunchedEffect(Unit) { controller.replaceStack(AuthSignIn) }
+            return@publicScreen
+        }
         VerifyOtpScreen(
             ui = ui.value,
             onCode = model::updateOtpCode,
@@ -258,6 +300,10 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
         )
     }
     publicScreen<AuthRecoverVerify> {
+        if (ui.value.email.isBlank()) {
+            LaunchedEffect(Unit) { controller.popBackStack(AuthRecoverRequest, inclusive = false) }
+            return@publicScreen
+        }
         RecoverVerifyScreen(
             ui = ui.value,
             onCode = model::updateOtpCode,
@@ -269,6 +315,14 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
         )
     }
     publicScreen<AuthRecoverConfirm> {
+        if (!model.hasResetGrant && !ui.value.busy && model.nav.value == null) {
+            LaunchedEffect(Unit) {
+                if (controller.currentDestination?.hasRoute<AuthRecoverConfirm>() == true) {
+                    controller.popBackStack(AuthRecoverRequest, inclusive = false)
+                }
+            }
+            return@publicScreen
+        }
         RecoverConfirmScreen(
             ui = ui.value,
             onNewPassword = model::updateNewPassword,
@@ -281,7 +335,8 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
     }
     memberScreen<Today> {
         TodayLanding(
-            openCircles = { controller.selectSection(ShellTab.Circles) }
+            openCircles = { controller.selectSection(ShellTab.Circles) },
+            openInbox = { controller.navigate(InboxRoute()) { launchSingleTop = true } }
         )
     }
     memberScreen<ChooseChallengeCircle> {
@@ -309,7 +364,9 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 onOpenCircles = { controller.selectSection(ShellTab.Circles) },
                 onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } },
                 onOpenDeleteAccount = { controller.navigate(AccountDeletionRoute) { launchSingleTop = true } },
-                openLab = openLab
+                openLab = openLab,
+                openInbox = { controller.navigate(InboxRoute()) { launchSingleTop = true } },
+                openPreferences = { controller.navigate(NotificationPreferences) { launchSingleTop = true } }
             )
         }
     }
@@ -330,6 +387,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onAcceptTransfer = circlesModel::acceptTransfer,
             onOpenCircle = { cid -> controller.navigate(CircleDetail(cid)) { launchSingleTop = true } },
             onOpenRituals = { controller.navigate(RitualsRoute) { launchSingleTop = true } },
+            onInbox = { controller.navigate(InboxRoute()) { launchSingleTop = true } },
             onOpenBlocked = { controller.navigate(SafetyBlocks) { launchSingleTop = true } },
             onBack = { controller.popBackStack() }
         )
@@ -355,6 +413,8 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onDisband = circlesModel::disbandCircle,
             onReport = safetyModel::report,
             onBlock = safetyModel::block,
+            currentUserId = (LocalSession.current as? SessionState.Authenticated)?.profile?.id,
+            onOpenChat = { controller.navigate(ChatRoute(route.circleId)) { launchSingleTop = true } },
             onOpenRankings = {
                 controller.navigate(RankingsRoute(circleId = route.circleId)) {
                     launchSingleTop = true
@@ -364,6 +424,35 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 circlesModel.consumeMembershipLost()
                 controller.popBackStack()
             }
+        )
+    }
+    memberScreen<InboxRoute> { entry ->
+        val target = entry.toRoute<InboxRoute>().itemId
+        val inboxModel: InboxViewModel = hiltViewModel(entry)
+        val state by inboxModel.ui.collectAsStateWithLifecycle()
+        key(target) {
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { inboxModel.refresh() }
+            InboxScreen(
+                state, target, inboxModel::refresh, inboxModel::markRead,
+                onPreferences = { controller.navigate(NotificationPreferences) { launchSingleTop = true } },
+                onChat = { controller.navigate(ChatRoute(it)) { launchSingleTop = true } },
+                onBack = { controller.popBackStack() }
+            )
+        }
+    }
+    memberScreen<NotificationPreferences> { entry ->
+        val inboxModel: InboxViewModel = hiltViewModel(entry)
+        val state by inboxModel.prefs.collectAsStateWithLifecycle()
+        LaunchedEffect(inboxModel) { if (state.result == null) inboxModel.loadPreferences() }
+        PreferencesScreen(state, inboxModel::loadPreferences, inboxModel::change, inboxModel::save,
+            onBack = { controller.popBackStack() }, deviceControls = { DeviceNotificationControls() })
+    }
+    memberScreen<ChatRoute> { entry ->
+        val active = LocalSession.current as? SessionState.Authenticated ?: return@memberScreen
+        ChatPage(
+            id = entry.toRoute<ChatRoute>().circleId, session = active,
+            circles = hiltViewModel<CirclesViewModel>(entry), safety = hiltViewModel<SafetyViewModel>(entry),
+            chat = hiltViewModel<ChatViewModel>(entry), back = { controller.popBackStack() }
         )
     }
     memberScreen<SafetyBlocks> { entry ->

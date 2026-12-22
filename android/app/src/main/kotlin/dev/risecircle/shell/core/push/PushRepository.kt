@@ -61,10 +61,10 @@ class PushRepository @Inject constructor(
         val outcome = sessions.withAuthenticatedCall { accessToken ->
             api.bindDevice("Bearer $accessToken", inst, DeviceBindRequest(token = token))
         }
-        if (outcome is Outcome.Received) {
+        if (outcome is Outcome.Received && sessions.state.value == sessionState) {
             withContext(dispatchers.io) {
                 context.pushPrefs.edit { prefs ->
-                    prefs[keyLastToken] = token
+                    prefs.remove(keyLastToken)
                     prefs[keyLastSession] = sessionState.sessionId
                 }
             }
@@ -91,9 +91,7 @@ class PushRepository @Inject constructor(
     }
 
     suspend fun reconcileFromHint(eventId: String?, category: String?): Boolean {
-        if (sessions.state.value !is SessionState.Authenticated) {
-            return true
-        }
+        val active = sessions.state.value as? SessionState.Authenticated ?: return true
         val prefsOutcome = sessions.withAuthenticatedCall { token ->
             api.getPreferences("Bearer $token")
         }
@@ -112,14 +110,15 @@ class PushRepository @Inject constructor(
             .map { it.category }
             .toSet()
 
-        val unread = inboxOutcome.value.items.filter { it.readAt == null }
+        val unread = inboxOutcome.value.currentItems().filter { it.readAt == null }
         val target = unread.firstOrNull { item ->
             (category == null || item.category == category) && item.category in enabledCategories
         }
-        if (target != null) {
+        if (target != null && sessions.state.value == active) {
             NotificationChannels.showVerifiedUpdate(
                 context = context,
-                eventId = eventId ?: target.id,
+                // The hint event and inbox row have distinct IDs.
+                eventId = target.id,
                 category = target.category,
                 summary = target.summary
             )

@@ -85,7 +85,10 @@ class CirclesViewModel @Inject constructor(
     }
 
     private fun loadHub() {
-        _ui.update { it.copy(busy = true, error = null, conflictReloadNeeded = false) }
+        _ui.update {
+            it.copy(circles = emptyList(), myJoinRequests = emptyList(), myTransfers = emptyList(),
+                busy = true, error = null, conflictReloadNeeded = false)
+        }
         viewModelScope.launch {
             val cRes = repository.listCircles()
             val jRes = repository.listMyJoinRequests()
@@ -104,7 +107,7 @@ class CirclesViewModel @Inject constructor(
                             tRes is Outcome.Unavailable || tRes is Outcome.Unknown ->
                             "Some circle data could not be refreshed."
                         jRes is Outcome.Denied || tRes is Outcome.Denied -> "Could not refresh pending actions."
-                        cRes is Outcome.Denied -> "Unable to refresh circles (${cRes.problem.name})."
+                        cRes is Outcome.Denied -> "Couldn’t confirm your circle access."
                         else -> null
                     }
                 )
@@ -133,11 +136,12 @@ class CirclesViewModel @Inject constructor(
                     it.copy(
                         busy = false,
                         conflictReloadNeeded = res.status == 409,
-                        error = "Could not create circle (${res.problem.name})."
+                        error = "Couldn’t create the circle. Check the name and invitation secret."
                     )
                 }
                 is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
+                    it.copy(busy = false, conflictReloadNeeded = true,
+                        error = "Couldn’t confirm the change. Reconnect and refresh before trying again.")
                 }
             }
         }
@@ -167,12 +171,13 @@ class CirclesViewModel @Inject constructor(
                         error = if (res.status == 401) {
                             "Check the circle name and invitation secret."
                         } else {
-                            "Join request rejected (${res.problem.name})."
+                            "Couldn’t join. Check the invitation or your pending requests."
                         }
                     )
                 }
                 is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
+                    it.copy(busy = false, conflictReloadNeeded = true,
+                        error = "Couldn’t confirm the change. Reconnect and refresh before trying again.")
                 }
             }
         }
@@ -187,11 +192,12 @@ class CirclesViewModel @Inject constructor(
                     it.copy(
                         busy = false,
                         conflictReloadNeeded = res.status == 409,
-                        error = "Could not withdraw (${res.problem.name})."
+                        error = "Couldn’t withdraw. Refresh your requests."
                     )
                 }
                 is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
+                    it.copy(busy = false, conflictReloadNeeded = true,
+                        error = "Couldn’t confirm the change. Reconnect and refresh before trying again.")
                 }
             }
         }
@@ -209,11 +215,12 @@ class CirclesViewModel @Inject constructor(
                     it.copy(
                         busy = false,
                         conflictReloadNeeded = res.status == 409,
-                        error = "Transfer unavailable (${res.problem.name})."
+                        error = "This leadership offer is unavailable."
                     )
                 }
                 is Outcome.Unavailable, Outcome.Unknown -> _ui.update {
-                    it.copy(busy = false, error = "Offline. Retry when connected.")
+                    it.copy(busy = false, conflictReloadNeeded = true,
+                        error = "Couldn’t confirm the change. Reconnect and refresh before trying again.")
                 }
             }
         }
@@ -294,7 +301,7 @@ class CirclesViewModel @Inject constructor(
                 is Outcome.Received -> {
                     _ui.update {
                         it.copy(
-                            notice = "Invitation secret rotated (gen ${res.value.inviteGeneration})."
+                            notice = "Invitation secret changed."
                         )
                     }
                     loadDetail(circleId)

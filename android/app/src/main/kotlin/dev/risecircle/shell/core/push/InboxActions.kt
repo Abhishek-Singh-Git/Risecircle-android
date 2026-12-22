@@ -9,6 +9,7 @@ import dev.risecircle.shell.core.network.appOrigin
 import dev.risecircle.shell.core.network.originRetrofit
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +54,13 @@ internal fun inboxId(raw: String?): String? {
     return runCatching { UUID.fromString(raw).toString() }.getOrNull()?.takeIf { it == raw }
 }
 
+internal fun InboxResponse.currentItems(): List<InboxItem> {
+    val now = runCatching { Instant.parse(serverTime) }.getOrNull() ?: return emptyList()
+    return items.filter {
+        inboxId(it.id) != null && runCatching { Instant.parse(it.expiresAt) > now }.getOrDefault(false)
+    }.distinctBy { it.id }
+}
+
 internal data class InboxTarget(val sessionId: String, val itemId: String)
 
 @Singleton
@@ -88,7 +96,7 @@ internal class InboxActions @Inject constructor(
         val session = sessions.state.value as? SessionState.Authenticated ?: return
         val itemId = inboxId(id) ?: return
         val page = list()
-        if (page is Outcome.Received && page.value.items.any { it.id == itemId } &&
+        if (page is Outcome.Received && page.value.currentItems().any { it.id == itemId } &&
             sessions.state.value == session
         ) {
             target.value = InboxTarget(session.sessionId, itemId)

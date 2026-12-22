@@ -1,0 +1,99 @@
+Track D / Phase 1 / Auth, circles, inbox, push preferences and chat
+2026-12-22 | Base 8e94b27 | PENDING owner verification
+
+The owner verified the Step B commit separately. No Phase 1 Android build, test run, screenshot, TalkBack session or live service journey is recorded yet. The Android-only changes use existing dependencies, APIs, permissions and approved D01–D22. No provider setup, backend, DB, migration, security policy, wire schema, signing, hosted CI, deployment or S69–S77 change.
+
+Boundaries and behavior
+- Android owns interactions and presentation. The server decides identity, membership, audience, message visibility, write results, quiet hours and read state. The client adds no public endpoint or database transaction. Private routes require an active SessionState. A notification identifier carries no authority.
+- Rotation keeps screen state in the destination ViewModel. Leaving an auth form clears transient secrets and reset grants. After process loss the UI cannot infer an old OTP or grant. Unsubmitted chat text stays in memory only. A submitted pending send uses the existing Keystore-backed Vault and a private no-backup file. The authenticated profile, session, circle and current join timestamp scope recovery.
+- Acknowledged sends remove the local copy. Unconfirmed delivery keeps its UUID for explicit retry. Discard affects only the pending copy. No automatic resend occurs. A denial hides the thread and clears the scoped editor. Pending files expire after at most 90 days on the next retention check. Account observation prunes prior scopes. The app cannot run a purge while stopped.
+- A reconnect or sequence gap triggers bounded sync and a REST refresh of authorized messages. A permission close removes the thread. No received transcript is written to disk. Approval and capacity still require the server. A failed block is identified as local-only.
+
+File review
+- MainActivity.kt moves notification permission out of automatic login and triggers local push and pending-chat cleanup on session changes.
+- AppGraph.kt registers authenticated Inbox, NotificationPreferences and Chat routes. It consumes session-bound taps, clears secrets on form switches and checks restored recovery flows.
+- ShellNavigation.kt adds Inbox access on Today. The existing five tabs and debug lab remain.
+- RisePage.kt provides shared headings, live status, labeled links, toolbar, decorative initials and local timestamps.
+- AuthScreens.kt updates sign-in, sign-up, email verification, reset and profile controls for explicit Back, adaptive text, errors and account actions.
+- AuthViewModel.kt validates form bounds, filters OTP input and cancels abandoned auth work. AuthRepository.kt supplies the required register_verify purpose at POST /v1/auth/otp/send.
+- CirclesScreens.kt covers the hub, invitations, capacity, pending requests, moderation, transfer, exit and contextual chat. CirclesViewModel.kt removes stale hub data before refresh and identifies uncertain writes.
+- SafetyScreens.kt adds accessible blocked-account, unblock and report flows. SafetyViewModel.kt clears stale block rows on refresh and preserves local suppression on uncertainty.
+- InboxActions.kt validates canonical unexpired rows against server time. InboxViewModel.kt coordinates authorized reads, mark-read with re-fetch and explicit preference saves. InboxScreens.kt renders the highlighted row, category switches, quiet hours, unsaved choices and optional device permission/settings.
+- PushRepository.kt removes the legacy token on successful binding, checks session continuity and uses unexpired authorized row IDs for notifications.
+- RealtimeClient.kt handles subscription heads, bounded cursor repair, snapshot requests and authorization closure.
+- ChatScreen.kt gates entry on current membership and exposes accessible text, message actions, reports, blocks, pending retry and discard. ChatViewModel.kt scopes the editor and stream, serializes reads and fences old operations. ChatDraftStore.kt seals pending sends on IO, isolates joins, prunes and removes confirmed copies.
+- TrackDPhaseOneTest.kt adds 9 JVM checks for OTP resend, auth cleanup, expiry, mark-read denial, preference recovery, blocked-list denial, Unicode and draft identity, sync pagination and confirmed reaction/delete paths.
+- TrackDPhaseOneUiTest.kt adds 6 Compose checks for auth controls, membership loss, notification targets, preference opt-in, retry and revocation. Five request 200% type. The fixtures use reduced motion and cover both brand themes.
+- ChatDraftStoreTest.kt adds 1 device check using Android Keystore, isolated files and fresh store instances. Reopening a file in one process does not verify a process kill.
+- IMPLEMENTATION_STATUS.md and TRACK_D_INTEGRATION_GAPS.md distinguish implementation from verification. S20.txt through S26.txt retain earlier evidence and name the remaining owner checks. This file records scope, commands and paths.
+
+Static review, 2026-12-22
+- Kotlin 2.3.20 PSI parsed 149 of 149 source and test files with zero syntax errors. No compilation or Gradle invocation.
+- Inspected 793 explicit imports in all 22 changed Kotlin files. Scanned common Compose and coroutine symbols against project declarations, 138 cached dependency archives and the API 37 platform. IntRange is a Kotlin default import. No missing import identified. This cannot prove overload resolution, generated injection or runtime behavior.
+- Local git diff --check and the whitespace scan cover the tracked changes and new files. No existing test file was edited. No build file, permission, external package, service or approved decision changed.
+
+Owner verification in PowerShell with Pixel_6_API_37 running
+Set-Location "C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android"
+$env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest
+
+Run the connected suite after the first command succeeds. Use XML for unique class and method results. Retain failures and skipped names separately. FoundationTest live cases require backend arguments and remain unverified if skipped.
+JVM XML under android/app/build/test-results/testDebugUnitTest/
+Device XML under android/app/build/outputs/androidTest-results/connected/
+The owner's pasted output is required before the automated status can change. Hosted checks remain deferred by owner choice.
+
+Manual evidence still required
+- Use synthetic accounts and the trusted development HTTPS/WSS origin only. No real credentials or private messages in screenshots or logs.
+- At normal and 200% font size, check light, dark and reduced motion. Use TalkBack and keyboard focus from page heading to actions. Verify form labels, show/hide, OTP errors, read state, category and quiet switches, role controls, chat actions, pending status, dialogs, Back and focus restoration. Rotate with the keyboard open. Check visible targets and no clipped text.
+- S20/S21. Two authorized test users join, approve, reach capacity, transfer and leave. Denied entry and lost membership must hide stale names. Verify blocking and unblocking, including failed writes.
+- S22/S23. Confirm default opt-in state, saved choices after reopening, Android permission denial and return from settings. With a controlled authorized row, tap a test notification and verify only explicit mark-read changes state. Recheck expired, wrong-account and revoked targets. Live FCM remains excluded.
+- S24/S25/S26. Use two emulator sessions and real REST/WebSocket for reconnect, missed events, duplicate hints, deletion, reaction replacement and revoked access. Interrupt one submitted send before acknowledgement. Background then kill the process, reopen after successful restoration, verify the same pending UUID, retry manually and confirm one server message. Repeat with a new login and a new membership to verify isolation. Check sign-out clears local notifications.
+- Capture one safe screen at a time. Change the label for each view, theme and font size. Place captures outside Git.
+$label = "phase1-signin-light-200"
+adb shell screencap -p /sdcard/rise-phase1.png
+adb pull /sdcard/rise-phase1.png "$env:TEMP\$label.png"
+
+Known limits
+- No approved full registration terms text or URL is present. Registration remains for test accounts only. The app uses the existing terms version.
+- The server exposes neither older-page inputs nor an event ID on inbox rows. Chat requests the latest 30 and Inbox up to 50 items. A category hint cannot prove the originating event. Membership and block references lack names in some payloads.
+- Remote logout after process loss, prior-account device unbinding, independent account stores and real multi-user and delivery drills remain open. See TRACK_D_INTEGRATION_GAPS.md. P1, P2, P3, live Sentry and production provisioning remain outside this work.
+
+Rollback
+Revert the isolated Phase 1 commit before layering on Phase 2. No schema downgrade. The older binary does not read the pending-chat files. On test accounts discard pending copies and sign out before rollback.
+
+Phase 1 Git paths
+IMPLEMENTATION_STATUS.md
+android/app/src/androidTest/kotlin/dev/risecircle/shell/ChatDraftStoreTest.kt
+android/app/src/androidTest/kotlin/dev/risecircle/shell/TrackDPhaseOneUiTest.kt
+android/app/src/main/kotlin/dev/risecircle/shell/MainActivity.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/ShellNavigation.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/push/InboxActions.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/push/InboxScreens.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/push/InboxViewModel.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/push/PushRepository.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/realtime/RealtimeClient.kt
+android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RisePage.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/auth/AuthRepository.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/auth/AuthScreens.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/auth/AuthViewModel.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/chat/ChatDraftStore.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/chat/ChatScreen.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/chat/ChatViewModel.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesScreens.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesViewModel.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/safety/SafetyScreens.kt
+android/app/src/main/kotlin/dev/risecircle/shell/feature/safety/SafetyViewModel.kt
+android/app/src/test/kotlin/dev/risecircle/shell/TrackDPhaseOneTest.kt
+quality/evidence/S20.txt
+quality/evidence/S21.txt
+quality/evidence/S22.txt
+quality/evidence/S23.txt
+quality/evidence/S24.txt
+quality/evidence/S25.txt
+quality/evidence/S26.txt
+quality/evidence/TRACK_D_INTEGRATION_GAPS.md
+quality/evidence/TrackD-Phase1.txt

@@ -1,24 +1,87 @@
 package dev.risecircle.shell.feature.circles
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import dev.risecircle.shell.R
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.risecircle.shell.R
+import dev.risecircle.shell.core.ui.ExpandableCard
+import dev.risecircle.shell.core.ui.FirstReveal
+import dev.risecircle.shell.core.ui.Landscape
+import dev.risecircle.shell.core.ui.LoadingRows
+import dev.risecircle.shell.core.ui.MagneticButton
+import dev.risecircle.shell.core.ui.PageLink
+import dev.risecircle.shell.core.ui.PageStatus
+import dev.risecircle.shell.core.ui.PageTitle
+import dev.risecircle.shell.core.ui.PersonInitial
 import dev.risecircle.shell.core.ui.PrimaryAction
+import dev.risecircle.shell.core.ui.RiseSpace
+import dev.risecircle.shell.core.ui.SectionTitle
 import dev.risecircle.shell.feature.safety.ReportDialog
 import dev.risecircle.shell.feature.safety.SafetyUiState
+
+private fun String.fits(range: IntRange) = codePointCount(0, length) in range
+
+@Composable
+private fun InvitationInput(value: String, onChange: (String) -> Unit, tag: String, label: String) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange,
+        label = { Text(label) }, singleLine = true,
+        supportingText = { Text("12–128 characters. Keep it private.") },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        visualTransformation = PasswordVisualTransformation(),
+        shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag(tag)
+    )
+}
+
+@Composable
+private fun CircleAction(label: String, context: String, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled,
+        modifier = Modifier.heightIn(min = RiseSpace.target).semantics {
+            contentDescription = "$label · $context"
+        }) { Text(label) }
+}
 
 @Composable
 fun CirclesHubScreen(
@@ -36,198 +99,137 @@ fun CirclesHubScreen(
     onOpenCircle: (String) -> Unit,
     onOpenBlocked: () -> Unit,
     onBack: () -> Unit,
-    onOpenRituals: (() -> Unit)? = null
+    onOpenRituals: (() -> Unit)? = null,
+    onInbox: (() -> Unit)? = null
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefresh() }
 
-    Scaffold { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    var creating by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose {
+            onCreateSecret("")
+            onJoinSecret("")
+        }
+    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        PullToRefreshBox(
+            isRefreshing = state.busy && state.circles.isNotEmpty(),
+            onRefresh = onRefresh,
+            modifier = Modifier.safeDrawingPadding().imePadding()
         ) {
-            item {
-                Text(
-                    "Circles",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-            }
-            if (onOpenRituals != null) {
-                item(key = "shared_rituals") {
-                    TextButton(onClick = onOpenRituals, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.open_rituals))
+            LazyColumn(Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(RiseSpace.margin),
+                verticalArrangement = Arrangement.spacedBy(RiseSpace.inset)) {
+                item("heading") {
+                    PageTitle("Circles", "Small groups for the people in your corner.")
+                }
+                if (state.busy) item("loading") {
+                    PageStatus("Checking your circles…")
+                    if (state.circles.isEmpty()) LoadingRows()
+                }
+                state.error?.let { err -> item("error") { PageStatus(err, failure = true) } }
+                state.notice?.let { msg -> item("notice") { PageStatus(msg) } }
+                if (state.conflictReloadNeeded && !state.busy) {
+                    item("reload") { PrimaryAction("Reload circles", onRefresh) }
+                }
+
+                if (state.circles.isEmpty() && !state.busy && state.error == null) {
+                    item("empty") {
+                        Landscape(R.drawable.rise_circle, "YOUR PEOPLE", "No active circles yet.",
+                            "Join with an invitation or start a circle.")
                     }
                 }
-            }
-            if (state.busy) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            }
-            state.error?.let { err ->
-                item { Text(err, color = MaterialTheme.colorScheme.error) }
-            }
-            state.notice?.let { msg ->
-                item { Text(msg, color = MaterialTheme.colorScheme.primary) }
-            }
-
-            if (state.conflictReloadNeeded && !state.busy) {
-                item { PrimaryAction("Reload circles", onRefresh) }
-            }
-            if (state.myTransfers.isNotEmpty()) {
-                item {
-                    Text(
-                        "Pending leadership offers",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
-                items(state.myTransfers, key = { it.id }) { offer ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text("Circle ${offer.circleId}", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(6.dp))
-                        Button(
-                            enabled = !state.busy,
-                            onClick = { onAcceptTransfer(offer.id) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Accept leadership")
-                        }
-                        HorizontalDivider(Modifier.padding(top = 8.dp))
-                    }
-                }
-            }
-
-            if (state.myJoinRequests.isNotEmpty()) {
-                item {
-                    Text(
-                        "Pending join requests",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
-                items(state.myJoinRequests, key = { it.id }) { req ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Circle ${req.circleId.take(8)} (${req.status})")
-                        TextButton(
-                            enabled = !state.busy,
-                            onClick = { onWithdrawRequest(req.id) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Withdraw")
+                itemsIndexed(state.circles, key = { _, circle -> "circle-" + circle.id }) { index, circle ->
+                    FirstReveal(index) {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PersonInitial(circle.name, index)
+                                Column(Modifier.weight(1f)) {
+                                    Text("${circle.name} (${circle.memberCount}/${circle.capacity} · ${circle.role})",
+                                        style = MaterialTheme.typography.titleLarge)
+                                    CircleAction("Open circle", circle.name, !state.busy) { onOpenCircle(circle.id) }
+                                }
+                            }
+                            HorizontalDivider()
                         }
                     }
                 }
-            }
-
-            item {
-                Text(
-                    "Your circles",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-            }
-            if (state.circles.isEmpty() && !state.busy) {
-                item { Text("No active circles yet.") }
-            } else {
-                items(state.circles, key = { it.id }) { circle ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(
-                            "${circle.name} (${circle.memberCount}/${circle.capacity} · ${circle.role})",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(
-                            onClick = { onOpenCircle(circle.id) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Open circle")
-                        }
-                        HorizontalDivider(Modifier.padding(top = 8.dp))
+                if (state.myTransfers.isNotEmpty()) item("offers") { SectionTitle("Leadership offers") }
+                items(state.myTransfers, key = { "offer-" + it.id }) { offer ->
+                    val circle = state.circles.firstOrNull { it.id == offer.circleId }
+                    val name = circle?.name ?: "Circle reference " + offer.circleId
+                    Column {
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        Text("Accepting makes you responsible for managing this circle.")
+                        CircleAction("Accept leadership", name, !state.busy) { onAcceptTransfer(offer.id) }
                     }
                 }
-            }
-
-            item {
-                Text(
-                    "Create a circle",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-                OutlinedTextField(
-                    value = state.createName,
-                    onValueChange = onCreateName,
-                    label = { Text("Circle name (3-48 chars)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = state.createCapacity.toString(),
-                    onValueChange = { raw -> raw.toIntOrNull()?.let(onCreateCapacity) },
-                    label = { Text("Capacity (2-20)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = state.createSecret,
-                    onValueChange = onCreateSecret,
-                    label = { Text("Invitation secret (12-128 chars)") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = onCreateSubmit,
-                    enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    shape = MaterialTheme.shapes.medium
-                ) { Text("Create circle") }
-            }
-
-            item {
-                Text(
-                    "Request to join",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-                OutlinedTextField(
-                    value = state.joinName,
-                    onValueChange = onJoinName,
-                    label = { Text("Circle name") },
-                    modifier = Modifier.fillMaxWidth().testTag("joinName")
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = state.joinSecret,
-                    onValueChange = onJoinSecret,
-                    label = { Text("Invitation secret") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth().testTag("joinSecret")
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    enabled = !state.busy,
-                    onClick = onJoinSubmit,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text("Send join request")
+                if (state.myJoinRequests.isNotEmpty()) item("pending") { SectionTitle("Waiting for approval") }
+                items(state.myJoinRequests, key = { "request-" + it.id }) { req ->
+                    Column {
+                        val name = state.circles.firstOrNull { it.id == req.circleId }?.name
+                        Text(name ?: "Join request", style = MaterialTheme.typography.titleMedium)
+                        Text("${req.status.replace('_', ' ')} · expires ${req.expiresAt.take(10)} UTC",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (name == null) Text("Circle reference " + req.circleId,
+                            style = MaterialTheme.typography.bodySmall)
+                        CircleAction("Withdraw", name ?: req.circleId, !state.busy) { onWithdrawRequest(req.id) }
+                    }
                 }
-            }
 
-            item {
-                OutlinedButton(
-                    onClick = onOpenBlocked,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text("Blocked people")
+                item("links") {
+                    if (onInbox != null) PageLink("Inbox", onInbox)
+                    if (onOpenRituals != null) PageLink(stringResource(R.string.open_rituals), onOpenRituals)
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text("Back to profile")
+                item("join") {
+                    SectionTitle("Have an invitation?")
+                    Text("The circle leader reviews your request. It expires after seven days.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                item("join-name") {
+                    OutlinedTextField(state.joinName, onJoinName, label = { Text("Circle name") },
+                        supportingText = { Text("3–48 characters") }, singleLine = true, shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().testTag("joinName"))
+                }
+                item("join-secret") {
+                    InvitationInput(state.joinSecret, onJoinSecret, "joinSecret", "Invitation secret")
+                }
+                item("send") {
+                    OutlinedButton(onClick = onJoinSubmit,
+                        enabled = !state.busy && state.joinName.trim().fits(3..48) && state.joinSecret.fits(12..128),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = RiseSpace.target)) {
+                        Text("Send join request")
+                    }
+                }
+                item("create") {
+                    ExpandableCard("Create a circle", creating, {
+                        if (creating) onCreateSecret("")
+                        creating = !creating
+                    }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(RiseSpace.gap)) {
+                            OutlinedTextField(state.createName, onCreateName, label = { Text("Circle name") },
+                                supportingText = { Text("3–48 characters") }, singleLine = true,
+                                shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
+                            Text("Room for ${state.createCapacity} people, including you.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(RiseSpace.inset)) {
+                                CircleAction("−", "Reduce capacity", state.createCapacity > 2) {
+                                    onCreateCapacity(state.createCapacity - 1)
+                                }
+                                CircleAction("+", "Increase capacity", state.createCapacity < 20) {
+                                    onCreateCapacity(state.createCapacity + 1)
+                                }
+                            }
+                            InvitationInput(state.createSecret, onCreateSecret, "createSecret", "Invitation secret")
+                            MagneticButton("Create circle", onCreateSubmit, Modifier.fillMaxWidth(),
+                                !state.busy && state.createName.trim().fits(3..48) && state.createSecret.fits(12..128))
+                        }
+                    }
+                }
+                item("safety") { PageLink("Blocked people", onOpenBlocked) }
+                item("refresh") {
+                    TextButton(onClick = onRefresh, enabled = !state.busy) { Text("Refresh circles") }
+                    TextButton(onClick = onBack) { Text("Back") }
                 }
             }
         }
@@ -251,6 +253,8 @@ fun CircleDetailScreen(
     onBlock: (String) -> Unit,
     onOpenRankings: () -> Unit = {},
     onPauseDetail: () -> Unit = {},
+    currentUserId: String? = null,
+    onOpenChat: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     LifecycleResumeEffect(circleId) {
@@ -280,7 +284,14 @@ fun CircleDetailScreen(
         AlertDialog(
             onDismissRequest = { confirmAction = null },
             title = { Text(title) },
-            text = { Text("This action cannot be undone.") },
+            text = {
+                Text(when {
+                    title.startsWith("Transfer") -> "They’ll become leader only if they accept."
+                    title.startsWith("Block") -> "This stops contact between you and revokes shared support."
+                    title.startsWith("Disband") -> "Everyone will lose access and unsettled work will be cancelled."
+                    else -> "This action cannot be undone."
+                })
+            },
             confirmButton = {
                 Button(enabled = !state.busy, onClick = {
                     confirmAction = null
@@ -293,173 +304,126 @@ fun CircleDetailScreen(
         )
     }
 
-    val isFull = circle != null && circle.memberCount >= circle.capacity
-
-    Scaffold { padding ->
+    val stack = LocalDensity.current.fontScale > 1.25f
+    val available = !state.busy && !safetyState.busy
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+            contentPadding = PaddingValues(RiseSpace.margin),
+            verticalArrangement = Arrangement.spacedBy(RiseSpace.inset)
         ) {
-            item {
-                Text(
-                    circle?.name ?: "Circle",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-                if (circle != null) {
-                    Text(
-                        "${circle.memberCount}/${circle.capacity} members · gen ${circle.inviteGeneration} · ${circle.role}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onOpenRankings) {
-                        Text("Rankings & Badges")
-                    }
-                }
+            item("title") {
+                PageTitle(circle?.name ?: "Circle", circle?.let {
+                    "${it.memberCount} of ${it.capacity} places filled · ${it.role}"
+                })
             }
-            if (state.busy) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (state.busy) item("loading") {
+                PageStatus("Checking your circle…")
+                if (circle == null) LoadingRows()
             }
+            state.error?.let { item("error") { PageStatus(it, true) } }
+            state.notice?.let { item("notice") { PageStatus(it) } }
+            safetyState.error?.let { item("safety-error") { PageStatus(it, true) } }
+            safetyState.notice?.let { item("safety-notice") { PageStatus(it) } }
             if (state.conflictReloadNeeded && !state.busy) {
-                item {
-                    PrimaryAction("Reload circle state") { onLoad(circleId) }
+                item("reload") { PrimaryAction("Reload circle state") { onLoad(circleId) } }
+            }
+            if (circle != null) {
+                val leader = circle.role == "leader"
+                val isFull = circle.memberCount >= circle.capacity
+                item("together") {
+                    if (onOpenChat != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(RiseSpace.gap)) {
+                            Landscape(R.drawable.rise_circle, "CIRCLE CHAT", "Check in together",
+                                "Messages are shared with current members.")
+                            MagneticButton("Open chat", onOpenChat, Modifier.fillMaxWidth(), available)
+                        }
+                    }
+                    PageLink("Rankings & Badges", onOpenRankings, enabled = available)
                 }
-            }
-            state.error?.let { err ->
-                item { Text(err, color = MaterialTheme.colorScheme.error) }
-            }
-            state.notice?.let { msg ->
-                item { Text(msg, color = MaterialTheme.colorScheme.primary) }
-            }
-
-            if (circle?.role == "leader" && state.circleRequests.isNotEmpty()) {
-                item {
-                    Text(
-                        "Pending requests",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
-                items(state.circleRequests, key = { it.id }) { req ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(req.displayName, style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { onDecideRequest(circleId, req.id, "accept") },
-                                enabled = !isFull && !state.busy,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text(if (isFull) "Full" else "Accept")
+                if (leader && state.circleRequests.isNotEmpty()) {
+                    item("pending") { SectionTitle("Pending requests") }
+                    items(state.circleRequests, key = { "join-" + it.id }) { req ->
+                        Column {
+                            Text(req.displayName, style = MaterialTheme.typography.titleMedium)
+                            Text("Expires ${req.expiresAt.take(10)} UTC", style = MaterialTheme.typography.bodyMedium)
+                            Row {
+                                CircleAction(if (isFull) "Full" else "Accept", req.displayName, !isFull && available) {
+                                    onDecideRequest(circleId, req.id, "accept")
+                                }
+                                CircleAction("Reject", req.displayName, available) {
+                                    onDecideRequest(circleId, req.id, "reject")
+                                }
                             }
-                            OutlinedButton(
-                                enabled = !state.busy,
-                                onClick = { onDecideRequest(circleId, req.id, "reject") },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Reject")
-                            }
+                            HorizontalDivider()
                         }
                     }
                 }
-            }
-
-            item {
-                Text(
-                    "Members",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-            }
-            val visibleMembers = if (circle == null) emptyList() else {
-                state.members.filterNot { it.principalId in safetyState.hiddenTargets }
-            }
-            items(visibleMembers, key = { it.principalId }) { member ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text("${member.displayName} (${member.role})", style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
-                            onClick = { reportTarget = "circle" to circleId },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text("Report") }
-                        if (member.principalId != circle?.leaderId || circle.role != "leader") {
-                            TextButton(
-                                onClick = {
-                                    confirmAction = "Block ${member.displayName}?" to {
-                                        onBlock(member.principalId)
-                                    }
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) { Text("Block") }
+                item("members") { SectionTitle("Members") }
+                val members = state.members.filterNot { it.principalId in safetyState.hiddenTargets }
+                itemsIndexed(members, key = { _, it -> "member-" + it.principalId }) { index, member ->
+                    val name = member.displayName
+                    val id = member.principalId
+                    val self = currentUserId == id || (leader && id == circle.leaderId)
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PersonInitial(name, index)
+                            Text("$name (${member.role})", style = MaterialTheme.typography.titleMedium)
                         }
-                        if (circle?.role == "leader" && member.role != "leader") {
-                            TextButton(
-                                onClick = {
-                                    confirmAction = "Transfer leadership to ${member.displayName}?" to {
-                                        onOfferTransfer(circleId, member.principalId)
+                        if (!self) {
+                            val actions: @Composable () -> Unit = {
+                                if (leader && member.role != "leader") {
+                                    CircleAction("Transfer", name, available) {
+                                        confirmAction = "Transfer leadership to $name?" to { onOfferTransfer(circleId, id) }
                                     }
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) { Text("Transfer") }
-                            TextButton(
-                                onClick = {
-                                    confirmAction = "Remove ${member.displayName}?" to {
-                                        onRemoveMember(circleId, member.principalId)
+                                    CircleAction("Remove", name, available) {
+                                        confirmAction = "Remove $name?" to { onRemoveMember(circleId, id) }
                                     }
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) { Text("Remove") }
+                                }
+                                CircleAction("Block", name, available) {
+                                    confirmAction = "Block $name?" to { onBlock(id) }
+                                }
+                            }
+                            if (stack) Column { actions() } else Row { actions() }
                         }
+                        HorizontalDivider(Modifier.padding(top = RiseSpace.gap))
                     }
-                    HorizontalDivider(Modifier.padding(top = 6.dp))
                 }
-            }
-
-            if (circle?.role == "leader") {
-                item {
-                    OutlinedTextField(
-                        value = state.rotateSecretInput,
-                        onValueChange = onRotateInput,
-                        label = { Text("New invitation secret (12-128 chars)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
+                item("safety") {
+                    PageLink("Report circle", { reportTarget = "circle" to circleId },
+                        "Send a private report for review.", available)
+                }
+                if (leader) {
+                    item("invitation") {
+                        SectionTitle("Invitation")
+                        Text("Changing the secret cancels open requests.", style = MaterialTheme.typography.bodyMedium)
+                        InvitationInput(state.rotateSecretInput, onRotateInput, "rotateSecret", "New invitation secret")
+                        OutlinedButton(
+                            onClick = {
+                                confirmAction = "Rotate invitation secret and cancel open requests?" to {
+                                    onRotateSubmit(circleId)
+                                }
+                            },
+                            enabled = available && state.rotateSecretInput.fits(12..128),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = RiseSpace.target)
+                        ) { Text("Rotate secret") }
+                    }
+                }
+                item("exit") {
                     OutlinedButton(
                         onClick = {
-                            confirmAction = "Rotate invitation secret and cancel open requests?" to {
-                                onRotateSubmit(circleId)
+                            confirmAction = if (leader) {
+                                "Disband ${circle.name}?" to { onDisband(circleId) }
+                            } else {
+                                "Leave ${circle.name}?" to { onLeave(circleId) }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("Rotate secret") }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            confirmAction = "Disband ${circle.name}?" to { onDisband(circleId) }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("Disband circle") }
-                }
-            } else if (circle != null) {
-                item {
-                    OutlinedButton(
-                        onClick = {
-                            confirmAction = "Leave ${circle.name}?" to { onLeave(circleId) }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("Leave circle") }
+                        enabled = available, modifier = Modifier.fillMaxWidth().heightIn(min = RiseSpace.target)
+                    ) { Text(if (leader) "Disband circle" else "Leave circle", color = MaterialTheme.colorScheme.error) }
                 }
             }
-
-            item {
-                OutlinedButton(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text("Back") }
-            }
+            item("back") { TextButton(onClick = onBack) { Text("Back") } }
         }
     }
 }

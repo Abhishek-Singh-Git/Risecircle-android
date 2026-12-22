@@ -1,5 +1,23 @@
 # Track D integration gaps
 
+## Phase 1 update, 2026-12-22
+
+Base `8e94b27`. The following entries supersede matching Android findings below. All new code awaits owner verification. See [Phase 1 evidence](TrackD-Phase1.txt) for the file list and test plan. No existing backend contract was extended.
+
+| Gap | Local change | Remaining work or limit |
+| --- | --- | --- |
+| A1–A3 | Existing Step B HTTPS origin, restoration and logout retry retained. | The trusted development server and live session restart need owner evidence. After losing the original credential, the client cannot prove remote logout. |
+| A4 | Auth screens clear credentials and codes on Back or switching forms. A missing reset grant returns to the request flow. OTP resend now passes the required `register_verify` literal to the existing DTO. | Test account flow only. No approved full terms text or link for version 2026-12-01 was found. The checkbox cannot establish informed production acceptance. |
+| A5 | Signed-out observation clears local push preferences and notifications. Binding removes the legacy stored token instead of writing a new one. Chat retries require the same account, session, circle and join time. | Confirm logout, account switch, pending-send removal and notification races on a device. Provider unbind and the other pending stores still need integration review. |
+| A6 | Hub and detail hide invalid data during refresh. Detail links to chat. Block refresh clears old rows before the request. Unconfirmed blocks explicitly say they are local only. | Verify two members and TalkBack. Pending requests without a returned name and blocked accounts use full account or circle references. |
+| N1 | Typed Inbox and notification preferences destinations read the existing API. Mark-read is explicit and reloads the page. A failed preference save keeps editable choices unless access is denied. | GET inbox has a limit of 50 with no cursor input. Older pages require a server contract. |
+| N2 | A session-scoped notification target is consumed once. The client re-fetches the page, checks expiry against server time and highlights the exact returned item. Chat targets require fresh membership. | The server does not expose an event ID on inbox items. A category hint cannot establish exact event correspondence. A tap alone never writes read state. |
+| N3 | OS permission now follows an explicit action in notification preferences. Server opt-in is independent. Existing login and token binding paths remain. | Test Android permission denial, channel disabled and system settings return. Firebase configuration and real delivery remain excluded. |
+| R1 | Repaired pages advance to the advertised head with a ten-page bound and a snapshot fallback. Stream changes invalidate the chat projection. An authorization close clears chat. | Verify reconnect, gap repair, concurrent revocation and replay on the real REST and WebSocket path. No general historical replay UI. |
+| C1 | Chat joins through a fresh roster and authorized message list. Leaving releases the collector. Pending requests, message actions, reaction selection and sender-only removal have explicit controls. | Emulator, real multi-user activity and blocked visibility review pending. |
+| C2 | The original UUID and submitted text are sealed using the existing Vault before network dispatch. Recovery requires the same join epoch and session and never sends automatically. Typed but unsubmitted text stays in memory. | Keystore reopen, actual process death, denial, retention and repeated retries require owner evidence. Old or expired copies are pruned on access or session observation, with no always-on cleanup guarantee while the app is stopped. |
+| C3 | Latest 30 messages rendered. | Neither chat endpoint nor Android API accepts a history cursor. Older history is unavailable in this pass. |
+
 ## Step B update, 2026-12-22
 
 Base `60958b0`. These source findings supersede the matching rows in the historical inventory below. **Owner automated checks passed for Step B (5c9cc6d).** Compilation succeeded, all 59 JVM tests passed and 38 of 40 emulator tests passed with two expected live-test skips. Live and manual checks remain pending. See [Step B evidence](TrackD-Phase0-IntegrationFix.txt) for commands and the exact file list.

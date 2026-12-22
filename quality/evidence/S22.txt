@@ -1,9 +1,10 @@
 S22 — Create an authorized inbox and delivery preferences
 Date: 2026-12-14
-Status: PASS (backend verification; Android inbox UI deferred per PO-13)
+Status: PASS for prior backend checks. Android verification pending.
+2026-12-22 | Track D Phase 1 | PENDING owner verification. Inbox, explicit private mark-read, category choices and quiet hours now have Android screens. UI and HTTP checks await the owner. The existing backend result remains historical. See TrackD-Phase1.txt.
 
 Decision Gate:
-- `D05` (Notifications) auto-drafted per autonomous mode in `docs/decisions/D05.md` and `PROJECT_CONTEXT.md` (pending owner review).
+- D05 (Notifications) was approved by the owner on 2026-12-21. See docs/decisions/D05.md.
 
 Backend verification (`backend/.venv`):
 - PASS Ruff lint & Ruff format (160 files)

@@ -1,17 +1,13 @@
 package dev.risecircle.shell
 
-import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.StrictMode
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -23,12 +19,15 @@ import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.navigation.AppGraph
 import dev.risecircle.shell.core.push.InboxActions
 import dev.risecircle.shell.core.push.NotificationChannels
+import dev.risecircle.shell.core.push.PushRepository
 import dev.risecircle.shell.core.push.PushSyncWorker
 import dev.risecircle.shell.core.push.inboxId
 import dev.risecircle.shell.core.realtime.RealtimeClient
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
 import dev.risecircle.shell.core.ui.RiseTheme
+import dev.risecircle.shell.feature.chat.ChatDraftStore
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +39,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @HiltAndroidApp
 class ShellApplication : Application(), Configuration.Provider {
@@ -49,6 +47,8 @@ class ShellApplication : Application(), Configuration.Provider {
     @Inject lateinit var sessions: SessionManager
     @Inject lateinit var threads: AppDispatchers
     @Inject internal lateinit var inbox: InboxActions
+    @Inject internal lateinit var drafts: ChatDraftStore
+    @Inject lateinit var push: PushRepository
     private var observer: Job? = null
 
     // Owned by the process so rotation cannot cancel refresh-token rotation or rebind twice.
@@ -64,6 +64,14 @@ class ShellApplication : Application(), Configuration.Provider {
                     inbox.clearTarget()
                     getSystemService(NotificationManager::class.java)?.cancelAll()
                 }
+                try {
+                    drafts.prune()
+                    if (session is SessionState.SignedOut) push.clearLocalPushState()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Never stop session observation on storage failure. Access still requires the same scope.
+                }
             }
         }
     }
@@ -76,8 +84,6 @@ class ShellApplication : Application(), Configuration.Provider {
 class MainActivity : ComponentActivity() {
     @Inject lateinit var graph: AppGraph
     private val tappedItem = MutableStateFlow<String?>(null)
-    private val requestNotifications =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* Optional. */ }
 
     val mainThreadViolations = AtomicInteger()
     private var previousPolicy: StrictMode.ThreadPolicy? = null
@@ -94,7 +100,6 @@ class MainActivity : ComponentActivity() {
                         if (state is SessionState.Authenticated) {
                             app.realtime.startForeground()
                             try {
-                                askForNotificationsOnce(app.threads)
                                 awaitCancellation()
                             } finally {
                                 app.realtime.stopForeground()
@@ -126,22 +131,6 @@ class MainActivity : ComponentActivity() {
     private fun acceptTap(intent: Intent) {
         if (intent.action == NotificationChannels.OPEN_INBOX) {
             tappedItem.value = inboxId(intent.identifier)
-        }
-    }
-
-    private suspend fun askForNotificationsOnce(threads: AppDispatchers) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        ) return
-        val asked = withContext(threads.io) {
-            getSharedPreferences("permission_prompts", MODE_PRIVATE).getBoolean("notifications", false)
-        }
-        if (!asked) {
-            withContext(threads.io) {
-                getSharedPreferences("permission_prompts", MODE_PRIVATE).edit()
-                    .putBoolean("notifications", true).apply()
-            }
-            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 

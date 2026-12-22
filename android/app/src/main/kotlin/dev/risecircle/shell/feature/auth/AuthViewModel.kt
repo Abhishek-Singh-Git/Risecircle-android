@@ -66,7 +66,7 @@ class AuthViewModel @Inject constructor(
     fun updateAdultConfirmed(value: Boolean) = _ui.update { it.copy(adultConfirmed = value, error = null) }
     fun updateTermsAccepted(value: Boolean) = _ui.update { it.copy(termsAccepted = value, error = null) }
     fun updateOtpCode(value: String) = _ui.update {
-        it.copy(otpCode = value.filter(Char::isDigit).take(6), error = null)
+        it.copy(otpCode = value.filter { digit -> digit in '0'..'9' }.take(6), error = null)
     }
     fun updateNewPassword(value: String) = _ui.update { it.copy(newPassword = value, error = null) }
 
@@ -98,9 +98,12 @@ class AuthViewModel @Inject constructor(
     fun register() {
         val current = _ui.value
         if (current.busy) return
-        if (current.displayName.isBlank() || current.email.isBlank() || current.password.length < 15) {
+        if (current.displayName.trim().let { it.codePointCount(0, it.length) } !in 1..50 ||
+            current.email.isBlank() || current.zone.isBlank() ||
+            current.password.codePointCount(0, current.password.length) !in 15..128
+        ) {
             _ui.update {
-                it.copy(error = "Enter a display name, email, and a password of at least 15 characters.")
+                it.copy(error = "Check your name (1–50 characters), email, time zone and password (15–128 characters).")
             }
             return
         }
@@ -231,8 +234,8 @@ class AuthViewModel @Inject constructor(
             _ui.update { it.copy(error = "Reset session expired. Request a new code.") }
             return
         }
-        if (current.newPassword.length < 15) {
-            _ui.update { it.copy(error = "Password must be at least 15 characters.") }
+        if (current.newPassword.codePointCount(0, current.newPassword.length) !in 15..128) {
+            _ui.update { it.copy(error = "Use 15–128 characters for your new password.") }
             return
         }
         launchWork {
@@ -265,14 +268,21 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    internal val hasResetGrant: Boolean get() = activeResetGrant != null
+
     fun clearSecretsOnLeave() {
+        activeJob?.cancel()
         activeResetGrant = null
-        _ui.update { it.copy(password = "", newPassword = "", otpCode = "") }
+        _nav.value = null
+        _ui.update {
+            it.copy(password = "", newPassword = "", otpCode = "", busy = false,
+                adultConfirmed = false, termsAccepted = false, notice = null, error = null)
+        }
     }
 
     private fun launchWork(block: suspend () -> Unit) {
         activeJob?.cancel()
-        _ui.update { it.copy(busy = true, error = null) }
+        _ui.update { it.copy(busy = true, error = null, notice = null) }
         activeJob = viewModelScope.launch {
             try {
                 block()

@@ -57,7 +57,7 @@ class AuthRepository @Inject constructor(
 
     suspend fun resendVerificationOtp(email: String): Outcome<AcceptedResponse> =
         withContext(threads.io) {
-            callOnce { api.sendOtp(OtpSendRequest(email = email.trim())) }
+            callOnce { api.sendOtp(OtpSendRequest(email = email.trim(), purpose = "register_verify")) }
         }
 
     suspend fun verifyEmail(email: String, code: String): Outcome<Unit> =
