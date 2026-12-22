@@ -1,30 +1,31 @@
 package dev.risecircle.shell.feature.proof
 
 import android.app.Activity
+import android.content.ContextWrapper
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.risecircle.shell.core.ui.JournalPage
+import dev.risecircle.shell.core.ui.PageStatus
+import dev.risecircle.shell.core.ui.PrimaryAction
+import dev.risecircle.shell.core.ui.QuietAction
+import dev.risecircle.shell.core.ui.QuietText
+import dev.risecircle.shell.core.ui.SectionTitle
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ProofScreen(
@@ -38,136 +39,93 @@ fun ProofScreen(
     onFirstFrameRendered: (String) -> Unit,
     onDisposeViewer: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    io: CoroutineDispatcher = Dispatchers.IO,
+    invalid: () -> Unit = onPickerCancelled,
+    refresh: () -> Unit = {},
+    vote: ((String) -> Unit)? = null
 ) {
-    val view = LocalView.current
     val context = LocalContext.current
-
-    // Enforce FLAG_SECURE while viewing transient one-time proof
-    DisposableEffect(state.isViewing) {
-        val window = (context as? Activity)?.window
-        if (state.isViewing) {
-            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        onDispose {
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            if (state.isViewing) {
-                onDisposeViewer()
-            }
-        }
-    }
-
-    LaunchedEffect(state.isViewing, state.activeGrantId) {
-        val gid = state.activeGrantId
-        if (state.isViewing && gid != null) {
-            onFirstFrameRendered(gid)
+    val scope = rememberCoroutineScope()
+    var reading by remember { mutableStateOf(false) }
+    var priorView by remember(attemptId) { mutableStateOf(false) }
+    var decision by remember { mutableStateOf<String?>(null) }
+    val video = state.selectedKind == ProofCaptureKind.SHORT_VIDEO
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) onPickerCancelled() else scope.launch {
+            reading = true
+            val selected = withContext(io) { readSelection(context.contentResolver, uri, video) }
+            reading = false
+            if (selected == null) invalid() else onUploadSynthetic(selected.first, selected.second)
         }
     }
-
-    val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri == null) {
-            onPickerCancelled()
-        } else {
-            // Synthetic-safe boundary: real media rollout gated
-            onUploadSynthetic("image/jpeg", byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()))
+    if (isReviewer) {
+        val window = remember(context) {
+            generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        }
+        DisposableEffect(window) {
+            val flag = WindowManager.LayoutParams.FLAG_SECURE
+            val owned = window != null && (window.attributes.flags and flag) == 0
+            if (owned) window?.addFlags(flag)
+            onDispose { if (owned) window?.clearFlags(flag) }
+        }
+        LifecycleResumeEffect(attemptId) { onPauseOrDispose { onDisposeViewer() } }
+        val grant = state.activeGrantId
+        val bytes = state.transientBytes
+        if (state.isViewing && grant != null && bytes != null) {
+            if (window != null) ProofViewer(bytes, io, { onFirstFrameRendered(grant) }, onDisposeViewer)
+            else QuietAction("Close Proof", action = onDisposeViewer)
+            return
         }
     }
-
-    Surface(modifier = modifier.padding(24.dp)) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = if (isReviewer) "One-Time Proof Review" else "Submit Proof",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(
-                text = "Screenshots and screen capture are blocked while viewing, though user-owned originals remain outside app control.",
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            if (!isReviewer) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { onSelectKind(ProofCaptureKind.PHOTO) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("Photo") }
-                    OutlinedButton(
-                        onClick = { onSelectKind(ProofCaptureKind.SCREENSHOT) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("Screenshot") }
-                    OutlinedButton(
-                        onClick = { onSelectKind(ProofCaptureKind.SHORT_VIDEO) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("Video") }
-                }
-                Button(
-                    onClick = {
-                        val mediaType = if (state.selectedKind == ProofCaptureKind.SHORT_VIDEO) {
-                            ActivityResultContracts.PickVisualMedia.VideoOnly
-                        } else {
-                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                        }
-                        picker.launch(PickVisualMediaRequest(mediaType))
-                    },
-                    enabled = !state.loading,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text("Choose from Photo Picker")
-                }
-                state.uploadState?.let {
-                    Text(text = "Upload status: $it", style = MaterialTheme.typography.bodyMedium)
-                }
-                state.submissionState?.let {
-                    Text(
-                        text = "Submission: $it (review due: ${state.reviewDueAt ?: "12h"})",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            } else {
-                if (state.isViewing && state.transientBytes != null) {
-                    Text(
-                        text = "Transient Proof Stream (${state.transientBytes.size} bytes) — No seek, no cache",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics {
-                            contentDescription = "Transient proof stream open"
-                        }
-                    )
-                    if (state.confirmationUncertain) {
-                        Text(
-                            text = "Confirmation pending — server will purge after lease expiry.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Button(
-                        onClick = onDisposeViewer,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Text("Close Proof")
-                    }
+    JournalPage(if (isReviewer) "One-Time Proof Review" else "Submit Proof", null, onBack, modifier) {
+        state.error?.let { item { PageStatus(it, true) } }
+        if (reading || state.loading) { item { PageStatus("Checking proof…") }; return@JournalPage }
+        if (isReviewer) {
+            item {
+                if (state.verdict != null) PageStatus("Result · ${state.verdict.replace('_', ' ')}")
+                else if (!state.viewConsumed) {
+                    QuietText("Opens once. Leaving or rotating closes it. Screen capture is restricted. An interruption may prevent another view.")
+                    PrimaryAction("Tap to View Proof Once") { onOpenOneTimeProof(attemptId) }
+                    if (vote != null && !priorView) QuietAction("Already viewed? Continue to decision") { priorView = true }
                 } else {
-                    Button(
-                        onClick = { onOpenOneTimeProof(attemptId) },
-                        enabled = !state.loading && !state.viewConsumed,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Text(if (state.viewConsumed) "Proof Already Viewed" else "Tap to View Proof Once")
-                    }
+                    PageStatus(when {
+                        state.confirmed -> "View confirmed. You can now decide."
+                        state.confirmationUncertain -> "View confirmation uncertain. The server will check your decision."
+                        else -> "One-time access used. An interrupted view can be appealed after resolution."
+                    })
                 }
             }
-
-            state.error?.let { err ->
-                Text(text = err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            if (vote != null && state.verdict == null && (state.viewConsumed || priorView)) item {
+                SectionTitle("Your decision")
+                QuietText("Only a confirmed view permits a decision. After 12 hours without one, the result is an unreviewed pass.")
+                val selected = decision
+                if (selected == null) {
+                    QuietAction("Pass") { decision = "pass" }
+                    QuietAction("Fail") { decision = "fail" }
+                } else {
+                    QuietAction("Confirm $selected") { decision = null; vote(selected) }
+                    QuietAction("Go back") { decision = null }
+                }
             }
-
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Text("Back")
+        } else {
+            item {
+                QuietText("One JPEG or PNG up to 8 MiB and 20 MP, or H.264 MP4 up to 25 MiB and 10 seconds.")
+                state.submissionState?.let { PageStatus("Submitted · review due ${state.reviewDueAt}") }
+                state.uploadState?.let { PageStatus("Upload · ${it.replace('_', ' ')}") }
+                if (state.intentId != null) QuietAction("Check upload status", action = refresh)
+                if (state.submissionState == null) {
+                    QuietText("Upload checks the file privately. This server doesn’t return a submission reference yet. Upload alone won’t count as a submission.")
+                    if (state.intentId == null || state.uploadState in setOf("rejected", "expired", "deleted")) {
+                        QuietAction(if (video) "Video · Switch to image" else "Image · Switch to video") {
+                            onSelectKind(if (video) ProofCaptureKind.PHOTO else ProofCaptureKind.SHORT_VIDEO)
+                        }
+                        PrimaryAction("Choose and upload for validation") {
+                            picker.launch(PickVisualMediaRequest(if (video) ActivityResultContracts.PickVisualMedia.VideoOnly
+                                else ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    }
+                }
             }
         }
     }

@@ -68,17 +68,20 @@ class ProofRepository @Inject constructor(
         }
 
     suspend fun fetchOneTimeBytes(opaque: String): Outcome<ByteArray> = withContext(threads.io) {
-        when (
-            val res = sessions.withAuthenticatedCall { token ->
-                api.fetchOneTimeStream("Bearer $token", "no-store", opaque)
+        when (val res = sessions.withAuthenticatedCall { token ->
+            api.fetchOneTimeStream("Bearer $token", "no-store", opaque)
+        }) {
+            is Outcome.Received -> try {
+                res.value.use { body ->
+                    val source = body.source()
+                    if (body.contentLength() > VIDEO_LIMIT || source.request(VIDEO_LIMIT + 1L)) Outcome.Unknown
+                    else Outcome.Received(source.readByteArray())
+                }
+            } catch (_: java.io.IOException) {
+                Outcome.Unknown
             }
-        ) {
-            is Outcome.Received -> {
-                val bytes: ByteArray = res.value.use { it.bytes() }
-                Outcome.Received<ByteArray>(bytes)
-            }
-            is Outcome.Denied -> Outcome.Denied(res.status, res.problem)
-            is Outcome.Unavailable -> Outcome.Unavailable(res.retryAfterSeconds)
+            is Outcome.Denied -> res
+            is Outcome.Unavailable -> res
             Outcome.Unknown -> Outcome.Unknown
         }
     }

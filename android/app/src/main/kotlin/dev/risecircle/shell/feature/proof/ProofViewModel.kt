@@ -4,15 +4,21 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
 import dev.risecircle.shell.core.network.upload.UploadPutResult
+import dev.risecircle.shell.core.ui.issue
+import dev.risecircle.shell.feature.challenges.CompetitionActions
+import dev.risecircle.shell.feature.challenges.ReviewVote
 import java.security.MessageDigest
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class ProofCaptureKind { PHOTO, SCREENSHOT, SHORT_VIDEO }
 
@@ -28,7 +34,9 @@ data class ProofUiState(
     val viewConsumed: Boolean = false,
     val confirmationUncertain: Boolean = false,
     val transientBytes: ByteArray? = null,
-    val error: String? = null
+    val error: String? = null,
+    val confirmed: Boolean = false,
+    val verdict: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -44,7 +52,7 @@ data class ProofUiState(
             viewConsumed == other.viewConsumed &&
             confirmationUncertain == other.confirmationUncertain &&
             transientBytes.contentEquals(other.transientBytes) &&
-            error == other.error
+            error == other.error && confirmed == other.confirmed && verdict == other.verdict
     }
 
     override fun hashCode(): Int = intentId.hashCode()
@@ -64,6 +72,28 @@ class ProofViewModel @Inject constructor(
     )
     val ui: StateFlow<ProofUiState> = _ui.asStateFlow()
 
+    @Inject internal lateinit var actions: CompetitionActions
+    @Inject lateinit var threads: AppDispatchers
+    private var viewing: Job? = null
+    private var acknowledged: String? = null
+    private var action: Job? = null
+
+    internal fun vote(id: String, version: Int, verdict: String) {
+        if (_ui.value.loading || _ui.value.verdict != null || version < 1) return
+        _ui.update { it.copy(loading = true, error = null) }
+        action = viewModelScope.launch {
+            val result = actions.review(id, ReviewVote(verdict, version))
+            if (result is Outcome.Received && result.value.id == id) {
+                _ui.update { it.copy(loading = false, verdict = result.value.outcome) }
+            } else _ui.update { it.copy(loading = false, error =
+                if (result is Outcome.Received) "Result unavailable." else result.issue()) }
+        }
+    }
+
+    internal fun invalidMedia() {
+        _ui.update { it.copy(error = "Can’t read this item. Check the file type, size and duration.") }
+    }
+
     fun selectCaptureKind(kind: ProofCaptureKind) {
         _ui.update { it.copy(selectedKind = kind, error = null) }
     }
@@ -73,57 +103,69 @@ class ProofViewModel @Inject constructor(
     }
 
     fun uploadSyntheticOrPicked(attemptId: String, mime: String, bytes: ByteArray, assetIdForSubmit: String? = null) {
-        val sha256 = MessageDigest.getInstance("SHA-256")
-            .digest(bytes)
-            .joinToString("") { "%02x".format(it) }
-        viewModelScope.launch {
-            _ui.update { it.copy(loading = true, error = null) }
-            when (val intentRes = repo.createUploadIntent(attemptId, mime, bytes.size.toLong(), sha256)) {
-                is Outcome.Received -> {
-                    val intent = intentRes.value
-                    savedState[KEY_INTENT_ID] = intent.intentId
-                    _ui.update { it.copy(intentId = intent.intentId, uploadState = "uploading") }
-                    when (val putRes = repo.uploadToQuarantine(intent.url, intent.requiredHeaders, bytes)) {
-                        UploadPutResult.Uploaded -> {
-                            when (val confRes = repo.confirmUpload(intent.intentId)) {
-                                is Outcome.Received -> {
-                                    _ui.update {
-                                        it.copy(
-                                            loading = false,
-                                            uploadState = confRes.value.state
-                                        )
-                                    }
-                                    if (assetIdForSubmit != null) {
-                                        submitReadyAsset(attemptId, assetIdForSubmit)
-                                    }
-                                }
-                                else -> _ui.update { it.copy(loading = false, error = outcomeMessage(confRes)) }
-                            }
-                        }
-                        UploadPutResult.DisallowedHost ->
-                            _ui.update { it.copy(loading = false, error = "Blocked untrusted storage host.") }
-                        is UploadPutResult.Rejected ->
-                            _ui.update { it.copy(loading = false, error = "Upload rejected (${putRes.code}).") }
-                        UploadPutResult.NetworkError ->
-                            _ui.update { it.copy(loading = false, error = "Network interrupted during upload.") }
-                    }
+        if (_ui.value.loading) { bytes.fill(0); return }
+        _ui.update { it.copy(loading = true, error = null, intentId = null, uploadState = null) }
+        savedState.remove<String>(KEY_INTENT_ID)
+        action = viewModelScope.launch {
+            try {
+                val sha256 = withContext(threads.default) {
+                    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
                 }
-                else -> _ui.update { it.copy(loading = false, error = outcomeMessage(intentRes)) }
+                when (val intentRes = repo.createUploadIntent(attemptId, mime, bytes.size.toLong(), sha256)) {
+                    is Outcome.Received -> {
+                        val intent = intentRes.value
+                        savedState[KEY_INTENT_ID] = intent.intentId
+                        _ui.update { it.copy(intentId = intent.intentId, uploadState = "uploading") }
+                        when (val putRes = repo.uploadToQuarantine(intent.url, intent.requiredHeaders, bytes)) {
+                            UploadPutResult.Uploaded -> {
+                                when (val confRes = repo.confirmUpload(intent.intentId)) {
+                                    is Outcome.Received -> {
+                                        _ui.update {
+                                            it.copy(
+                                                loading = false,
+                                                uploadState = confRes.value.state
+                                            )
+                                        }
+                                        if (confRes.value.state == "ready" && assetIdForSubmit != null) {
+                                            submitReadyAsset(attemptId, assetIdForSubmit)
+                                        }
+                                    }
+                                    else -> _ui.update { it.copy(loading = false, uploadState = null, error = outcomeMessage(confRes)) }
+                                }
+                            }
+                            UploadPutResult.DisallowedHost ->
+                                _ui.update { it.copy(loading = false, uploadState = null, error = "Blocked untrusted storage host.") }
+                            is UploadPutResult.Rejected ->
+                                _ui.update { it.copy(loading = false, uploadState = null, error = "Upload rejected (${putRes.code}).") }
+                            UploadPutResult.NetworkError ->
+                                _ui.update { it.copy(loading = false, uploadState = null, error = "Network interrupted during upload.") }
+                        }
+                    }
+                    else -> _ui.update { it.copy(loading = false, error = outcomeMessage(intentRes)) }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: IllegalArgumentException) {
+                _ui.update { it.copy(loading = false, uploadState = null, error = "Couldn’t validate the upload instructions.") }
+            } finally {
+                bytes.fill(0)
             }
         }
     }
 
     fun refreshUploadStatus() {
         val iid = _ui.value.intentId ?: return
-        viewModelScope.launch {
+        if (_ui.value.loading) return
+        _ui.update { it.copy(loading = true, error = null) }
+        action = viewModelScope.launch {
             when (val res = repo.getUploadStatus(iid)) {
                 is Outcome.Received -> _ui.update {
                     it.copy(
-                        uploadState = res.value.state,
+                        loading = false, uploadState = res.value.state,
                         error = res.value.rejectionReason?.let { code -> "Validation rejected: $code" }
                     )
                 }
-                else -> _ui.update { it.copy(error = outcomeMessage(res)) }
+                else -> _ui.update { it.copy(loading = false, uploadState = null, error = outcomeMessage(res)) }
             }
         }
     }
@@ -149,14 +191,20 @@ class ProofViewModel @Inject constructor(
             _ui.update { it.copy(error = "One-time proof has already been consumed.") }
             return
         }
-        viewModelScope.launch {
-            _ui.update { it.copy(loading = true, error = null) }
+        if (_ui.value.loading) return
+        _ui.update { it.copy(loading = true, error = null) }
+        viewing = viewModelScope.launch {
             when (val grantRes = repo.createViewGrant(attemptId)) {
                 is Outcome.Received -> {
-                    val opaque = grantRes.value.path.substringAfterLast("/")
+                    savedState[KEY_VIEW_CONSUMED] = true
+                    _ui.update { it.copy(viewConsumed = true) }
+                    val opaque = grantRes.value.path.removePrefix("/v1/media/view/")
+                    if (opaque == grantRes.value.path || !opaque.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) {
+                        _ui.update { it.copy(loading = false, error = "Unable to open this proof.") }
+                        return@launch
+                    }
                     when (val bytesRes = repo.fetchOneTimeBytes(opaque)) {
                         is Outcome.Received -> {
-                            savedState[KEY_VIEW_CONSUMED] = true
                             _ui.update {
                                 it.copy(
                                     loading = false,
@@ -176,22 +224,26 @@ class ProofViewModel @Inject constructor(
     }
 
     fun acknowledgeFirstFrameRendered(grantId: String) {
+        if (_ui.value.activeGrantId != grantId || acknowledged == grantId) return
+        acknowledged = grantId
         viewModelScope.launch {
-            when (repo.confirmView(grantId)) {
-                is Outcome.Received -> _ui.update { it.copy(confirmationUncertain = false) }
-                else -> _ui.update { it.copy(confirmationUncertain = true) }
-            }
+            val success = repo.confirmView(grantId) is Outcome.Received
+            _ui.update { it.copy(confirmed = success, confirmationUncertain = !success) }
         }
     }
 
     fun disposeTransientViewer() {
-        _ui.update {
-            it.copy(
-                isViewing = false,
-                transientBytes = null,
-                activeGrantId = null
-            )
+        val opening = viewing?.isActive == true
+        viewing?.cancel()
+        val old = _ui.value
+        if (old.activeGrantId != null || opening) {
+            _ui.update { it.copy(isViewing = false, transientBytes = null, activeGrantId = null, loading = false) }
+            old.transientBytes?.fill(0)
         }
+    }
+
+    override fun onCleared() {
+        _ui.value.transientBytes?.fill(0)
     }
 
     private fun outcomeMessage(outcome: Outcome<*>): String = when (outcome) {

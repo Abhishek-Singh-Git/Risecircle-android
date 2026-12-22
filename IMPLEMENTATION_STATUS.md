@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## 2026-12-22 | Track D Phase 3 | PARTIAL · automated Android checks PASS
+
+The owner confirmed the Phase 2 commit and push. Local base `842ae4b`. Android changes cover challenges and archive, written appeals, proof intake and one-time playback, rankings, rosters and rituals under D14–D20. [Phase 3 evidence](quality/evidence/TrackD-Phase3.txt) records 13 new JVM and 7 new device tests. Owner compile and JVM checks passed. XML confirms 94 passes including all 13 new JVM tests. The awake rerun supersedes the sleeping-device failures. XML confirms 60 passes including all seven new device tests, two expected live skips and zero failures. Manual accessibility and live journeys remain pending.
+
+[Integration gaps](quality/evidence/TRACK_D_INTEGRATION_GAPS.md) records remaining contract limits. Proof submission needs the validated asset ID. Target and unit discovery, direct person reports and automatic discovery of earlier cases also remain unavailable. No server, migration, contract, decision, dependency, permission, deployment or signing changes. Phase 4 follows owner verification and the separate commit and push.
+
 ## 2026-12-22 | Track D Phase 2 | PASS (owner-run automated checks)
 
 Base d67c8ea. Android changes cover Today, private goals and history, circle agreements, partners, voluntary support, device-private wellbeing, budget and hidden-app list replacement, and voluntary recovery. Authenticated routes and the existing server remain authoritative. T1–T2 and G1–G4 have local changes with live review pending. G5 remains isolated from product navigation and open for S69. No deployment, new library, backend, API schema, migration, platform permission or decision change.
@@ -30,7 +36,7 @@ Screenshots, visual approval, TalkBack and physical-device review remain pending
 | Step B | Integration fixes in a separate commit | Owner confirmed Phase 0 commit and push. [Step B](quality/evidence/TrackD-Phase0-IntegrationFix.txt) automated checks PASS (owner-run, 2026-12-22, commit 5c9cc6d). All 59 JVM tests passed, including 17 new tests. Emulator results were 38 passed and 2 live FoundationTest skips. Manual checks remain open. Inbox navigation, remote logout after process loss and durable chat retries remain partial. |
 | 1 | Auth, Circles, Inbox, push preferences and Chat | [Owner-reported automated PASS](quality/evidence/TrackD-Phase1.txt) at d67c8ea. Device counts and manual review remain open. |
 | 2 | Today, goals, consent, partners, wellbeing, support and recovery | [PASS for owner-run automated checks](quality/evidence/TrackD-Phase2.txt). Manual accessibility, screenshots and live journeys pending. |
-| 3 | Challenges, proof, disputes, rankings and rituals | Not started |
+| 3 | Challenges, proof, disputes, rankings and rituals | [PARTIAL](quality/evidence/TrackD-Phase3.txt) · JVM 94/94 passed. Emulator 60 passed, two live skips. Proof attachment blocked by the current API. |
 | 4 | Deletion and final accessibility, screenshot and emulator review | Not started |
 
 ## 2026-12-21 | Backend 5-suite live batch (`test_streaks_live`, `test_usage_live`, `test_support_live`, `test_interventions_live`, `test_timeout_queue_live`)

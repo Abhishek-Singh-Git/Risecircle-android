@@ -1,86 +1,69 @@
 package dev.risecircle.shell.feature.disputes
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import dev.risecircle.shell.core.ui.JournalField
+import dev.risecircle.shell.core.ui.JournalPage
+import dev.risecircle.shell.core.ui.MagneticButton
+import dev.risecircle.shell.core.ui.PageStatus
+import dev.risecircle.shell.core.ui.QuietAction
+import dev.risecircle.shell.core.ui.QuietText
+import dev.risecircle.shell.core.ui.SectionTitle
+import java.util.UUID
 
 @Composable
 fun DisputesScreen(
-    state: DisputesUiState,
-    attemptId: String,
-    caseId: String?,
-    onUpdateStatement: (String) -> Unit,
-    onOpenAppeal: (String) -> Unit,
-    onSubmitStatement: (String) -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    state: DisputesUiState, attemptId: String, caseId: String?,
+    onUpdateStatement: (String) -> Unit, onOpenAppeal: (String) -> Unit,
+    onSubmitStatement: (String) -> Unit, onBack: () -> Unit,
+    modifier: Modifier = Modifier, lookup: (String) -> Unit = {}
 ) {
-    Surface(modifier = modifier.padding(24.dp)) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(text = "Appeal & Dispute", style = MaterialTheme.typography.titleLarge)
-            Text(
-                text = "Admins review only decision history, timestamps, and written statements. No proof media is retained.",
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            state.dispute?.let { d ->
-                Text(
-                    text = "Status: ${d.status} | Provisional: ${if (d.provisional) "Yes" else "No"}",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                d.resultingOutcome?.let {
-                    Text(text = "Final outcome: $it", style = MaterialTheme.typography.bodyMedium)
-                }
-                d.decisionRationale?.let {
-                    Text(text = "Rationale: $it", style = MaterialTheme.typography.bodySmall)
-                }
-                HorizontalDivider()
-                d.statements.forEach { s ->
-                    Text(text = "${s.role}: ${s.body}", style = MaterialTheme.typography.bodyMedium)
-                }
+    var ref by remember(caseId) { mutableStateOf(caseId.orEmpty()) }
+    val case = state.dispute
+    JournalPage("Appeal & Dispute", "Only written statements, decisions and timestamps are reviewed. No proof is retained.", onBack, modifier) {
+        if (state.loading) { item { PageStatus("Checking your case…") }; return@JournalPage }
+        state.error?.let { item { PageStatus(it, true) } }
+        if (case != null) {
+            item {
+                SectionTitle(case.status.replace('_', ' '))
+                if (case.provisional) QuietText("Credit is provisional.")
+                QuietText("Opened ${case.openedAt} · ${case.initialOutcome.replace('_', ' ')}")
+                QuietText("Save this reference privately to reopen your case.")
+                SelectionContainer { Text(case.caseId) }
+                case.resultingOutcome?.let { Text("Outcome · ${it.replace('_', ' ')}") }
+                case.decisionRationale?.let { Text(it) }
+                case.closedAt?.let { QuietText("Closed $it") }
+                if (case.closedAt == null) QuietText("Statements due ${case.statementDueAt}. Review target ${case.reviewTargetAt}.")
+                QuietAction("Refresh status") { lookup(case.caseId) }
             }
-
-            OutlinedTextField(
-                value = state.draftStatement,
-                onValueChange = onUpdateStatement,
-                label = { Text("Written statement (1-1000 chars)") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Button(
-                onClick = {
-                    val activeCase = state.dispute?.caseId ?: caseId
-                    if (activeCase != null) onSubmitStatement(activeCase) else onOpenAppeal(attemptId)
-                },
-                enabled = !state.loading,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Text(if (state.dispute != null || caseId != null) "Submit Statement" else "Open Appeal")
+            items(case.statements, key = { it.partyId }) { statement ->
+                SectionTitle(statement.role)
+                Text(statement.body)
+                QuietText(statement.updatedAt)
             }
-
-            state.error?.let {
-                Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
-
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Text("Back")
+        }
+        if (case?.status in setOf("open", "assigned") || (case == null && caseId == null && ref.isBlank())) item {
+            if (case == null) QuietText("One appeal within 48 hours of a result. Already opened one? Use your reference below.")
+            OutlinedTextField(state.draftStatement, onUpdateStatement, Modifier.fillMaxWidth(),
+                label = { Text("Written statement · up to 1,000 characters") })
+            MagneticButton(if (case == null) "Open Appeal" else "Update statement", {
+                if (case == null) onOpenAppeal(attemptId) else onSubmitStatement(case.caseId)
+            }, Modifier.fillMaxWidth(), state.draftStatement.isNotBlank())
+        }
+        if (case == null) item {
+            SectionTitle("Existing appeal")
+            JournalField("Case reference", ref, 36) { ref = it }
+            QuietAction("Check status", runCatching { UUID.fromString(ref).toString().equals(ref, true) }.getOrDefault(false)) {
+                lookup(ref.lowercase())
             }
         }
     }

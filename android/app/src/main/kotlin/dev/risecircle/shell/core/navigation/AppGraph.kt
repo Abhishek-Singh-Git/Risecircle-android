@@ -67,24 +67,13 @@ import dev.risecircle.shell.feature.auth.RecoverVerifyScreen
 import dev.risecircle.shell.feature.auth.SignInScreen
 import dev.risecircle.shell.feature.auth.SignUpScreen
 import dev.risecircle.shell.feature.auth.VerifyOtpScreen
-import dev.risecircle.shell.feature.challenges.ChallengesScreen
-import dev.risecircle.shell.feature.challenges.ChallengesViewModel
-import dev.risecircle.shell.feature.challenges.history.ChallengeHistoryScreen
 import dev.risecircle.shell.feature.chat.ChatPage
 import dev.risecircle.shell.feature.chat.ChatViewModel
 import dev.risecircle.shell.feature.circles.CircleDetailScreen
 import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
-import dev.risecircle.shell.feature.disputes.DisputesScreen
-import dev.risecircle.shell.feature.disputes.DisputesViewModel
 import dev.risecircle.shell.feature.profile.deletion.DeletionScreen
 import dev.risecircle.shell.feature.profile.deletion.DeletionViewModel
-import dev.risecircle.shell.feature.proof.ProofScreen
-import dev.risecircle.shell.feature.proof.ProofViewModel
-import dev.risecircle.shell.feature.rankings.RankingsScreen
-import dev.risecircle.shell.feature.rankings.RankingsViewModel
-import dev.risecircle.shell.feature.rituals.RitualsScreen
-import dev.risecircle.shell.feature.rituals.RitualsViewModel
 import dev.risecircle.shell.feature.safety.BlockedListScreen
 import dev.risecircle.shell.feature.safety.SafetyViewModel
 import dev.risecircle.shell.feature.today.PendingLogStore
@@ -114,11 +103,12 @@ interface AppGraph {
 @Serializable internal data class SupportJourney(val circleId: String)
 @Serializable internal data object RecoveryRoute
 @Serializable internal data class ChallengesRoute(val circleId: String = "")
-@Serializable internal data class ProofRoute(val attemptId: String, val isReviewer: Boolean = false)
+@Serializable internal data class ProofRoute(val attemptId: String, val isReviewer: Boolean = false, val version: Int = 0)
 @Serializable internal data object ChallengeHistoryRoute
 @Serializable internal data class DisputeRoute(val attemptId: String, val caseId: String? = null)
 @Serializable internal data class RankingsRoute(val circleId: String)
 @Serializable internal data object RitualsRoute
+@Serializable internal data class RitualPlanRoute(val circleId: String)
 @Serializable internal data object AccountDeletionRoute
 
 class DiagnosticGraph @Inject constructor() : AppGraph {
@@ -413,6 +403,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBlock = safetyModel::block,
             currentUserId = (LocalSession.current as? SessionState.Authenticated)?.profile?.id,
             onOpenChat = { controller.navigate(ChatRoute(route.circleId)) { launchSingleTop = true } },
+            onPlanRitual = { controller.navigate(RitualPlanRoute(route.circleId)) { launchSingleTop = true } },
             onOpenSupport = { controller.navigate(SupportJourney(route.circleId)) { launchSingleTop = true } },
             onOpenRankings = {
                 controller.navigate(RankingsRoute(circleId = route.circleId)) {
@@ -464,108 +455,7 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
             onBack = { controller.popBackStack() }
         )
     }
-    memberScreen<ChallengesRoute> { entry ->
-        val route = entry.toRoute<ChallengesRoute>()
-        val challengesModel: ChallengesViewModel = hiltViewModel(entry)
-        val safetyModel: SafetyViewModel = hiltViewModel(entry)
-        val cUi by challengesModel.ui.collectAsStateWithLifecycle()
-        LaunchedEffect(route.circleId) {
-            challengesModel.refreshChallenges()
-        }
-        ChallengesScreen(
-            state = cUi,
-            circleId = route.circleId,
-            availableMembers = emptyList(),
-            availableGoals = emptyList(),
-            remainingSecondsProvider = challengesModel::remainingSeconds,
-            onUpdateDraft = { cond, stakes, hours, mode ->
-                challengesModel.updateDraft(conditions = cond, stakes = stakes, hoursAhead = hours, mode = mode)
-            },
-            onToggleParticipant = challengesModel::toggleParticipant,
-            onSelectGoal = challengesModel::selectGoal,
-            onCreateChallenge = challengesModel::createChallenge,
-            onDecideAttempt = challengesModel::decideAttempt,
-            onReportParty = { safetyModel.report("user", it, "challenge_abuse") },
-            onBlockParty = safetyModel::block,
-            onBack = { controller.popBackStack() }
-        )
-    }
-    memberScreen<ProofRoute> { entry ->
-        val route = entry.toRoute<ProofRoute>()
-        val proofModel: ProofViewModel = hiltViewModel(entry)
-        val pUi by proofModel.ui.collectAsStateWithLifecycle()
-        ProofScreen(
-            state = pUi,
-            attemptId = route.attemptId,
-            isReviewer = route.isReviewer,
-            onSelectKind = proofModel::selectCaptureKind,
-            onPickerCancelled = proofModel::onPickerCancelled,
-            onUploadSynthetic = { mime, bytes ->
-                proofModel.uploadSyntheticOrPicked(route.attemptId, mime, bytes)
-            },
-            onOpenOneTimeProof = proofModel::openOneTimeProof,
-            onFirstFrameRendered = proofModel::acknowledgeFirstFrameRendered,
-            onDisposeViewer = proofModel::disposeTransientViewer,
-            onBack = { controller.popBackStack() }
-        )
-    }
-    memberScreen<ChallengeHistoryRoute> { entry ->
-        val challengesModel: ChallengesViewModel = hiltViewModel(entry)
-        val cUi by challengesModel.ui.collectAsStateWithLifecycle()
-        LaunchedEffect(Unit) { challengesModel.refreshChallenges() }
-        ChallengeHistoryScreen(
-            items = cUi.resolvedAttempts,
-            partyNames = emptyMap(),
-            onOpenAppeal = { aid ->
-                controller.navigate(DisputeRoute(attemptId = aid)) { launchSingleTop = true }
-            },
-            onBack = { controller.popBackStack() }
-        )
-    }
-    memberScreen<DisputeRoute> { entry ->
-        val route = entry.toRoute<DisputeRoute>()
-        val disputesModel: DisputesViewModel = hiltViewModel(entry)
-        val dUi by disputesModel.ui.collectAsStateWithLifecycle()
-        LaunchedEffect(route.caseId) {
-            route.caseId?.let { disputesModel.loadDispute(it) }
-        }
-        DisputesScreen(
-            state = dUi,
-            attemptId = route.attemptId,
-            caseId = route.caseId,
-            onUpdateStatement = disputesModel::updateStatement,
-            onOpenAppeal = disputesModel::openAppeal,
-            onSubmitStatement = disputesModel::submitStatement,
-            onBack = { controller.popBackStack() }
-        )
-    }
-    memberScreen<RankingsRoute> { entry ->
-        val route = entry.toRoute<RankingsRoute>()
-        val rankingsModel: RankingsViewModel = hiltViewModel(entry)
-        val rUi by rankingsModel.ui.collectAsStateWithLifecycle()
-        LaunchedEffect(route.circleId) { rankingsModel.loadBoard(route.circleId) }
-        RankingsScreen(
-            state = rUi,
-            onSelectFormat = rankingsModel::selectFormat,
-            onSelectWeek = rankingsModel::selectWeek,
-            onDecideInvite = rankingsModel::decideInvite,
-            onRefresh = { rankingsModel.loadBoard(route.circleId) },
-            onBack = { controller.popBackStack() }
-        )
-    }
-    memberScreen<RitualsRoute> { entry ->
-        val ritualsModel: RitualsViewModel = hiltViewModel(entry)
-        val rUi by ritualsModel.ui.collectAsStateWithLifecycle()
-        LaunchedEffect(Unit) { ritualsModel.refresh() }
-        RitualsScreen(
-            state = rUi,
-            onRefresh = ritualsModel::refresh,
-            onDecide = ritualsModel::decide,
-            onCancel = ritualsModel::cancel,
-            onCheckIn = ritualsModel::checkIn,
-            onBack = { controller.popBackStack() }
-        )
-    }
+    competitionRoutes(controller, clock)
     composable<AccountDeletionRoute> { entry ->
         val deletionModel: DeletionViewModel = hiltViewModel(entry)
         val dUi by deletionModel.ui.collectAsStateWithLifecycle()

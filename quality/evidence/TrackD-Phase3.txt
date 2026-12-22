@@ -1,0 +1,73 @@
+Track D / Phase 3 / Challenges, proof, appeals, rankings and rituals
+2026-12-22 | Base 842ae4b | PARTIAL · AUTOMATED ANDROID CHECKS PASS
+
+Scope and limits
+Android only, D14–D20. No new dependency, permission, server, schema, migration or public REST change.
+No hosted checks, signing, cloud, physical devices, peer monitoring, enforcement or deployment.
+See TRACK_D_INTEGRATION_GAPS.md for H1–H9. H2 and H5 are partial. H6 submission is blocked.
+Never use the intent UUID as the asset ID. Upload for validation alone cannot enter review.
+Use synthetic test media only. The provider and live service have not been exercised.
+
+Static review
+- Kotlin 2.3.20 PSI parsed 168 files with zero syntax errors. No compiler, Hilt or device result implied.
+- Scanned 586 imports in 21 changed Kotlin files and checked seven route registrations.
+- 28 Retrofit declarations match OpenAPI by method and normalized path, including the archive query variant. No schema compatibility or live result inferred.
+- git diff --check plus whitespace check of added Kotlin files. No existing tests changed.
+- Source inventory 94 JVM and 62 device tests, including two live-argument FoundationTest cases. These are source counts only.
+
+Owner results, 2026-12-22
+- Debug compilation and JVM suite passed in 4m 6s. The 19 XML reports contain 94 unique passes, including all 13 TrackDPhaseThreeTest methods. Zero failures, errors or skips.
+- SDK XML version and two unnecessary safe-call warnings were nonblocking.
+- Connected task failed after 1m 32s with "No connected devices!" after APK packaging. Zero instrumented tests ran. No connected XML. Start Pixel_6_API_37, check adb devices and rerun only the connected command below.
+
+- Connected retry on Pixel_6_API_37 failed in 8m 22s. XML shows 62 unique cases despite the 64 console count. 9 passed, 51 failed and 2 FoundationTest cases skipped. All seven new device cases failed. There were 46 missing Compose hierarchies, 3 activities stuck in STOPPED and 2 proof timeouts.
+- Per-test logcat under android/app/build/outputs/androidTest-results/connected/ shows isSleeping=true in 112 task records. Rerun awake and unlocked before attributing failures to UI code.
+
+- Final owner rerun with Pixel_6_API_37 awake and unlocked supersedes both earlier attempts. BUILD SUCCESSFUL in 8m 22s. Connected XML updated 23:02:46 IST on 2026-12-22. All 62 unique class/method pairs matched source despite the 64/62 console counter. 60 passed including all seven TrackDPhaseThreeUiTest cases. Zero failures or errors. FoundationTest skips were foundationRedisOutage and emulatorToAsgiPostgresAndWorkerPath without live arguments.
+- JVM XML from 18:25 IST matches all 94 source methods. No relevant Kotlin source newer than either suite. Manual and server limitations remain open.
+
+Owner commands from the repository root with Pixel_6_API_37 running
+.\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest
+
+Check the latest XML in android/app/build/test-results/testDebugUnitTest/ and android/app/build/outputs/androidTest-results/connected/.
+Record unique methods, failures and skips separately. Live checks remain pending when skipped.
+
+Manual checks still needed
+- S45. Use two accounts in two circles, accept a private log goal, check the other party, pause, rotate, lose access and cross a deadline.
+- S50/S55. Try cancellation, invalid media, oversized files and a short video. No submission claim at ready. Use a pre-existing waiting_review attempt for an authorized one-time view. Check no capture, first frame, close, pause, interrupted stream, no replay and vote conflict. Never capture proof for evidence.
+- S54. Compare current and archived lists, unknown names, case reference reopening and mismatched references. Check statements and closed outcomes without media.
+- S61. Check weekly standings, invite decisions, next roster, provisional scoring, badge and movement wording, denial, missing usage and circle changes.
+- S62. Check invitation, time zones, DST, late check-in, withdrawal, cancellation, pending connectivity and denial with two accounts.
+- Review safe synthetic screens in light and dark, reduced motion, 200% fonts, keyboard and TalkBack. No screenshots or manual accessibility result yet.
+
+Per-file inventory
+- android/app/src/androidTest/kotlin/dev/risecircle/shell/TrackDPhaseThreeUiTest.kt — 7 connected tests including double type, reduced motion and proof rendering.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt — Register competition navigation, proof version and ritual planner.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/CompetitionRoutes.kt — Bind seven session-gated destinations, role context and refresh/cleanup.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/GrowthRoutes.kt — Reuse the lifecycle-aware private roster gate.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/challenges/ChallengesScreen.kt — Role-specific actions, invitations, private selection, time and safety options.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/challenges/ChallengesViewModel.kt — Scope data and deadlines, clear stale state, isolate the routed draft.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/challenges/CompetitionActions.kt — Authenticated history, verdict, team and ritual requests plus session case hints.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/challenges/history/ChallengeHistoryScreen.kt — Show scoped names, archive states and eligible appeals.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/circles/CirclesScreens.kt — Add a circle-specific ritual planning action.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/disputes/DisputesScreen.kt — Written case view, statement editor, case lookup and timing.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/disputes/DisputesViewModel.kt — Re-read cases by reference and check attempt identity. Keep drafts in memory.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofMedia.kt — Validate bounded JPEG, PNG and H.264 MP4 inputs and decode sampled images.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofRepository.kt — Bound the one-time response body and handle interrupted reads.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofScreen.kt — System media picker, status and one-time viewing entry with versioned decision.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofViewer.kt — Display secure transient media and signal the first rendered frame.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofViewModel.kt — Hash off main, clear transient data, guard confirmation and submit votes.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/RankingsScreen.kt — Standings, comparison, nullable score, XP, badges, invites and next roster.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rankings/RankingsViewModel.kt — Remove stale state and isolate circle, format, week and revision.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rituals/RitualsScreen.kt — Plan dates and membership. Present both time zones, roles and active windows.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/rituals/RitualsViewModel.kt — Separate uncertain and confirmed writes and clear unauthorized results.
+- android/app/src/test/kotlin/dev/risecircle/shell/TrackDPhaseThreeTest.kt — 13 JVM checks including MockWebServer headers and access loss.
+
+- IMPLEMENTATION_STATUS.md — Phase status and test handoff.
+- quality/evidence/TRACK_D_INTEGRATION_GAPS.md — H1–H9 findings and remaining server limitations.
+- quality/evidence/TrackD-Phase3.txt — This record.
+
+Rollback
+Revert the isolated Android Phase 3 commit after reconciling outstanding actions with the service. No DB rollback. A consumed view cannot be reopened by reverting a binary.
+Phase 4 follows the owner-run checks and separate owner commit and push. Carry external and contract blockers forward.

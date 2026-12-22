@@ -256,6 +256,7 @@ fun CircleDetailScreen(
     currentUserId: String? = null,
     onOpenChat: (() -> Unit)? = null,
     onOpenSupport: (() -> Unit)? = null,
+    onPlanRitual: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     LifecycleResumeEffect(circleId) {
@@ -342,6 +343,7 @@ fun CircleDetailScreen(
                     }
                     if (onOpenSupport != null) PageLink("Support & partners", onOpenSupport,
                         "Agreements, nudges and availability", enabled = available)
+                    if (onPlanRitual != null) PageLink("Plan a ritual", onPlanRitual, enabled = available)
                     PageLink("Rankings & Badges", onOpenRankings, enabled = available)
                 }
                 if (leader && state.circleRequests.isNotEmpty()) {

@@ -5,7 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.risecircle.shell.core.network.Outcome
+import dev.risecircle.shell.core.ui.issue
+import dev.risecircle.shell.feature.challenges.CompetitionActions
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,71 +28,61 @@ class DisputesViewModel @Inject constructor(
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
-    private val _ui = MutableStateFlow(
-        DisputesUiState(draftStatement = savedState.get<String>(KEY_STMT) ?: "")
-    )
+    @Inject internal lateinit var actions: CompetitionActions
+    private val _ui = MutableStateFlow(DisputesUiState())
     val ui: StateFlow<DisputesUiState> = _ui.asStateFlow()
+    private var task: Job? = null
+    private val attempt = savedState.get<String>("attemptId")
+    internal fun enter(id: String?) {
+        val known = id ?: savedState.get<String>("caseRef") ?: attempt?.let { actions.caseFor(it) }
+        if (known != null) loadDispute(known)
+    }
+    internal fun hide() {
+        task?.cancel()
+        _ui.update { DisputesUiState(draftStatement = it.draftStatement) }
+    }
 
     fun updateStatement(text: String) {
-        val bounded = text.take(1000)
-        savedState[KEY_STMT] = bounded
-        _ui.update { it.copy(draftStatement = bounded, error = null) }
+        if (text.codePointCount(0, text.length) <= 1000) _ui.update { it.copy(draftStatement = text) }
     }
 
-    fun loadDispute(caseId: String) {
-        viewModelScope.launch {
-            _ui.update { it.copy(loading = true, error = null) }
-            when (val res = repo.getDispute(caseId)) {
-                is Outcome.Received -> _ui.update { it.copy(loading = false, dispute = res.value) }
-                else -> _ui.update { it.copy(loading = false, error = outcomeError(res)) }
-            }
-        }
-    }
+    fun loadDispute(caseId: String) = perform(caseId, false) { repo.getDispute(caseId) }
 
     fun openAppeal(attemptId: String) {
-        val stmt = _ui.value.draftStatement.trim()
-        if (stmt.isEmpty()) {
-            _ui.update { it.copy(error = "Enter a written statement up to 1000 characters.") }
-            return
-        }
-        viewModelScope.launch {
-            _ui.update { it.copy(loading = true, error = null) }
-            when (val res = repo.openDispute(attemptId, stmt)) {
-                is Outcome.Received -> {
-                    savedState[KEY_STMT] = ""
-                    _ui.update { it.copy(loading = false, dispute = res.value, draftStatement = "") }
-                }
-                else -> _ui.update { it.copy(loading = false, error = outcomeError(res)) }
-            }
-        }
+        if (attempt != null && attempt != attemptId) return
+        val known = savedState.get<String>("caseRef") ?: actions.caseFor(attemptId)
+        if (known != null) return loadDispute(known)
+        val text = _ui.value.draftStatement.trim()
+        if (text.isNotEmpty()) perform(null, true) { repo.openDispute(attemptId, text) }
     }
 
     fun submitStatement(caseId: String) {
-        val stmt = _ui.value.draftStatement.trim()
-        if (stmt.isEmpty()) {
-            _ui.update { it.copy(error = "Enter a written statement up to 1000 characters.") }
-            return
+        val text = _ui.value.draftStatement.trim()
+        if (text.isNotEmpty() && _ui.value.dispute?.caseId == caseId) {
+            perform(caseId, true) { repo.putStatement(caseId, text) }
         }
-        viewModelScope.launch {
-            _ui.update { it.copy(loading = true, error = null) }
-            when (val res = repo.putStatement(caseId, stmt)) {
+    }
+
+    private fun perform(id: String?, write: Boolean, request: suspend () -> Outcome<DisputeViewDto>) {
+        if (_ui.value.loading) return
+        _ui.update { it.copy(loading = true, dispute = null, error = null) }
+        task = viewModelScope.launch {
+            when (val result = request()) {
                 is Outcome.Received -> {
-                    savedState[KEY_STMT] = ""
-                    _ui.update { it.copy(loading = false, dispute = res.value, draftStatement = "") }
+                    val case = result.value
+                    if ((attempt != null && case.attemptId != attempt) || (id != null && id != case.caseId)) {
+                        _ui.update { it.copy(loading = false, error = "That reference doesn’t match this attempt.") }
+                    } else {
+                        savedState["caseRef"] = case.caseId
+                        actions.caseFor(case.attemptId, case.caseId)
+                        _ui.update { DisputesUiState(dispute = case,
+                            draftStatement = if (write) "" else it.draftStatement) }
+                    }
                 }
-                else -> _ui.update { it.copy(loading = false, error = outcomeError(res)) }
+                else -> _ui.update { it.copy(loading = false, error = if (result is Outcome.Denied && result.status == 409)
+                    "The window may have closed or an appeal already exists. Check your case reference."
+                    else result.issue()) }
             }
         }
-    }
-
-    private fun outcomeError(outcome: Outcome<*>): String = when (outcome) {
-        is Outcome.Denied -> "Rejected (${outcome.status}): ${outcome.problem.name.lowercase().replace('_', ' ')}."
-        is Outcome.Unavailable -> "Offline or service unavailable."
-        Outcome.Unknown -> "Unexpected error."
-        is Outcome.Received -> ""
-    }
-
-    companion object {
-        private const val KEY_STMT = "dispute_draft_statement"
     }
 }

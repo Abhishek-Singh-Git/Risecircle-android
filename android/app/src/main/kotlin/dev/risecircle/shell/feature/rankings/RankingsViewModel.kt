@@ -5,13 +5,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
+import dev.risecircle.shell.core.ui.issue
+import dev.risecircle.shell.feature.challenges.CompetitionActions
+import dev.risecircle.shell.feature.challenges.TeamProposal
+import dev.risecircle.shell.feature.today.TodayRepository
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class CompetitionFormat(val wire: String, val label: String) {
@@ -32,7 +35,8 @@ data class RankingsUiState(
     val invites: List<TeamInviteDto> = emptyList(),
     val loading: Boolean = false,
     val conflictMessage: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val notice: String? = null
 )
 
 fun describeRankMovement(currentRank: Int, previousRank: Int?): String = when {
@@ -52,89 +56,95 @@ class RankingsViewModel @Inject constructor(
 
     private var refreshJob: Job? = null
 
-    fun loadBoard(circleId: String, scoreDate: String = LocalDate.now().toString()) {
-        _ui.update { it.copy(circleId = circleId, loading = true, error = null, conflictMessage = null) }
+    @Inject lateinit var today: TodayRepository
+    @Inject internal lateinit var actions: CompetitionActions
+
+    internal fun hide() {
         refreshJob?.cancel()
-        refreshJob = viewModelScope.launch(threads.io) {
-            val state = _ui.value
-            val prevMap = state.rankings?.let { prev ->
-                when (prev.format) {
-                    "individual" -> prev.entries.associate { it.principalId to it.rank }
-                    else -> prev.teamEntries.associate { it.rosterId to it.rank }
-                }
-            } ?: emptyMap()
+        _ui.value = _ui.value.blank()
+    }
 
-            val boardOutcome = repo.getRankings(circleId, state.selectedWeek, state.selectedFormat.wire)
-            val weeksOutcome = repo.listWeeks(circleId)
-            val progOutcome = repo.getProgression()
-            val dailyOutcome = repo.getDailyScore(scoreDate, circleId)
-            val invitesOutcome = repo.listTeamInvites()
+    fun loadBoard(circleId: String, scoreDate: String = "") = load(circleId, scoreDate)
 
-            _ui.update { cur ->
-                val board = (boardOutcome as? Outcome.Received)?.value
-                val weeks = (weeksOutcome as? Outcome.Received)?.value?.weeks ?: cur.weeks
-                val prog = (progOutcome as? Outcome.Received)?.value ?: cur.progression
-                val daily = (dailyOutcome as? Outcome.Received)?.value ?: cur.dailyScore
-                val invites = (invitesOutcome as? Outcome.Received)?.value?.invites ?: cur.invites
-
-                val err = when (boardOutcome) {
-                    is Outcome.Denied -> boardOutcome.problem.name.lowercase().replace('_', ' ')
-                    is Outcome.Unavailable -> "Offline or server unavailable — showing last synced board"
-                    Outcome.Unknown -> "Unable to load rankings"
-                    is Outcome.Received -> null
-                }
-                val conflict = if (boardOutcome is Outcome.Denied && boardOutcome.status == 409) {
-                    "Board revision changed while refreshing. Tap Refresh to sync."
-                } else {
-                    null
-                }
-                cur.copy(
-                    rankings = board ?: cur.rankings,
-                    previousRanks = if (board != null) prevMap else cur.previousRanks,
-                    weeks = weeks,
-                    progression = prog,
-                    dailyScore = daily,
-                    invites = invites,
-                    loading = false,
-                    conflictMessage = conflict,
-                    error = err
-                )
+    private fun load(circleId: String, date: String = "", selection: RankingsUiState = _ui.value,
+        message: String? = null, write: (suspend () -> Outcome<*>)? = null) {
+        val previous = _ui.value.rankings
+        refreshJob?.cancel()
+        val pending = selection.blank().copy(circleId = circleId, loading = true)
+        _ui.value = pending
+        refreshJob = viewModelScope.launch {
+            val result = write?.invoke()
+            if (result != null && result !is Outcome.Received) {
+                _ui.value = pending.copy(loading = false, error = result.issue())
+                return@launch
             }
+            val format = pending.selectedFormat.wire
+            val board = repo.getRankings(circleId, pending.selectedWeek, format)
+            if (board !is Outcome.Received || board.value.circleId != circleId ||
+                board.value.format != format || (pending.selectedWeek != null && board.value.weekStart != pending.selectedWeek)) {
+                _ui.value = pending.copy(loading = false, notice = message,
+                    error = if (board is Outcome.Received) "Board changed. Refresh to check again." else board.issue())
+                return@launch
+            }
+            val weeks = repo.listWeeks(circleId)
+            val progress = repo.getProgression()
+            val invites = repo.listTeamInvites()
+            val day = if (date.isBlank()) today.getToday() else null
+            val local = date.ifBlank { (day as? Outcome.Received)?.value?.localDate.orEmpty() }
+            val daily = if (local.isNotBlank() && pending.selectedWeek == null) repo.getDailyScore(local, circleId) else null
+            val results = listOfNotNull(weeks, progress, invites, day, daily)
+            val lost = results.filterIsInstance<Outcome.Denied>().firstOrNull { it.status == 401 || it.status == 403 }
+            if (lost != null) {
+                _ui.value = pending.copy(loading = false, error = lost.issue())
+                return@launch
+            }
+            _ui.value = pending.copy(
+                loading = false, rankings = board.value, previousRanks = board.value.comparableRanks(previous),
+                weeks = (weeks as? Outcome.Received)?.value?.weeks.orEmpty(),
+                progression = (progress as? Outcome.Received)?.value,
+                dailyScore = (daily as? Outcome.Received)?.value?.takeIf { it.circleId == circleId && it.date == local },
+                invites = (invites as? Outcome.Received)?.value?.invites.orEmpty().filter {
+                    it.circleId == circleId && it.status == "pending"
+                },
+                notice = message ?: "Some details are unavailable. Refresh to check again.".takeIf {
+                    results.any { it !is Outcome.Received }
+                })
         }
     }
 
     fun selectFormat(format: CompetitionFormat) {
-        val cid = _ui.value.circleId
-        _ui.update { it.copy(selectedFormat = format) }
-        if (cid.isNotBlank()) loadBoard(cid)
+        val state = _ui.value
+        if (!state.loading) load(state.circleId, selection = state.copy(selectedFormat = format))
     }
 
     fun selectWeek(weekStart: String) {
-        val cid = _ui.value.circleId
-        _ui.update { it.copy(selectedWeek = weekStart) }
-        if (cid.isNotBlank()) loadBoard(cid)
+        val state = _ui.value
+        if (!state.loading) load(state.circleId, selection = state.copy(selectedWeek = weekStart.ifBlank { null }))
     }
 
     fun decideInvite(inviteId: String, decision: String) {
-        val cid = _ui.value.circleId
-        viewModelScope.launch(threads.io) {
-            when (val out = repo.decideTeamInvite(inviteId, decision)) {
-                is Outcome.Received -> if (cid.isNotBlank()) loadBoard(cid)
-                is Outcome.Denied -> {
-                    val msg = if (out.status == 409) {
-                        "Roster is already locked or you are enrolled in another roster this week."
-                    } else {
-                        out.problem.name.lowercase().replace('_', ' ')
-                    }
-                    _ui.update { it.copy(conflictMessage = msg) }
-                }
-                is Outcome.Unavailable -> _ui.update {
-                    it.copy(error = "Offline — cannot submit invite decision.")
-                }
-                Outcome.Unknown -> _ui.update {
-                    it.copy(error = "Unexpected error updating invite.")
-                }
-            }
-        }
+        val state = _ui.value
+        if (!state.loading && state.invites.any { it.inviteId == inviteId })
+            load(state.circleId, message = "Invitation updated.") { repo.decideTeamInvite(inviteId, decision) }
+    }
+
+    internal fun propose(proposal: TeamProposal) {
+        val state = _ui.value
+        if (!state.loading && state.rankings != null)
+            load(state.circleId, message = "Invitations sent.") { actions.team(state.circleId, proposal) }
     }
 }
+
+internal fun RankingsUiState.blank() = RankingsUiState(circleId, selectedFormat, selectedWeek)
+
+internal fun RankingsResponseDto.comparableRanks(previous: RankingsResponseDto?): Map<String, Int> {
+    if (previous == null || circleId != previous.circleId || weekStart != previous.weekStart ||
+        format != previous.format || revision < previous.revision) return emptyMap()
+    return if (format == "individual") previous.entries.associate { it.principalId to it.rank }
+        else previous.teamEntries.associate { it.rosterId to it.rank }
+}
+
+internal fun nextMonday(day: String): String? = runCatching {
+    val date = LocalDate.parse(day)
+    date.plusDays(8L - date.dayOfWeek.value).toString()
+}.getOrNull()

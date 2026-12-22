@@ -5,21 +5,25 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
+import dev.risecircle.shell.core.ui.issue
+import dev.risecircle.shell.feature.challenges.CompetitionActions
+import dev.risecircle.shell.feature.challenges.RitualProposal
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class RitualsUiState(
     val rituals: List<RitualDto> = emptyList(),
     val loading: Boolean = false,
     val delayedSync: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val notice: String? = null
 )
 
 fun formatRitualWindow(
@@ -43,64 +47,56 @@ class RitualsViewModel @Inject constructor(
     private val _ui = MutableStateFlow(RitualsUiState())
     val ui: StateFlow<RitualsUiState> = _ui.asStateFlow()
 
-    fun refresh() {
-        _ui.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch(threads.io) {
-            when (val out = repo.listMyRituals()) {
-                is Outcome.Received -> _ui.update {
-                    it.copy(rituals = out.value.rituals, loading = false, delayedSync = false)
-                }
-                is Outcome.Denied -> _ui.update {
-                    it.copy(loading = false, error = out.problem.name.lowercase().replace('_', ' '))
-                }
-                is Outcome.Unavailable -> _ui.update {
-                    it.copy(loading = false, delayedSync = true, error = "Delayed sync — offline")
-                }
-                Outcome.Unknown -> _ui.update {
-                    it.copy(loading = false, error = "Unable to load rituals")
-                }
+    @Inject internal lateinit var actions: CompetitionActions
+    private var task: Job? = null
+
+    internal fun hide() {
+        task?.cancel()
+        _ui.value = RitualsUiState()
+    }
+
+    fun refresh() = perform()
+
+    private fun perform(message: String? = null, write: (suspend () -> Outcome<*>)? = null) {
+        if (_ui.value.loading) return
+        _ui.value = RitualsUiState(loading = true)
+        task = viewModelScope.launch {
+            val result = write?.invoke()
+            if (result != null && result !is Outcome.Received) {
+                _ui.value = result.failure(true)
+                return@launch
+            }
+            _ui.value = when (val out = repo.listMyRituals()) {
+                is Outcome.Received -> RitualsUiState(rituals = out.value.rituals, notice = message)
+                else -> out.failure(false).copy(notice = message)
             }
         }
     }
 
-    fun decide(ritualId: String, decision: String) {
-        viewModelScope.launch(threads.io) {
-            when (val out = repo.decideRitual(ritualId, decision)) {
-                is Outcome.Received -> refresh()
-                is Outcome.Denied -> _ui.update {
-                    it.copy(error = out.problem.name.lowercase().replace('_', ' '))
-                }
-                is Outcome.Unavailable -> _ui.update { it.copy(delayedSync = true) }
-                Outcome.Unknown -> _ui.update { it.copy(error = "Unexpected error") }
+    internal fun create(circle: String, proposal: RitualProposal) {
+        if (_ui.value.loading) return
+        _ui.value = RitualsUiState(loading = true)
+        task = viewModelScope.launch {
+            _ui.value = when (val result = actions.ritual(circle, proposal)) {
+                is Outcome.Received -> RitualsUiState(notice = "Ritual created. Invitations sent.")
+                else -> result.failure(true)
             }
         }
     }
 
-    fun cancel(ritualId: String) {
-        viewModelScope.launch(threads.io) {
-            when (val out = repo.cancelRitual(ritualId)) {
-                is Outcome.Received -> refresh()
-                is Outcome.Denied -> _ui.update {
-                    it.copy(error = out.problem.name.lowercase().replace('_', ' '))
-                }
-                is Outcome.Unavailable -> _ui.update { it.copy(delayedSync = true) }
-                Outcome.Unknown -> _ui.update { it.copy(error = "Unexpected error") }
-            }
-        }
-    }
+    fun decide(ritualId: String, decision: String) =
+        perform("Participation updated.") { repo.decideRitual(ritualId, decision) }
 
-    fun checkIn(occurrenceId: String) {
-        viewModelScope.launch(threads.io) {
-            when (val out = repo.checkIn(occurrenceId)) {
-                is Outcome.Received -> refresh()
-                is Outcome.Denied -> _ui.update {
-                    it.copy(error = out.problem.name.lowercase().replace('_', ' '))
-                }
-                is Outcome.Unavailable -> _ui.update {
-                    it.copy(delayedSync = true, error = "Offline — check-in not confirmed")
-                }
-                Outcome.Unknown -> _ui.update { it.copy(error = "Unexpected error") }
-            }
-        }
-    }
+    fun cancel(ritualId: String) = perform("Series cancelled.") { repo.cancelRitual(ritualId) }
+
+    fun checkIn(occurrenceId: String) = perform("Checked in.") { repo.checkIn(occurrenceId) }
 }
+
+internal fun Outcome<*>.failure(write: Boolean): RitualsUiState {
+    val uncertain = this is Outcome.Unavailable || this is Outcome.Unknown
+    return RitualsUiState(delayedSync = uncertain,
+        error = if (write && uncertain) "Action unconfirmed. Refresh before trying again." else issue())
+}
+
+internal fun OccurrenceDto.canCheckIn(now: Instant): Boolean = status == "scheduled" && !myCheckedIn &&
+    runCatching { now >= Instant.parse(startsAt) && now <= Instant.parse(endsAt) }.getOrDefault(false)

@@ -1,306 +1,137 @@
 package dev.risecircle.shell.feature.rankings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import dev.risecircle.shell.core.ui.InteractiveProgress
+import dev.risecircle.shell.core.ui.JournalField
+import dev.risecircle.shell.core.ui.JournalPage
+import dev.risecircle.shell.core.ui.MagneticButton
+import dev.risecircle.shell.core.ui.QuietAction
+import dev.risecircle.shell.core.ui.QuietText
+import dev.risecircle.shell.core.ui.SectionTitle
+import dev.risecircle.shell.core.ui.loadNotice
+import dev.risecircle.shell.feature.challenges.TeamProposal
 
 @Composable
-fun RankingsScreen(
-    state: RankingsUiState,
-    onSelectFormat: (CompetitionFormat) -> Unit,
-    onSelectWeek: (String) -> Unit,
-    onDecideInvite: (String, String) -> Unit,
-    onRefresh: () -> Unit,
-    onBack: () -> Unit
+internal fun RankingsScreen(
+    state: RankingsUiState, onSelectFormat: (CompetitionFormat) -> Unit, onSelectWeek: (String) -> Unit,
+    onDecideInvite: (String, String) -> Unit, onRefresh: () -> Unit, onBack: () -> Unit,
+    names: Map<String, String> = emptyMap(), actor: String = "", propose: (TeamProposal) -> Unit = {}
 ) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 24.dp),
-            contentPadding = PaddingValues(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Rankings",
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onRefresh) { Text("Refresh") }
-                        TextButton(onClick = onBack) { Text("Back") }
-                    }
-                }
+    var history by remember { mutableStateOf(false) }
+    var expand by remember { mutableStateOf(false) }
+    var plan by remember { mutableStateOf(false) }
+    var guests by remember { mutableStateOf(emptySet<String>()) }
+    var title by remember { mutableStateOf("") }
+    val board = state.rankings
+    val week = board?.weekStart?.let(::nextMonday)
+    val me = board?.entries?.find { it.principalId == actor }
+    JournalPage("Rankings", board?.let { "Week of ${it.weekStart} · " +
+        if (it.provisional) "Provisional" else "Settled" }, onBack, brand = true) {
+        loadNotice(state.loading, state.error, onRefresh, state.notice)
+        if (state.loading || state.error != null || board == null) return@JournalPage
+        item {
+            if (me != null) SectionTitle("You’re #${me.rank} · ${me.score} points")
+            if (board.provisional) QuietText("Places can change while reviews, edits or appeals settle.")
+            state.dailyScore?.let { day ->
+                InteractiveProgress("${day.date} · ${day.total} of 60 points", day.total / 60f) { expand = !expand }
+                QuietText("Wins · ${day.winPoints} points")
+                QuietText(if (day.usageAvailable && day.usagePoints != null) "Lower use · ${day.usagePoints} points"
+                    else "Lower use · unavailable")
+                if (day.provisional) QuietText("Today’s score is provisional.")
             }
-
-            if (state.conflictMessage != null) {
-                item(key = "conflict_banner") {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(
-                                text = state.conflictMessage,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            OutlinedButton(onClick = onRefresh) { Text("Sync latest") }
-                        }
-                    }
-                }
+            if (state.selectedWeek == null && state.dailyScore == null) QuietText("Daily score unavailable")
+            QuietAction(if (expand) "Hide scoring" else "How scoring works") { expand = !expand }
+            if (expand) {
+                QuietText("Your best three wins per day in each circle count. A verified win earns 10 points and 10 XP. An unreviewed pass earns 5 of each.")
+                QuietText("A fully measured day can add up to 30 points for lower use. Missing usage stays unavailable. No penalty for a missed win.")
+                QuietText("Pairs and teams use the locked roster average. Missing members contribute zero. Weekly resets keep XP and badges.")
             }
-
-            if (state.error != null) {
-                item(key = "error_banner") {
-                    Text(
-                        text = state.error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+        }
+        item {
+            SectionTitle("${state.selectedFormat.label} standings")
+            CompetitionFormat.entries.forEach { format ->
+                QuietAction(format.label + if (format == state.selectedFormat) " · selected" else "",
+                    format != state.selectedFormat) { onSelectFormat(format) }
             }
-
-            item(key = "format_tabs") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CompetitionFormat.entries.forEach { fmt ->
-                        FilterChip(
-                            selected = state.selectedFormat == fmt,
-                            onClick = { onSelectFormat(fmt) },
-                            label = { Text(fmt.label) }
-                        )
-                    }
-                }
+            QuietAction(if (history) "Hide weeks" else "Change week") { history = !history }
+            if (history) QuietAction("Current week") { history = false; onSelectWeek("") }
+        }
+        if (history) items(state.weeks, key = { it.weekStart }) { w ->
+            QuietAction(w.weekStart + if (w.provisional) " · provisional" else " · settled") {
+                history = false
+                onSelectWeek(w.weekStart)
             }
-
-            if (state.weeks.isNotEmpty()) {
-                item(key = "week_selector") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.weeks, key = { it.weekStart }) { wk ->
-                            val statusWord = if (wk.provisional) "Provisional" else "Closed"
-                            FilterChip(
-                                selected = state.selectedWeek == wk.weekStart ||
-                                    (state.selectedWeek == null && state.rankings?.weekStart == wk.weekStart),
-                                onClick = { onSelectWeek(wk.weekStart) },
-                                label = { Text("${wk.weekKey} ($statusWord)") }
-                            )
-                        }
-                    }
-                }
+        }
+        if (board.entries.isEmpty() && board.teamEntries.isEmpty()) item {
+            QuietText("No standings in this format yet.")
+        }
+        if (board.format == "individual") items(board.entries, key = { it.principalId }) { entry ->
+            Standing(entry.rank, if (actor == entry.principalId) "You" else names[entry.principalId] ?: "Name unavailable",
+                "${entry.score} points", state.previousRanks[entry.principalId])
+        } else items(board.teamEntries, key = { it.rosterId }) { entry ->
+            Standing(entry.rank, entry.teamName ?: "Unnamed ${board.format}", "${entry.displayScore} average",
+                state.previousRanks[entry.rosterId])
+        }
+        state.progression?.let { xp ->
+            item {
+                SectionTitle("Your progress")
+                Text("${xp.xpTotal} lifetime XP · ${xp.verifiedWinCount} verified wins")
+                if (xp.badges.isEmpty()) QuietText("Your first counted verified win earns a badge.")
             }
-
-            state.rankings?.let { board ->
-                item(key = "board_status") {
-                    val statusLabel = if (board.provisional) {
-                        "Provisional week — scores may still update"
-                    } else {
-                        "Closed week (rev ${board.revision})"
-                    }
-                    Text(
-                        text = "${board.weekKey} • $statusLabel",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            items(xp.badges, key = { it.badgeCode }) {
+                Text(it.badgeCode.replace('_', ' ').replaceFirstChar { c -> c.uppercase() })
+                QuietText("Earned ${it.grantedAt}")
             }
-
-            state.dailyScore?.let { daily ->
-                item(key = "daily_explanation") {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                            Text(
-                                text = "Today's scoring (${daily.date})",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            val ratio = (daily.total.coerceIn(0, 60)) / 60f
-                            LinearProgressIndicator(
-                                progress = { ratio },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics {
-                                        progressBarRangeInfo = ProgressBarRangeInfo(
-                                            current = daily.total.toFloat(),
-                                            range = 0f..60f
-                                        )
-                                    }
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "Challenge wins: ${daily.winPoints}/30 pts (best 3 wins/day cap; " +
-                                    "10 pts verified, 5 pts unreviewed)",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                text = if (daily.usageAvailable && daily.usagePoints != null) {
-                                    "Usage bonus: ${daily.usagePoints}/30 pts"
-                                } else {
-                                    "Usage bonus: Unavailable (not inferred as zero)"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+        }
+        items(state.invites, key = { it.inviteId }) { invite ->
+            SectionTitle(invite.teamName ?: "${invite.format} invitation")
+            QuietText("From ${names[invite.inviterId] ?: "a circle member"} · ${invite.weekStart}")
+            QuietAction("Accept invitation") { onDecideInvite(invite.inviteId, "accept") }
+            QuietAction("Decline invitation") { onDecideInvite(invite.inviteId, "decline") }
+        }
+        if (week != null && state.selectedWeek == null) {
+            item { QuietAction(if (plan) "Close roster" else "Plan a pair or team") { plan = !plan } }
+            if (plan) {
+                item {
+                    SectionTitle("Week of $week")
+                    QuietText("Choose one friend for a pair or 2–9 for a team. Everyone opts in before the week starts. One roster per circle.")
+                    JournalField("Optional name", title, 64) { title = it }
+                }
+                items(names.keys.filter { it != actor }, key = { "invite-$it" }) { id ->
+                    val chosen = id in guests
+                    QuietAction((if (chosen) "Remove " else "Invite ") + names[id], chosen || guests.size < 9) {
+                        guests = if (chosen) guests - id else guests + id
                     }
                 }
-            }
-
-            state.progression?.let { prog ->
-                item(key = "progression") {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Lifetime XP: ${prog.xpTotal} • Verified wins: ${prog.verifiedWinCount}",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        if (prog.badges.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(prog.badges, key = { it.badgeCode }) { badge ->
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        shape = MaterialTheme.shapes.small
-                                    ) {
-                                        Text(
-                                            text = badge.badgeCode,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            val pendingInvites = state.invites.filter { it.status == "pending" }
-            if (pendingInvites.isNotEmpty()) {
-                item(key = "invites_heading") {
-                    Text(
-                        text = "Pair & team invitations",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
-                items(pendingInvites, key = { it.inviteId }) { inv ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(
-                                text = "${inv.teamName ?: inv.format.uppercase()} • Week ${inv.weekStart}",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { onDecideInvite(inv.inviteId, "accept") }) {
-                                    Text("Accept")
-                                }
-                                OutlinedButton(onClick = { onDecideInvite(inv.inviteId, "decline") }) {
-                                    Text("Decline")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            val board = state.rankings
-            if (board == null || (board.format == "individual" && board.entries.isEmpty()) ||
-                (board.format != "individual" && board.teamEntries.isEmpty())
-            ) {
-                item(key = "empty_board") {
-                    Text(
-                        text = if (state.loading) "Loading standings..." else "No standings yet for this week.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else if (board.format == "individual") {
-                items(board.entries, key = { it.principalId }) { entry ->
-                    val movement = describeRankMovement(entry.rank, state.previousRanks[entry.principalId])
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("#${entry.rank} • ${entry.principalId.take(8)}", style = MaterialTheme.typography.bodyLarge)
-                            Text(movement, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("${entry.score} pts", style = MaterialTheme.typography.titleMedium)
-                    }
-                    HorizontalDivider()
-                }
-            } else {
-                items(board.teamEntries, key = { it.rosterId }) { entry ->
-                    val movement = describeRankMovement(entry.rank, state.previousRanks[entry.rosterId])
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                "#${entry.rank} • ${entry.teamName ?: entry.teamId.take(8)}",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                "$movement • ${entry.numerator}/${entry.denominator} avg",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text("${entry.displayScore} pts", style = MaterialTheme.typography.titleMedium)
-                    }
-                    HorizontalDivider()
+                item {
+                    MagneticButton("Send invitations", {
+                        propose(TeamProposal(if (guests.size == 1) "pair" else "team", week,
+                            guests.toList(), title.trim().ifEmpty { null }))
+                        plan = false
+                        guests = emptySet()
+                        title = ""
+                    }, Modifier.fillMaxWidth(), guests.isNotEmpty() && names.keys.containsAll(guests))
                 }
             }
         }
+        item { QuietAction("Refresh", action = onRefresh) }
     }
+}
+
+@Composable
+private fun Standing(rank: Int, label: String, score: String, previous: Int?) {
+    Text("#$rank · $label", style = MaterialTheme.typography.titleMedium)
+    QuietText(score)
+    if (previous != null) QuietText(describeRankMovement(rank, previous) + " since last refresh")
+    HorizontalDivider()
 }

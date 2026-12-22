@@ -182,7 +182,7 @@ internal fun NavGraphBuilder.growthRoutes(nav: NavHostController, clock: Clock) 
 }
 
 @Composable
-private fun WithRoster(
+internal fun WithRoster(
     entry: NavBackStackEntry, id: String, back: () -> Unit,
     content: @Composable (CirclesUiState, String) -> Unit
 ) {
@@ -195,7 +195,7 @@ private fun WithRoster(
     }
     if (state.activeCircle?.id == id && !state.membershipLost && !state.busy && state.error == null) {
         content(state, actor)
-    } else JournalPage("Circle support", null, back) {
+    } else JournalPage("Your circle", null, back) {
         loadNotice(state.busy || (state.error == null && !state.membershipLost),
             state.error ?: "Membership unavailable.".takeIf { state.membershipLost },
             { model.consumeMembershipLost(); model.openCircle(id) })

@@ -1,5 +1,21 @@
 # Track D integration gaps
 
+## Phase 3 update, 2026-12-22
+
+Base `842ae4b`. This table supersedes the historical H rows below. Owner compilation and 94 JVM tests passed. The awake rerun passed 60 device tests including all seven new ones, with two expected live skips and zero failures. [Evidence and manual checklist](TrackD-Phase3.txt).
+
+| ID | Android changes | Remaining verification or dependency |
+| --- | --- | --- |
+| H1 | ChallengesViewModel loads current members and private goals when a log invite needs them. Session principal excluded from invitations. | Check with separate members, revoked access and mixed circles. Existing list APIs supply a single page. |
+| H2 | Attempts match circle, creator and participant or reviewer. Only participants decide. Goal selections are per attempt. Blocks and reporting options address the other party. | PARTIAL. AttemptView lacks required_unit and target_amount. Server checks private goal compatibility. Only circle and message report targets are registered. Direct user reports unavailable. Circle report requires a separate explicit action. |
+| H3 | Member response server_time plus monotonic elapsed time drives countdown and crossing refresh. Hide on pause or failed load. Route drafts stay in memory. | Verify rotation, process death, clock change and expiry with a live backend. |
+| H4 | CompetitionApi requests view=history for archived attempts and leaves recent results in the circle. | Verify before and after archive cleanup. |
+| H5 | Resolve names per authorized circle. Unknown is distinct from deleted. Cache case references in the current session, restore the route reference and allow manual reference entry. Verify attempt on GET. Written statements only. | PARTIAL. No case lookup by attempt. A party without a reference cannot discover another party’s case. No inference from a conflict. |
+| H6 | Real picker, bounded media validation, hashing, conditional upload, confirmation and status. | BLOCKED at attachment. UploadStatusResponse omits asset_id. media/assets/service.py creates a separate UUID. The media.asset.ready outbox event has no registered inbox audience in domains/notifications/registry.py. Sync accepts only user and circle streams. Never submit the intent ID as the asset. A server change outside this pass is required. |
+| H7 | Secure window, transient in-memory image or video, first-frame callbacks, single confirmation and versioned review. | Verify with authorized existing submissions, including interruptions, unsupported media, timeout and failed confirmations. Server checks prior viewing. |
+| H8 | Clear old data on refresh, denial and format or week changes. Compare same-board snapshots only. Use Today local_date. Add invitations, next-week roster proposal and accessible score explanation. | Verify actual invitations, corrected results and unknown usage. No comparison if a compatible snapshot is absent. |
+| H9 | Clear old rows on denied and unconfirmed writes. Gate join, decline, withdrawal, cancellation and check-in on viewer and schedule. Add circle planner. | Test multiple accounts, offline writes and clock changes. Device clock guides the controls. Server remains authoritative. |
+
 ## Phase 2 update, 2026-12-22
 
 Local base d67c8ea. These entries supersede the earlier descriptions of the same issues. [Phase 2 evidence](TrackD-Phase2.txt) has the file inventory and owner checks. Owner compilation, JVM and emulator suites passed on 2026-12-22. Manual and live validation remain open.
