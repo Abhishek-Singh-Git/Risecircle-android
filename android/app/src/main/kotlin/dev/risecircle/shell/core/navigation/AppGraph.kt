@@ -1,6 +1,10 @@
 package dev.risecircle.shell.core.navigation
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.content.pm.ApplicationInfo
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -32,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -73,6 +78,7 @@ import dev.risecircle.shell.feature.circles.CircleDetailScreen
 import dev.risecircle.shell.feature.circles.CirclesHubScreen
 import dev.risecircle.shell.feature.circles.CirclesViewModel
 import dev.risecircle.shell.feature.profile.deletion.DeletionScreen
+import dev.risecircle.shell.feature.profile.deletion.DeletionUiState
 import dev.risecircle.shell.feature.profile.deletion.DeletionViewModel
 import dev.risecircle.shell.feature.safety.BlockedListScreen
 import dev.risecircle.shell.feature.safety.SafetyViewModel
@@ -461,8 +467,16 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
         val dUi by deletionModel.ui.collectAsStateWithLifecycle()
         val currentSession = LocalSession.current
         val deletionOwner = remember(entry) { currentSession as? SessionState.Authenticated }
-        LaunchedEffect(dUi.receipt) {
-            if (dUi.receipt != null && deletionOwner != null) {
+        val page = deletionPage(currentSession, deletionOwner, dUi)
+        // Keep the destination alive during sign-out, including the gap before the receipt arrives.
+        BackHandler(enabled = dUi.submitting || page == DeletionPage.Waiting || page == DeletionPage.Receipt) {
+            if (page == DeletionPage.Receipt) controller.replaceStack(AuthSignIn)
+        }
+        if (dUi.password.isNotEmpty() || dUi.receipt != null || dUi.submitting) {
+            PrivateDeletionWindow()
+        }
+        LaunchedEffect(page) {
+            if (page == DeletionPage.Receipt && deletionOwner != null) {
                 try {
                     logs.purgeOwner(deletionOwner)
                 } catch (cancelled: CancellationException) {
@@ -472,23 +486,21 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 }
             }
         }
-        // A successful deletion clears the session before publishing the one-time receipt.
-        // While that result is in flight, neither show the old form nor discard its owner.
-        if (currentSession !is SessionState.Authenticated && dUi.receipt == null) {
+        if (page == DeletionPage.Exit || page == DeletionPage.Waiting) {
             SessionPlaceholder()
-            LaunchedEffect(dUi.submitting) {
-                if (!dUi.submitting && controller.currentBackStackEntry == entry) {
-                    controller.replaceStack(AuthSignIn)
+            LaunchedEffect(page, currentSession) {
+                if (page == DeletionPage.Exit && controller.currentBackStackEntry == entry) {
+                    controller.replaceStack(if (currentSession is SessionState.Authenticated) Today else AuthSignIn)
                 }
             }
         } else {
-            LaunchedEffect(currentSession is SessionState.Authenticated) {
-                if (currentSession is SessionState.Authenticated && dUi.impact == null && dUi.receipt == null) {
-                    deletionModel.loadImpact()
+            if (page == DeletionPage.Account) {
+                LifecycleResumeEffect(deletionModel) {
+                    // Ownership can change while managing a circle. Never replay a deletion on return.
+                    val current = deletionModel.ui.value
+                    if (current.impact != null || current.error == null) deletionModel.loadImpact()
+                    onPauseOrDispose { deletionModel.clearSecrets() }
                 }
-            }
-            DisposableEffect(Unit) {
-                onDispose { deletionModel.clearSecrets() }
             }
             DeletionScreen(
                 state = dUi,
@@ -511,6 +523,42 @@ private fun androidx.navigation.NavGraphBuilder.authRoutes(
                 }
             )
         }
+    }
+}
+
+internal enum class DeletionPage { Account, Waiting, Receipt, Exit }
+
+// Session and receipt are separate flows. Either can arrive first during the same frame.
+internal fun deletionPage(
+    session: SessionState, owner: SessionState.Authenticated?, state: DeletionUiState
+): DeletionPage = when (session) {
+    SessionState.Restoring -> DeletionPage.Waiting
+    is SessionState.Authenticated -> when {
+        owner == null || owner.sessionId != session.sessionId || owner.profile.id != session.profile.id ->
+            DeletionPage.Exit
+        state.receipt != null -> DeletionPage.Waiting
+        else -> DeletionPage.Account
+    }
+    is SessionState.SignedOut -> when {
+        state.receipt != null -> DeletionPage.Receipt
+        state.submitting -> DeletionPage.Waiting
+        else -> DeletionPage.Exit
+    }
+}
+
+// Keep passwords and receipt codes out of recents and screen captures. Respect an existing owner.
+@Composable
+private fun PrivateDeletionWindow() {
+    val context = LocalContext.current
+    val window = remember(context) {
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>().firstOrNull()?.window
+    } ?: return
+    DisposableEffect(window) {
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        val owned = (window.attributes.flags and flag) == 0
+        if (owned) window.addFlags(flag)
+        onDispose { if (owned) window.clearFlags(flag) }
     }
 }
 

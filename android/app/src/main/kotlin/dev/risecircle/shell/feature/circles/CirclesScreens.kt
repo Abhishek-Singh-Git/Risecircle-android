@@ -366,6 +366,13 @@ fun CircleDetailScreen(
                 }
                 item("members") { SectionTitle("Members") }
                 val members = state.members.filterNot { it.principalId in safetyState.hiddenTargets }
+                if (members.isEmpty() && !state.busy && state.error == null) {
+                    item("emptyMembers") {
+                        Text("No member names to show right now.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 itemsIndexed(members, key = { _, it -> "member-" + it.principalId }) { index, member ->
                     val name = member.displayName
                     val id = member.principalId

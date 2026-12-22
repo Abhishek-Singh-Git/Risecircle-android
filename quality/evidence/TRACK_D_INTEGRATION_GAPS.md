@@ -1,5 +1,11 @@
 # Track D integration gaps
 
+## Phase 4 update, 2026-12-23
+
+**E1 · Owner automated checks passed. Manual and live verification pending.** The account page rechecks ownership on return and clears the password and confirmation on pause. The route keeps the pending request through sign-out, rejects a replacement session and presents a receipt separately from the form. Refresh requires a matching request ID. A pending or unknown status never announces completion. The receipt code stays outside status announcements and saved state. Password, submission and receipt states use a protected window.
+
+The code remains memory-only. Process death can still lose that code. Real deletion, account-switch cleanup, rotation and capture protection require separate owner evidence with approved disposable data. [Phase 4 evidence](TrackD-Phase4.txt) lists the 20 outstanding UI reviews, synthetic capture command and manual walkthrough. No production or live-provider claim.
+
 ## Phase 3 update, 2026-12-22
 
 Base `842ae4b`. This table supersedes the historical H rows below. Owner compilation and 94 JVM tests passed. The awake rerun passed 60 device tests including all seven new ones, with two expected live skips and zero failures. [Evidence and manual checklist](TrackD-Phase3.txt).

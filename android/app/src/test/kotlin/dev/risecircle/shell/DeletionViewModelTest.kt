@@ -1,6 +1,8 @@
 package dev.risecircle.shell
 
 import dev.risecircle.shell.core.concurrency.AppDispatchers
+import dev.risecircle.shell.core.navigation.DeletionPage
+import dev.risecircle.shell.core.navigation.deletionPage
 import dev.risecircle.shell.core.network.SessionTokensResponse
 import dev.risecircle.shell.core.network.createAuthApi
 import dev.risecircle.shell.core.network.createProtectedAuthApi
@@ -8,7 +10,9 @@ import dev.risecircle.shell.core.session.LocalAccountCleaner
 import dev.risecircle.shell.core.session.RefreshVault
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
+import dev.risecircle.shell.feature.profile.deletion.DeletionReceiptDto
 import dev.risecircle.shell.feature.profile.deletion.DeletionRepository
+import dev.risecircle.shell.feature.profile.deletion.DeletionUiState
 import dev.risecircle.shell.feature.profile.deletion.DeletionViewModel
 import dev.risecircle.shell.feature.profile.deletion.PushStateCleaner
 import dev.risecircle.shell.feature.profile.deletion.createDeletionApi
@@ -233,5 +237,110 @@ class DeletionViewModelTest {
         assertEquals("/v1/me/deletion", server.takeRequest(1, TimeUnit.SECONDS)?.path)
         assertNull(server.takeRequest(200, TimeUnit.MILLISECONDS))
         assertEquals(1, cleanCount)
+    }
+
+    private suspend fun readyToDelete(): DeletionViewModel {
+        val model = signedInModel()
+        reply("""{"can_delete":true,"owned_circles":[]}""")
+        model.loadImpact()
+        model.ui.first { !it.loadingImpact }
+        assertEquals("/v1/me/deletion-impact", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+        model.updatePassword("synthetic-password")
+        model.updateConfirmed(true)
+        return model
+    }
+
+    @Test
+    fun leavingConfirmationClearsBothInputsAndCannotSubmit() = runTest(dispatcher) {
+        val model = readyToDelete()
+        assertTrue(model.ui.value.confirmedIrreversible)
+        model.clearSecrets()
+        assertEquals("", model.ui.value.password)
+        assertFalse(model.ui.value.confirmedIrreversible)
+        model.submitDeletion()
+        assertFalse(model.ui.value.submitting)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun deniedRecheckDropsOldEligibilityAndCircleNames() = runTest(dispatcher) {
+        val model = readyToDelete()
+        reply("""{"can_delete":false,"owned_circles":[{"circle_id":"x","name":"Old group","member_count":1}]}""")
+        model.loadImpact()
+        assertNull(model.ui.value.impact)
+        val blocked = model.ui.first { !it.loadingImpact }
+        assertEquals("Old group", blocked.impact?.ownedCircles?.single()?.name)
+        assertEquals("", blocked.password)
+        assertFalse(blocked.confirmedIrreversible)
+
+        reply("{}", 403)
+        model.loadImpact()
+        assertNull(model.ui.value.impact)
+        val denied = model.ui.first { !it.loadingImpact }
+        assertNull(denied.impact)
+        assertTrue(denied.error != null)
+        model.updatePassword("late input")
+        model.updateConfirmed(true)
+        assertEquals("", model.ui.value.password)
+        assertFalse(model.ui.value.confirmedIrreversible)
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun ownershipConflictRefreshesBlockersWithoutRepeatingDeletion() = runTest(dispatcher) {
+        val model = readyToDelete()
+        reply("{}", 409)
+        reply("""{"can_delete":false,"owned_circles":[{"circle_id":"b","name":"New group","member_count":2}]}""")
+        model.submitDeletion()
+        model.updatePassword("late input")
+        model.updateConfirmed(true)
+        assertEquals("", model.ui.value.password)
+        assertFalse(model.ui.value.confirmedIrreversible)
+        val blocked = model.ui.first { !it.submitting && !it.loadingImpact && it.impact != null }
+        assertEquals("New group", blocked.impact?.ownedCircles?.single()?.name)
+        assertNull(blocked.receipt)
+        assertEquals("POST", server.takeRequest(1, TimeUnit.SECONDS)?.method)
+        val refresh = server.takeRequest(1, TimeUnit.SECONDS)
+        assertEquals("GET", refresh?.method)
+        assertEquals("/v1/me/deletion-impact", refresh?.path)
+        assertEquals(4, server.requestCount)
+        assertEquals(0, cleanCount)
+    }
+
+    @Test
+    fun statusForAnotherRequestCannotReplaceTheOriginalReceipt() = runTest(dispatcher) {
+        val model = readyToDelete()
+        reply("""{"request_id":"one","receipt_token":"synthetic","status":"pending","expires_at":"$time"}""", 202)
+        model.submitDeletion()
+        val accepted = model.ui.first { !it.submitting }
+        assertNull(accepted.impact)
+        assertFalse(accepted.confirmedIrreversible)
+        assertEquals("pending", accepted.receipt?.status)
+        reply("""{"request_id":"other","status":"completed","completed_at":"$time","expires_at":"$time"}""")
+        model.checkStatus()
+        model.checkStatus()
+        val checked = model.ui.first { !it.checkingStatus }
+        assertEquals(accepted.receipt, checked.receipt)
+        assertTrue(checked.error != null)
+        assertNull(checked.notice)
+        assertEquals(4, server.requestCount)
+        assertEquals(1, cleanCount)
+    }
+
+    @Test
+    fun signOutAndReceiptCanArriveInEitherOrderWithoutReopeningAccount() = runTest(dispatcher) {
+        signedInModel()
+        val owner = sessions.state.value as SessionState.Authenticated
+        val signedOut = SessionState.SignedOut()
+        val sending = DeletionUiState(submitting = true)
+        val accepted = DeletionUiState(receipt = DeletionReceiptDto("request", "sample", "pending", expiresAt = time))
+        assertEquals(DeletionPage.Account, deletionPage(owner, owner, sending))
+        assertEquals(DeletionPage.Waiting, deletionPage(signedOut, owner, sending))
+        assertEquals(DeletionPage.Waiting, deletionPage(owner, owner, accepted))
+        assertEquals(DeletionPage.Receipt, deletionPage(signedOut, owner, accepted))
+        assertEquals(DeletionPage.Receipt, deletionPage(signedOut, null, accepted))
+        assertEquals(DeletionPage.Exit, deletionPage(signedOut, null, DeletionUiState()))
+        assertEquals(DeletionPage.Exit, deletionPage(owner.copy(sessionId = "new"), owner, accepted))
+        assertEquals(DeletionPage.Exit, deletionPage(owner.copy(profile = owner.profile.copy(id = "other")), owner, sending))
     }
 }

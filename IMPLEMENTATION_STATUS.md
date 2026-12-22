@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## 2026-12-23 | Track D Phase 4 | Automated checks PASS and synthetic screenshots reviewed
+
+Base `a59f3c7`. The owner confirmed the Phase 3 commit and push. Phase 4 covers account deletion, protected receipt display, shared status announcements, readability and an optional synthetic emulator capture workflow. The [Phase 4 record](quality/evidence/TrackD-Phase4.txt) maps the 20 deferred UI reviews and adds five JVM and seven device tests. Owner debug compilation and all 99 JVM tests passed. The keyboard compile fix passed on device. The connected run recorded 66 passes, two expected skips and one sign-in heading layout failure. After the shared heading width fix, the focused emulator test passed all 24 heading layouts. Initial regression passed in 8m 9s. After both visual fixes the owner reran all three tasks successfully in 8m 45s. XML confirms 99 JVM and 67 emulator passes, two expected FoundationTest skips and zero failures. All 12 Phase 4 additions passed. Reviewed 24 synthetic captures and updated empty circle rosters and ranking selection. Reviewed all 24 new captures and confirmed both fixes. TalkBack, keyboard, system font scaling and live account checks remain pending. [E1](quality/evidence/TRACK_D_INTEGRATION_GAPS.md) retains the memory-only receipt limitation.
+
+No backend, public contract, permission, dependency, migration, decision, signing or deployment changes. Final integration follows verification and the separate owner commit and push. H2, H5, H6 and external gates remain open.
+
 ## 2026-12-22 | Track D Phase 3 | PARTIAL · automated Android checks PASS
 
 The owner confirmed the Phase 2 commit and push. Local base `842ae4b`. Android changes cover challenges and archive, written appeals, proof intake and one-time playback, rankings, rosters and rituals under D14–D20. [Phase 3 evidence](quality/evidence/TrackD-Phase3.txt) records 13 new JVM and 7 new device tests. Owner compile and JVM checks passed. XML confirms 94 passes including all 13 new JVM tests. The awake rerun supersedes the sleeping-device failures. XML confirms 60 passes including all seven new device tests, two expected live skips and zero failures. Manual accessibility and live journeys remain pending.
@@ -37,7 +43,7 @@ Screenshots, visual approval, TalkBack and physical-device review remain pending
 | 1 | Auth, Circles, Inbox, push preferences and Chat | [Owner-reported automated PASS](quality/evidence/TrackD-Phase1.txt) at d67c8ea. Device counts and manual review remain open. |
 | 2 | Today, goals, consent, partners, wellbeing, support and recovery | [PASS for owner-run automated checks](quality/evidence/TrackD-Phase2.txt). Manual accessibility, screenshots and live journeys pending. |
 | 3 | Challenges, proof, disputes, rankings and rituals | [PARTIAL](quality/evidence/TrackD-Phase3.txt) · JVM 94/94 passed. Emulator 60 passed, two live skips. Proof attachment blocked by the current API. |
-| 4 | Deletion and final accessibility, screenshot and emulator review | Not started |
+| 4 | Deletion and accessibility | [Automated PASS](quality/evidence/TrackD-Phase4.txt). 99 JVM and 67 emulator passes, two expected skips. 24 fresh captures reviewed. Manual accessibility and live checks open. |
 
 ## 2026-12-21 | Backend 5-suite live batch (`test_streaks_live`, `test_usage_live`, `test_support_live`, `test_interventions_live`, `test_timeout_queue_live`)
 

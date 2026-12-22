@@ -1,7 +1,12 @@
 package dev.risecircle.shell.feature.rankings
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import dev.risecircle.shell.core.ui.RiseSpace
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,8 +65,19 @@ internal fun RankingsScreen(
         item {
             SectionTitle("${state.selectedFormat.label} standings")
             CompetitionFormat.entries.forEach { format ->
-                QuietAction(format.label + if (format == state.selectedFormat) " · selected" else "",
-                    format != state.selectedFormat) { onSelectFormat(format) }
+                if (format == state.selectedFormat) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { selected = true },
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Text(format.label + " · selected", Modifier.padding(RiseSpace.inset),
+                            style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    QuietAction(format.label) { onSelectFormat(format) }
+                }
             }
             QuietAction(if (history) "Hide weeks" else "Change week") { history = !history }
             if (history) QuietAction("Current week") { history = false; onSelectWeek("") }

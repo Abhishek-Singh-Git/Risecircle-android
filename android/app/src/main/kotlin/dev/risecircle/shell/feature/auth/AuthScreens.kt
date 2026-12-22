@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -59,7 +58,10 @@ import dev.risecircle.shell.core.ui.CircleMark
 import dev.risecircle.shell.core.ui.MagneticButton
 import dev.risecircle.shell.core.ui.PageLink
 import dev.risecircle.shell.core.ui.PageStatus
+import dev.risecircle.shell.core.ui.LANDSCAPE_TEXT_FRACTION
 import dev.risecircle.shell.core.ui.PageTitle
+import dev.risecircle.shell.core.ui.landscapeBody
+import dev.risecircle.shell.core.ui.landscapeShade
 import dev.risecircle.shell.core.ui.RiseSpace
 import dev.risecircle.shell.core.ui.SectionTitle
 
@@ -106,12 +108,14 @@ private fun AuthPage(
         ) {
             AuthMark(openLab)
             if (welcome && LocalDensity.current.fontScale <= 1.2f) {
-                Box(Modifier.fillMaxWidth().height(104.dp).clip(MaterialTheme.shapes.large)
+                Box(Modifier.fillMaxWidth().heightIn(min = 104.dp).clip(MaterialTheme.shapes.large)
                     .background(Color(0xFF224936))) {
                     Image(painterResource(R.drawable.rise_circle), null, Modifier.matchParentSize(),
                         alignment = Alignment.BottomEnd, contentScale = ContentScale.FillHeight)
-                    Text("Better\ntogether", Modifier.align(Alignment.CenterStart).padding(start = 20.dp),
-                        style = MaterialTheme.typography.headlineSmall, color = Color(0xFFFFF9EF))
+                    Box(Modifier.matchParentSize().background(landscapeShade()))
+                    Text("Better\ntogether", Modifier.align(Alignment.CenterStart)
+                        .fillMaxWidth(LANDSCAPE_TEXT_FRACTION).padding(start = 20.dp, top = 8.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.headlineSmall, color = landscapeBody)
                 }
             }
             PageTitle(title, subtitle)
@@ -516,6 +520,8 @@ fun ProfileScreen(
                 Text("Sign out all devices")
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text("Review what will be removed before you decide. Opening this page won’t delete anything.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(
                 onClick = onOpenDeleteAccount,
                 enabled = !busy,

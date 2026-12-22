@@ -37,7 +37,8 @@ import java.time.format.FormatStyle
 @Composable
 internal fun PageTitle(title: String, detail: String? = null, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(RiseSpace.unit)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        // Keep the measured title and its accessibility paragraph at the same available width.
+        Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -53,7 +54,7 @@ internal fun SectionTitle(label: String) {
 internal fun PageStatus(message: String, failure: Boolean = false, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier.fillMaxWidth().semantics {
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
             if (failure) error(message)
         },

@@ -1,0 +1,171 @@
+Track D / Phase 4 / Account deletion and accessibility review
+2026-12-23 | Base a59f3c7 | AUTOMATED PASS | SYNTHETIC CAPTURES REVIEWED
+
+Scope
+The owner confirmed the Phase 3 commit. Android UI and Android tests only, plus an optional
+local capture helper and records. D21 governs the deletion wording. D01–D22 are unchanged.
+No new dependency, manifest permission, service, endpoint, wire model, migration or server change.
+Hosted checks remain deferred. No real account was deleted. No deployment or production work.
+
+Local review
+- Kotlin 2.3.20 PSI parsed 170 files with zero syntax errors. Inspected 399 imports in nine
+  changed Kotlin files against source, cached APIs and existing compiled examples. All prior
+  deletion test tags retained. No previous test or assertion removed.
+- git diff --check and a separate whitespace scan of added files found no issues.
+- PowerShell parser found zero syntax errors in scripts/track-d-review.ps1. Its output folder
+  is ignored. No Gradle, emulator, ADB, screenshot export or Docker execution by the assistant.
+- Source inventory only, 99 JVM methods and 69 instrumented methods including the two live
+  FoundationTest methods. Added five JVM and seven instrumented methods. See final owner results below.
+- Static brand checks on paper show supporting text at 5.35:1 light and 9.95:1 dark.
+  Error text on paper measures 5.80:1 and 10.65:1. Actual screen review is still required.
+
+Owner results, 2026-12-23
+- Debug compilation and JVM suite passed in 4m 55s. At 00:07:48 IST all 19 JVM XML reports
+  matched the 99 source methods, with 99 passes, zero skips, failures or errors. All ten
+  DeletionViewModelTest methods passed, including the five new cases.
+- Connected attempt failed in 1m 40s at :app:compileDebugAndroidTestKotlin. No device tests ran.
+  The 62-case XML dated 2026-12-22 23:02:46 IST belongs to Phase 3.
+- Corrected TrackDPhaseFourUiTest.keyboardDoneNeverDeletesAndCheckboxHasOneAccessibleAction.
+  performTextInput returns Unit. Invoke performImeAction separately on the same field.
+  A source scan found no other chained text input or IME calls. Assertions are unchanged.
+- Owner rerun on Pixel_6_API_37 compiled both APKs and ran in 6m 31s. XML at 00:54:58 IST
+  confirms 69 cases, 66 passed, two expected FoundationTest skips, one failure. The keyboard
+  test passed. TrackDVisualReviewTest failed on SignIn, light, 100%. The original combined
+  assertion could not distinguish an absent layout from overflow.
+- PageTitle now gives the heading the full available width so text and the accessibility
+  paragraph use the same bounds. Kept both layout and overflow assertions, with separate
+  diagnostics including measured sizes.
+- Focused owner rerun passed in 3m 23s on Pixel_6_API_37. Connected XML at 01:06:54 IST
+  confirms TrackDVisualReviewTest.headingsFitBothThemesAndFontSizes passed, 1/1, zero skips
+  and failures. This covers 24 synthetic heading layouts. No screenshots were exported by
+  that command.
+- Final owner regression on 2026-12-23 passed in 8m 9s after the shared heading fix.
+  JVM XML at 01:19:11 IST confirms 99/99 passed. Pixel_6_API_37 connected XML at 01:26:08 IST
+  confirms 69 unique cases matching source despite the 71/69 console counter. 67 passed,
+  zero failed or errored and only the two FoundationTest live cases below skipped.
+  All five new JVM and seven new device tests passed. This supersedes earlier failures.
+  Screenshot export, manual accessibility review and live journeys remain pending.
+
+Owner verification from the repository root
+Use JDK 17 and an awake, unlocked Pixel_6_API_37 test AVD. Keep it awake during the run.
+.\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest
+Check current XML timestamps and unique class/method pairs in
+android/app/build/test-results/testDebugUnitTest/ and android/app/build/outputs/androidTest-results/connected/.
+Only foundationRedisOutage and emulatorToAsgiPostgresAndWorkerPath may skip without live arguments.
+Record skips separately. Older Phase 3 reports and the console progress counter do not establish totals.
+Direct tasks cover this phase. The aggregate verification inventory and lint remain unaudited here.
+
+Optional review capture after both tasks succeed
+.\scripts\track-d-review.ps1
+Use only the dedicated test emulator with synthetic accounts. The helper checks the AVD name,
+reinstalls the two local debug APKs with -r -t and runs only TrackDVisualReviewTest with export on.
+It leaves the debug APKs installed and a synthetic archive in the app cache. It copies a dated ZIP
+to android/build/track-d-review/ and checks the expected 24 names and nonempty sizes.
+Frames are Compose roots from the emulator with synthetic data, not a live authenticated app session.
+Sign in, Today, Morning Club, Rankings, ownership blocker and token-free receipt each appear in
+light and dark at 100% and 200% with reduced motion and the brand palette. No proof, private token,
+IME, real session or full navigation is captured. Keep these local and inspect before sharing.
+Review every frame for clipped type, unclear grouping, missing actions, contrast or obstructed scroll.
+Record the page, mode, scale, observed problem and retest. Reviewed all 24 frames in synthetic-20261223-012856-916.zip.
+Heading text wrapped without obvious clipping. Some frames include focus outlines.
+The Circle fixture showed a Members heading immediately before Report circle.
+CirclesScreens.kt now explains an empty visible roster without disclosing hidden identities.
+The selected ranking appeared disabled in both themes. RankingsScreen.kt now uses a tonal
+surface and selected semantics. TrackDVisualReviewTest checks both states after capture.
+Owner regression after visual fixes passed in 8m 45s on 2026-12-23. XML at 01:35:28 IST
+shows 99 JVM passes. Connected XML at 01:41:47 IST shows 67 passes, two expected live skips
+and zero failures. Reviewed all 24 frames in synthetic-20261223-014300-213.zip. The selected
+ranking is readable and the empty roster is explained in both themes and both font sizes.
+Some frames include focus outlines. Captures only cover initial viewports. Manual TalkBack and live data review remain open.
+
+Manual walkthrough · PENDING
+Use disposable test data only. Record current emulator settings and restore them after review.
+1. Use Settings > Accessibility > Display size and text. Check default and maximum font size.
+   Test portrait and landscape with the keyboard open, plus compact and wide layouts. In Display,
+   switch dark theme on and off. Check the system-tinted palette separately from the brand fixtures.
+2. In Accessibility enable Remove animations. Test without motion, then repeat normal motion.
+   Check focus survives scroll and rotation, loading has a label, no animation is essential,
+   cancellation is available and no denial leaves old private content onscreen.
+3. Enable TalkBack if available. Swipe both directions and navigate by headings. Check unique tab
+   labels and selected state, meaningful action names, no decorative image stops, polite status
+   changes and no spoken secrets in notices. Turn TalkBack off for Tab, Shift+Tab, Enter, Space and
+   Back. Check visible focus, 48 dp controls and accessible alternatives to hold/swipe gestures.
+4. Follow sign-in and recovery, Today and goals, Circles and chat, inbox and preferences, consent,
+   voluntary support, private wellbeing, recovery, challenges and archive, appeals, rankings,
+   rituals, Profile and Delete account. Test offline, retry, empty and access-loss states per route.
+   Record unavailable routes as blocked. Never transmit real proof, messages, credentials or codes.
+5. On deletion confirm that IME Done never submits. Review both blockers and an empty blocker list.
+   On return from Manage, confirm eligibility refresh, cleared password and unchecked confirmation.
+   In a separately approved disposable-account drill only, verify one POST, interrupted network,
+   pending then completed receipt, rotation and Back to sign in. Check private window protection.
+   Do not capture secrets. The receipt exists only in memory. Process death may lose status access.
+
+Deferred evidence audit · all 20 original Sxx.txt records remain authoritative for earlier results
+S20  Two users join, approve, transfer and leave. Check denied deep links and TalkBack action labels.
+S21  Repeat at capacity as leader, member and outsider. Confirm role actions disappear on access loss.
+S24  Background and reconnect. Verify REST repairs a gap without duplicating events.
+S25  Two emulators and a pending send across process loss. Check draft recovery and one delivery.
+S26  Test private notification navigation with the approved hint fixture and real REST/socket repair.
+     Live FCM is outside this phase.
+S29  Check Today lint, duplicate taps, offline restart, reconnect and stale log review.
+S31  Interrupt before local midnight and verify original day, owner and pending identity on recovery.
+S33  Check consent lint, scope preview, TalkBack and withdrawal retry after restart.
+S34  Verify availability, rotation and the no-partner case on the server day.
+S35  Repeat grant, revoke, restart, responsiveness and no-egress review. Prior B1 covered only part.
+S41  Verify voluntary support for each persona and background return. No real enforcement.
+S42  Verify breathing and focus state after restart, large type and TalkBack. Prior B1 covered relaunch.
+S43  Verify revoked access disappears from both sides. Release checks and P1/P2 remain separate.
+S45  Verify selected participant, rotation and deadline crossing. Prior B1 smoke alone is insufficient.
+S50  Test picker cancellation, interruption, rotation and player/cache disposal. Never capture proof.
+S54  Restore a written appeal after interruption without proof. Check known-case navigation.
+S55  Exercise evidence to dispute when a validated asset ID exists. H6 and provider gates remain.
+S61  Check provisional movement in words, unavailable usage, cap explanation, teams and rituals.
+S65  Check the five deletion walkthrough items above, keyboard, 200% and TalkBack. Physical review deferred.
+S66  With disposable accounts inspect local Room data, vault, jobs, notifications and caches after
+     switch and erasure without exporting data. Physical-device tombstone checks remain deferred.
+
+File inventory
+- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/AppGraph.kt
+  Preserve the in-flight receipt through sign-out. Reject a different session, protect sensitive
+  windows, clear inputs on pause and recheck ownership after circle management.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RiseComponents.kt
+  Keep a readable tint under illustrated text in both layout directions.
+- android/app/src/main/kotlin/dev/risecircle/shell/core/ui/RisePage.kt
+  Group each shared live status and its text into one accessibility node.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/auth/AuthScreens.kt
+  Let the welcome art grow around type and clarify the non-destructive profile entry.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/profile/deletion/DeletionScreen.kt
+  Group consequences, blockers, confirmation, errors and receipt states. Keep the token out of
+  live announcements. Use labelled, scrollable actions and a single accessible checkbox.
+- android/app/src/main/kotlin/dev/risecircle/shell/feature/profile/deletion/DeletionViewModel.kt
+  Invalidate old eligibility, clear both inputs, gate ambiguous retries and match receipt request IDs.
+- android/app/src/test/kotlin/dev/risecircle/shell/DeletionViewModelTest.kt
+  Exercise input clearing, denial, 409 refresh, mismatched receipt and session ordering.
+- android/app/src/androidTest/kotlin/dev/risecircle/shell/TrackDPhaseFourUiTest.kt
+  Exercise accessible recovery, long names, password/IME and checkbox behavior, receipt states and contrast.
+- android/app/src/androidTest/kotlin/dev/risecircle/shell/TrackDVisualReviewTest.kt
+  Verify 24 heading layouts and optionally capture synthetic fixtures.
+- scripts/track-d-review.ps1
+  Export the test-only emulator review ZIP. No changes to system settings.
+- IMPLEMENTATION_STATUS.md, quality/evidence/TRACK_D_INTEGRATION_GAPS.md and this record
+  Track Phase 4, E1, the manual review and owner verification.
+
+Owner-only Git commands after green verification, evidence reconciliation and review of the staged list
+git status --short
+$main = "android/app/src/main/kotlin/dev/risecircle/shell"
+$device = "android/app/src/androidTest/kotlin/dev/risecircle/shell"
+git add -- "$main/core/navigation/AppGraph.kt" "$main/core/ui/RiseComponents.kt" "$main/core/ui/RisePage.kt"
+git add -- "$main/feature/circles/CirclesScreens.kt" "$main/feature/rankings/RankingsScreen.kt"
+git add -- "$main/feature/auth/AuthScreens.kt" "$main/feature/profile/deletion/DeletionScreen.kt" "$main/feature/profile/deletion/DeletionViewModel.kt"
+git add -- android/app/src/test/kotlin/dev/risecircle/shell/DeletionViewModelTest.kt "$device/TrackDPhaseFourUiTest.kt" "$device/TrackDVisualReviewTest.kt"
+git add -- scripts/track-d-review.ps1 quality/evidence/TrackD-Phase4.txt quality/evidence/TRACK_D_INTEGRATION_GAPS.md IMPLEMENTATION_STATUS.md
+git diff --cached --check
+git diff --cached --stat
+git commit -m "feat(track-d): Phase 4 - deletion journey, accessibility and visual review"
+git push origin main
+
+Rollback
+Revert only this isolated Phase 4 commit. No migration or data rollback. Reverting a client
+cannot cancel an accepted erasure. Final integration follows owner verification and separate commit.
+H2, H5 and H6 server gaps and all external gates remain outside this Android phase.

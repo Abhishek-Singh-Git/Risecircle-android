@@ -33,7 +33,8 @@ class DeletionViewModel @Inject constructor(
     fun loadImpact() {
         val current = _ui.value
         if (current.loadingImpact || current.submitting || current.receipt != null) return
-        _ui.update { it.copy(loadingImpact = true, error = null) }
+        // A prior eligibility result must never enable submission during or after a failed refresh.
+        _ui.value = DeletionUiState(loadingImpact = true)
         viewModelScope.launch {
             when (val res = repository.fetchImpact()) {
                 is Outcome.Received -> _ui.update {
@@ -62,15 +63,22 @@ class DeletionViewModel @Inject constructor(
     }
 
     fun updatePassword(value: String) {
-        _ui.update { it.copy(password = value, error = null) }
+        if (canEdit()) _ui.update { it.copy(password = value, error = null) }
     }
 
     fun updateConfirmed(checked: Boolean) {
-        _ui.update { it.copy(confirmedIrreversible = checked, error = null) }
+        if (canEdit()) _ui.update { it.copy(confirmedIrreversible = checked, error = null) }
+    }
+
+    private fun canEdit(): Boolean {
+        val state = _ui.value
+        val impact = state.impact ?: return false
+        return !state.submitting && !state.loadingImpact && state.receipt == null &&
+            impact.canDelete && impact.ownedCircles.isEmpty()
     }
 
     fun clearSecrets() {
-        _ui.update { it.copy(password = "") }
+        _ui.update { it.copy(password = "", confirmedIrreversible = false) }
     }
 
     fun submitDeletion() {
@@ -95,28 +103,21 @@ class DeletionViewModel @Inject constructor(
         }
 
         val passwordSnapshot = current.password
-        _ui.update { it.copy(submitting = true, password = "", error = null, notice = null) }
+        _ui.update { it.copy(submitting = true, password = "", confirmedIrreversible = false, error = null, notice = null) }
         viewModelScope.launch {
             when (val res = repository.submitDeletion(passwordSnapshot)) {
-                is Outcome.Received -> _ui.update {
-                    it.copy(
-                        submitting = false,
-                        password = "",
+                is Outcome.Received -> {
+                    _ui.value = DeletionUiState(
                         receipt = res.value,
-                        notice = "Deletion accepted. Your session and local device data have been cleared.",
-                        error = null
+                        notice = "Request accepted. You’re signed out."
                     )
                 }
                 is Outcome.Denied -> {
                     if (res.status == 409) {
-                        _ui.update {
-                            it.copy(
-                                submitting = false,
-                                password = "",
-                                error = "You still lead active circles. Transfer ownership or disband them first."
-                            )
-                        }
+                        _ui.value = DeletionUiState()
                         loadImpact()
+                    } else if (res.status == 403 || res.status == 404) {
+                        _ui.value = DeletionUiState(error = "Access changed. Check your account again.")
                     } else if (res.status == 401) {
                         _ui.update {
                             it.copy(
@@ -142,11 +143,9 @@ class DeletionViewModel @Inject constructor(
                         error = "Offline or server unavailable. Your account was NOT deleted. Reconnect and try again."
                     )
                 }
-                Outcome.Unknown -> _ui.update {
-                    it.copy(
-                        submitting = false,
-                        password = "",
-                        error = "Connection lost before confirmation. Deletion status is unknown; verify before retrying."
+                Outcome.Unknown -> {
+                    _ui.value = DeletionUiState(
+                        error = "Connection lost. Deletion status is unknown. Check your account before retrying."
                     )
                 }
             }
@@ -156,18 +155,22 @@ class DeletionViewModel @Inject constructor(
     fun checkStatus() {
         val current = _ui.value
         val existing = current.receipt ?: return
-        val token = existing.receiptToken ?: return
+        val token = existing.receiptToken?.takeIf { it.isNotBlank() } ?: return
         if (current.checkingStatus) return
-        _ui.update { it.copy(checkingStatus = true, error = null) }
+        _ui.update { it.copy(checkingStatus = true, error = null, notice = null) }
         viewModelScope.launch {
             when (val res = repository.checkErasureStatus(token)) {
                 is Outcome.Received -> _ui.update {
-                    it.copy(
-                        checkingStatus = false,
-                        receipt = res.value.copy(receiptToken = token),
-                        notice = "Erasure status updated: ${res.value.status}.",
-                        error = null
-                    )
+                    if (res.value.requestId != existing.requestId) {
+                        it.copy(checkingStatus = false, error = "Couldn’t verify the update for this receipt.")
+                    } else {
+                        it.copy(
+                            checkingStatus = false,
+                            receipt = res.value.copy(receiptToken = token),
+                            notice = "Status checked.",
+                            error = null
+                        )
+                    }
                 }
                 is Outcome.Denied -> _ui.update {
                     it.copy(

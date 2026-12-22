@@ -11,33 +11,39 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
 import dev.risecircle.shell.core.ui.CircleMark
+import dev.risecircle.shell.core.ui.PageStatus
+import dev.risecircle.shell.core.ui.PageTitle
+import dev.risecircle.shell.core.ui.QuietText
+import dev.risecircle.shell.core.ui.RiseSpace
+import dev.risecircle.shell.core.ui.SectionTitle
+import dev.risecircle.shell.core.ui.localTimestamp
 
 @Composable
 fun DeletionScreen(
@@ -51,249 +57,175 @@ fun DeletionScreen(
     onDoneAfterAccepted: () -> Unit,
     onBack: () -> Unit
 ) {
+    val scroll = rememberScrollState()
+    val receipt = state.receipt
+    val impact = state.impact
+    val busy = when {
+        state.submitting -> "Sending your request…"
+        state.checkingStatus -> "Checking erasure status…"
+        state.loadingImpact -> "Checking your account and circle ownership…"
+        else -> null
+    }
+    // A change of step or an error must be visible even after submitting below the fold.
+    LaunchedEffect(receipt != null, busy, state.error) {
+        if (receipt != null || busy != null || state.error != null) scroll.scrollTo(0)
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+                .verticalScroll(scroll).padding(RiseSpace.margin),
+            verticalArrangement = Arrangement.spacedBy(RiseSpace.inset)
         ) {
             CircleMark()
-            Text(
-                text = "Delete account",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = "Deleting your account revokes all sessions and push tokens immediately, removes your profile and private data, and cannot be undone.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            PageTitle(if (receipt == null) "Delete account" else "Deletion receipt")
+            if (busy != null) PageStatus(busy, modifier = Modifier.testTag("deletion_busy"))
+            state.error?.let { PageStatus(it, failure = true, modifier = Modifier.testTag("deletion_error")) }
+            state.notice?.let { PageStatus(it, modifier = Modifier.testTag("deletion_notice")) }
 
-            if (state.loadingImpact || state.submitting || state.checkingStatus) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().testTag("deletion_busy"))
-            }
-
-            state.notice?.let { message ->
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
-                ) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(16.dp).testTag("deletion_notice")
-                    )
+            when {
+                receipt != null -> ReceiptDetails(receipt, state.checkingStatus, onCheckStatus, onDoneAfterAccepted)
+                state.submitting -> QuietText("Keep this screen open for your one-time receipt.")
+                state.loadingImpact -> SecondaryAction("Back", onBack)
+                impact == null -> {
+                    if (state.error == null) QuietText("Check what will change before you decide.")
+                    SecondaryAction("Retry loading impact", onRetryImpact, Modifier.testTag("deletion_retry_impact"))
+                    SecondaryAction("Back", onBack)
                 }
-            }
-
-            state.error?.let { err ->
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        error(err)
-                    }
-                ) {
-                    Text(
-                        text = err,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(16.dp).testTag("deletion_error")
-                    )
+                !impact.canDelete || impact.ownedCircles.isNotEmpty() -> {
+                    OwnershipBlockers(impact, onOpenCircle, onRetryImpact)
+                    SecondaryAction("Back", onBack)
                 }
-            }
-
-            val receipt = state.receipt
-            if (receipt != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "Status: ${receipt.status}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.testTag("deletion_status")
-                )
-                receipt.receiptToken?.let { token ->
-                    Text(
-                        text = "Save this receipt token now. It is shown only once:",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = token,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.testTag("deletion_receipt_token")
-                    )
+                else -> {
+                    DeletionForm(state, onPassword, onConfirmToggle, onSubmitDeletion)
+                    SecondaryAction("Cancel", onBack)
                 }
-                Text(
-                    text = "Receipt expires at: ${receipt.expiresAt}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedButton(
-                    onClick = onCheckStatus,
-                    enabled = !state.checkingStatus && receipt.receiptToken != null,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("deletion_check_status")
-                ) {
-                    Text("Check erasure status")
-                }
-                Button(
-                    onClick = onDoneAfterAccepted,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("deletion_done")
-                ) {
-                    Text("Back to sign in")
-                }
-                return@Column
-            }
-
-            val impact = state.impact
-            if (impact == null) {
-                if (!state.loadingImpact) {
-                    OutlinedButton(
-                        onClick = onRetryImpact,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("deletion_retry_impact")
-                    ) {
-                        Text("Retry loading impact")
-                    }
-                }
-                OutlinedButton(
-                    onClick = onBack,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text("Back")
-                }
-                return@Column
-            }
-
-            if (impact.ownedCircles.isNotEmpty() || !impact.canDelete) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "Transfer or disband these circles first",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { heading() }
-                )
-                impact.ownedCircles.forEach { circle ->
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "${circle.name} (${circle.memberCount} member${if (circle.memberCount == 1) "" else "s"})",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        OutlinedButton(
-                            onClick = { onOpenCircle(circle.circleId) },
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("blocker_circle_${circle.circleId}")
-                        ) {
-                            Text("Manage ${circle.name}")
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-                Button(
-                    onClick = onSubmitDeletion,
-                    enabled = false,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("deletion_submit")
-                ) {
-                    Text("Delete account")
-                }
-                OutlinedButton(
-                    onClick = onBack,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text("Back")
-                }
-                return@Column
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(
-                text = "What will be deleted",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = "• Credentials, active sessions, and push token bindings\n• Private goals, logs, messages, and pending media intents\n• Competition balances, rituals, and accountability contracts",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = onPassword,
-                label = { Text("Current password") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                modifier = Modifier.fillMaxWidth().testTag("deletion_password")
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .toggleable(
-                        value = state.confirmedIrreversible,
-                        role = Role.Checkbox,
-                        onValueChange = onConfirmToggle
-                    )
-                    .testTag("deletion_confirm_checkbox"),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(checked = state.confirmedIrreversible, onCheckedChange = null)
-                Text(
-                    text = "I understand account deletion is permanent and irreversible.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-
-            Button(
-                onClick = onSubmitDeletion,
-                enabled = !state.submitting && state.password.isNotEmpty() && state.confirmedIrreversible,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                ),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("deletion_submit")
-            ) {
-                Text("Permanently delete account")
-            }
-
-            OutlinedButton(
-                onClick = onBack,
-                enabled = !state.submitting,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Text("Cancel")
             }
         }
     }
+}
+
+@Composable
+private fun OwnershipBlockers(impact: DeletionImpactDto, open: (String) -> Unit, retry: () -> Unit) {
+    if (impact.ownedCircles.isEmpty()) {
+        SectionTitle("Deletion is unavailable")
+        QuietText("We couldn’t confirm that you can delete this account. Check again before continuing.")
+    } else {
+        SectionTitle("Transfer or disband these circles first")
+        QuietText("Choose a new owner to keep a circle going. Disbanding it ends the circle for everyone.")
+        for (circle in impact.ownedCircles) {
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(RiseSpace.gap)) {
+                val count = circle.memberCount
+                Text("$count " + if (count == 1) "member" else "members",
+                    style = MaterialTheme.typography.bodyMedium)
+                SecondaryAction("Manage ${circle.name}", { open(circle.circleId) },
+                    Modifier.testTag("blocker_circle_${circle.circleId}"))
+            }
+        }
+    }
+    SecondaryAction("Check again", retry, Modifier.testTag("deletion_retry_impact"))
+    DeleteAction(enabled = false, submit = {})
+}
+
+@Composable
+private fun DeletionForm(
+    state: DeletionUiState,
+    password: (String) -> Unit,
+    confirm: (Boolean) -> Unit,
+    submit: () -> Unit
+) {
+    val focus = LocalFocusManager.current
+    Text("This is permanent. Here’s what happens when your request is accepted.",
+        style = MaterialTheme.typography.bodyLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(RiseSpace.gap)) {
+        SectionTitle("Right away")
+        QuietText("You’ll be signed out on every device. Notifications stop and you lose access to your account.")
+        HorizontalDivider(Modifier.padding(vertical = RiseSpace.gap))
+        SectionTitle("What will be deleted")
+        QuietText("Your profile, private goals, logs, messages and media will be removed, along with your agreements, rituals and competition progress.")
+        QuietText("Removal can take up to 24 hours. You’ll get a private receipt to check progress.")
+    }
+    HorizontalDivider()
+    SectionTitle("Confirm your choice")
+    OutlinedTextField(
+        value = state.password, onValueChange = password,
+        label = { Text("Current password") }, singleLine = true,
+        shape = MaterialTheme.shapes.medium,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        modifier = Modifier.fillMaxWidth().testTag("deletion_password")
+    )
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = RiseSpace.target)
+            .toggleable(value = state.confirmedIrreversible, role = Role.Checkbox, onValueChange = confirm)
+            .testTag("deletion_confirm_checkbox"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RiseSpace.inset)
+    ) {
+        Checkbox(checked = state.confirmedIrreversible, onCheckedChange = null)
+        Text("I understand account deletion is permanent and irreversible.",
+            Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    }
+    DeleteAction(state.password.isNotEmpty() && state.confirmedIrreversible) {
+        focus.clearFocus()
+        submit()
+    }
+}
+
+@Composable
+private fun DeleteAction(enabled: Boolean, submit: () -> Unit) {
+    Button(
+        onClick = submit, enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError
+        ),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().heightIn(min = RiseSpace.target).testTag("deletion_submit")
+    ) { Text("Permanently delete account") }
+}
+
+@Composable
+private fun ReceiptDetails(
+    receipt: DeletionReceiptDto, checking: Boolean, check: () -> Unit, done: () -> Unit
+) {
+    val status = when (receipt.status) {
+        "pending" -> "Waiting for erasure"
+        "running" -> "Erasure in progress"
+        "completed" -> "Erasure complete"
+        else -> "Erasure status unavailable"
+    }
+    Text(status, Modifier.testTag("deletion_status").semantics {
+        heading()
+        liveRegion = LiveRegionMode.Polite
+    }, style = MaterialTheme.typography.headlineSmall)
+    if (receipt.status == "completed") {
+        receipt.completedAt?.let { QuietText("Completed · " + localTimestamp(it)) }
+    }
+    val token = receipt.receiptToken?.takeIf { it.isNotBlank() }
+    if (token != null) {
+        QuietText("Save this code privately before leaving. RiseCircle won’t show it again after you leave or the app closes.")
+        // The credential is deliberately outside the status live region.
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceVariant) {
+            Text(token, Modifier.padding(RiseSpace.inset).testTag("deletion_receipt_token"),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+    } else {
+        QuietText("No receipt code is available to check for updates.")
+    }
+    QuietText("Receipt expires · " + localTimestamp(receipt.expiresAt))
+    SecondaryAction("Check erasure status", check, Modifier.testTag("deletion_check_status"),
+        enabled = !checking && token != null)
+    Button(onClick = done, shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().heightIn(min = RiseSpace.target).testTag("deletion_done")
+    ) { Text("Back to sign in") }
+}
+
+@Composable
+private fun SecondaryAction(label: String, action: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    OutlinedButton(onClick = action, enabled = enabled, shape = MaterialTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth().heightIn(min = RiseSpace.target)
+    ) { Text(label) }
 }
