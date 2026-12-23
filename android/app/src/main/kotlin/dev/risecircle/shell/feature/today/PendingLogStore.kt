@@ -15,19 +15,26 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import dagger.Module
+import dagger.Provides
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
+import dev.risecircle.shell.core.session.SignOutCleanup
 import dev.risecircle.shell.core.storage.PrivateRecords
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -78,6 +85,10 @@ class PendingLogStore @Inject constructor(
         decode(raw).sortedBy { it.createdAtMs }
     }
 
+    // Signal each committed queue change, including the first snapshot after resume.
+    // Keep encrypted records and other accounts' contents outside the UI layer.
+    internal fun changes() = context.pendingLogsStore.data.map { Unit }.flowOn(io)
+
     suspend fun listForSession(sessionId: String): List<PendingLogEntry> =
         rows().filter { it.sessionId == sessionId }
 
@@ -116,10 +127,20 @@ internal enum class LogDisposition { CONFIRMED, REVIEW, RETRY }
 
 internal fun logDisposition(entry: PendingLogEntry, result: Outcome<ActivityLogViewDto>) = when (result) {
     is Outcome.Received -> if (result.value.clientUuid == entry.clientUuid &&
-        result.value.localDate == entry.localDate && result.value.goalId == entry.goalId
+        result.value.localDate == entry.localDate && result.value.goalId == entry.goalId &&
+        result.value.amount == entry.amount
     ) LogDisposition.CONFIRMED else LogDisposition.RETRY
     is Outcome.Denied -> if (result.status == 401) LogDisposition.RETRY else LogDisposition.REVIEW
     is Outcome.Unavailable, Outcome.Unknown -> LogDisposition.RETRY
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object ActivityCleanupModule {
+    @Provides
+    fun provideCleanup(logs: PendingLogStore): SignOutCleanup = SignOutCleanup { owner ->
+        logs.purgeOwner(owner)
+    }
 }
 
 @HiltWorker
@@ -146,6 +167,9 @@ class PendingLogSyncWorker @AssistedInject constructor(
         val today = sessions.withAuthenticatedCall { token -> api.getToday("Bearer $token") }
         if (today !is Outcome.Received || sessions.state.value != auth) return Result.retry()
         for (entry in entries) {
+            if (sessions.state.value != auth) return Result.retry()
+            // A foreground retry or discard may have settled this row while Today was loading.
+            if (entry !in store.ownedBy(auth)) continue
             if (entry.localDate != today.value.localDate) {
                 store.markStaleConflict(entry.clientUuid)
                 continue

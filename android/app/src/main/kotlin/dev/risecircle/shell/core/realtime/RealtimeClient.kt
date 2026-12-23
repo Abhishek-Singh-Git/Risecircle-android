@@ -6,13 +6,13 @@ import dev.risecircle.shell.core.network.appOrigin
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -78,9 +78,12 @@ class RealtimeClient @Inject constructor(
     private val closeEpoch = MutableStateFlow(0L)
     internal val accessLoss = closeEpoch.asStateFlow()
     private val repair = Mutex()
-    private val subscribedStreams = CopyOnWriteArraySet<String>()
+    // A fresh identity on rejoin prevents a late page from updating a new subscription.
+    private class Subscription { var cursor = 0L }
+    private val subscriptions = ConcurrentHashMap<String, Subscription>()
     private val hasSubscriptions = MutableStateFlow(false)
-    private val cursors = ConcurrentHashMap<String, Long>()
+    private val snapshotEpoch = MutableStateFlow(0L)
+    internal val snapshots = snapshotEpoch.asStateFlow()
     @Volatile private var activeSocket: WebSocket? = null
     private var runnerJob: Job? = null
     private var pongJob: Job? = null
@@ -124,31 +127,33 @@ class RealtimeClient @Inject constructor(
         disconnectSocket()
     }
 
-    internal fun isSubscribed(stream: String) = stream in subscribedStreams
+    internal fun isSubscribed(stream: String) = subscriptions.containsKey(stream)
 
     @Synchronized
     internal fun clearSession() {
         stopForeground()
-        subscribedStreams.clear()
+        subscriptions.clear()
         hasSubscriptions.value = false
-        cursors.clear()
     }
 
     suspend fun subscribe(stream: String) = withContext(dispatchers.io) {
-        subscribedStreams.add(stream)
-        hasSubscriptions.value = true
-        val cursor = cursors[stream] ?: 0L
-        backfillStream(stream, cursor)
-        activeSocket?.send("""{"type":"subscribe","streams":["$stream"]}""")
+        val subscription = synchronized(this@RealtimeClient) {
+            val current = subscriptions.getOrPut(stream) { Subscription() }
+            hasSubscriptions.value = true
+            activeSocket?.send("""{"type":"subscribe","streams":["$stream"]}""")
+            current
+        }
+        reconcile(stream, subscription)
     }
 
     suspend fun unsubscribe(stream: String) = withContext(dispatchers.io) {
-        subscribedStreams.remove(stream)
-        cursors.remove(stream)
-        hasSubscriptions.value = subscribedStreams.isNotEmpty()
-        val sent = activeSocket?.send("""{"type":"unsubscribe","streams":["$stream"]}""")
-        if (subscribedStreams.isEmpty()) activeSocket?.close(1000, "unsubscribed")
-        sent
+        synchronized(this@RealtimeClient) {
+            subscriptions.remove(stream)
+            hasSubscriptions.value = subscriptions.isNotEmpty()
+            val sent = activeSocket?.send("""{"type":"unsubscribe","streams":["$stream"]}""")
+            if (subscriptions.isEmpty()) activeSocket?.close(1000, "unsubscribed")
+            sent
+        }
     }
 
     private suspend fun openSocketAndWait(wsUrl: String, bearer: String): Boolean {
@@ -166,12 +171,13 @@ class RealtimeClient @Inject constructor(
                 opened = true
                 lastPongMs = System.currentTimeMillis()
                 _connectionState.value = RealtimeConnectionState.Connected
-                if (subscribedStreams.isNotEmpty()) {
-                    val listJson = subscribedStreams.joinToString(",") { "\"$it\"" }
+                val joined = subscriptions.toMap()
+                if (joined.isNotEmpty()) {
+                    val listJson = joined.keys.joinToString(",") { "\"$it\"" }
                     webSocket.send("""{"type":"subscribe","streams":[$listJson]}""")
                     scope.launch(owner) {
-                        subscribedStreams.toList().forEach { s ->
-                            backfillStream(s, cursors[s] ?: 0L)
+                        joined.forEach { (stream, subscription) ->
+                            reconcile(stream, subscription)
                         }
                     }
                 }
@@ -182,32 +188,21 @@ class RealtimeClient @Inject constructor(
                 if (!owner.isActive) return
                 val obj = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
                     ?: return
-                when (obj["type"]?.jsonPrimitive?.content) {
+                when ((obj["type"] as? JsonPrimitive)?.content) {
                     "pong" -> lastPongMs = System.currentTimeMillis()
                     "subscribed" -> {
-                        val stream = obj["stream"]?.jsonPrimitive?.content ?: return
-                        val head = obj["head_seq"]?.jsonPrimitive?.longOrNull ?: return
-                        val cursor = cursors[stream] ?: 0L
-                        if (isSubscribed(stream) && head > cursor) {
-                            scope.launch(owner) { backfillStream(stream, cursor) }
-                        }
+                        val stream = (obj["stream"] as? JsonPrimitive)?.content ?: return
+                        val head = (obj["head_seq"] as? JsonPrimitive)?.longOrNull ?: return
+                        val current = subscriptions[stream] ?: return
+                        scope.launch(owner) { reconcile(stream, current, head = head) }
                     }
                     "hint" -> {
-                        val stream = obj["stream"]?.jsonPrimitive?.content ?: return
-                        if (!isSubscribed(stream)) return
-                        val seq = obj["seq"]?.jsonPrimitive?.longOrNull ?: return
-                        val eventId = obj["event_id"]?.jsonPrimitive?.content ?: return
-                        val kind = obj["kind"]?.jsonPrimitive?.content ?: return
-                        val prev = cursors[stream] ?: 0L
-                        if (seq <= prev) return
-                        if (seq > prev + 1) {
-                            scope.launch(owner) { backfillStream(stream, prev) }
-                        } else if (seq > prev) {
-                            cursors[stream] = seq
-                        }
-                        if (!_hints.tryEmit(WsHintEvent(stream, seq, eventId, kind))) {
-                            _connectionState.value = RealtimeConnectionState.SnapshotRequired
-                        }
+                        val stream = (obj["stream"] as? JsonPrimitive)?.content ?: return
+                        val seq = (obj["seq"] as? JsonPrimitive)?.longOrNull ?: return
+                        val eventId = (obj["event_id"] as? JsonPrimitive)?.content ?: return
+                        val kind = (obj["kind"] as? JsonPrimitive)?.content ?: return
+                        val hint = WsHintEvent(stream, seq, eventId, kind)
+                        scope.launch(owner, start = CoroutineStart.UNDISPATCHED) { receiveHint(hint) }
                     }
                 }
             }
@@ -259,44 +254,100 @@ class RealtimeClient @Inject constructor(
         }
     }
 
+    @Synchronized
     private fun denySocket() {
-        subscribedStreams.clear()
+        subscriptions.clear()
         hasSubscriptions.value = false
-        cursors.clear()
+        activeSocket?.cancel()
         closeEpoch.update { it + 1 }
     }
 
-    // Feed only change identifiers to consumers. They reload from authorized REST projections.
-    private suspend fun backfillStream(stream: String, cursor: Long) = repair.withLock {
-        var next = maxOf(cursor, cursors[stream] ?: 0L)
-        // Bound a hot stream. Chat also reloads its authoritative projection on snapshot.
-        var pages = 0
-        while (stream in subscribedStreams) {
-            if (++pages > 10) {
-                _connectionState.value = RealtimeConnectionState.SnapshotRequired
-                break
-            }
+    private fun requireSnapshot() {
+        _connectionState.value = RealtimeConnectionState.SnapshotRequired
+        snapshotEpoch.update { it + 1 }
+    }
+
+    internal suspend fun receiveHint(hint: WsHintEvent) {
+        val current = subscriptions[hint.stream] ?: return
+        reconcile(hint.stream, current, hint)
+    }
+
+    // Serialize pushes and REST repairs. Never publish the gap-triggering hint speculatively.
+    private suspend fun reconcile(
+        stream: String,
+        current: Subscription,
+        hint: WsHintEvent? = null,
+        head: Long? = null
+    ): Unit = repair.withLock {
+        if (subscriptions[stream] !== current) return@withLock
+        val target = hint?.seq ?: head
+        if (target != null && target <= current.cursor) return@withLock
+        if (hint != null && hint.seq == current.cursor + 1) {
+            publish(current, hint)
+            return@withLock
+        }
+
+        repeat(10) {
+            val next = current.cursor
             val outcome = sessions.withAuthenticatedCall { token ->
                 syncApi.sync("Bearer $token", stream, next)
             }
-            if (outcome !is Outcome.Received || stream !in subscribedStreams) break
-            val page = outcome.value
-            if (page.stream != stream) break
-            if (page.snapshotRequired) {
-                cursors.merge(stream, page.nextCursor) { old, new -> maxOf(old, new) }
-                _connectionState.value = RealtimeConnectionState.SnapshotRequired
-                break
+            if (subscriptions[stream] !== current) return@withLock
+            if (outcome is Outcome.Denied && outcome.status in setOf(401, 403, 404)) {
+                synchronized(this@RealtimeClient) {
+                    if (subscriptions[stream] === current) denySocket()
+                }
+                return@withLock
             }
-            if (page.nextCursor <= next || page.nextCursor > page.headSeq) break
+            val page = (outcome as? Outcome.Received)?.value
+            if (page == null || page.stream != stream || page.nextCursor !in next..page.headSeq) {
+                requireSnapshot()
+                return@withLock
+            }
+            if (page.snapshotRequired) {
+                current.cursor = page.nextCursor
+                requireSnapshot()
+                return@withLock
+            }
+            if (page.nextCursor == next) {
+                if (page.headSeq > next || (target != null && target > next) || page.changes.isNotEmpty()) {
+                    requireSnapshot()
+                }
+                return@withLock
+            }
+            var previous = next
+            var skipped = false
             for (change in page.changes) {
-                if (change.seq > next && stream in subscribedStreams) {
-                    _hints.emit(WsHintEvent(stream, change.seq, change.eventId, change.kind))
+                if (change.seq <= previous || change.seq > page.nextCursor) {
+                    requireSnapshot()
+                    return@withLock
+                }
+                if (change.seq != previous + 1) skipped = true
+                previous = change.seq
+            }
+            // A filtered page can advance the cursor without carrying every change.
+            // Invalidate the projection instead of offering an incomplete sequence.
+            if (skipped || previous != page.nextCursor) {
+                requireSnapshot()
+            } else {
+                for (change in page.changes) {
+                    if (subscriptions[stream] !== current) return@withLock
+                    publish(current, WsHintEvent(stream, change.seq, change.eventId, change.kind))
                 }
             }
-            next = page.nextCursor
-            cursors.merge(stream, next) { old, new -> maxOf(old, new) }
-            if (next >= page.headSeq) break
+            current.cursor = page.nextCursor
+            if (current.cursor >= page.headSeq) {
+                if (target != null && current.cursor < target) requireSnapshot()
+                return@withLock
+            }
         }
+        requireSnapshot()
+    }
+
+    private fun publish(current: Subscription, hint: WsHintEvent) {
+        if (subscriptions[hint.stream] !== current) return
+        current.cursor = hint.seq
+        if (!_hints.tryEmit(hint)) requireSnapshot()
     }
 
     private fun disconnectSocket() {

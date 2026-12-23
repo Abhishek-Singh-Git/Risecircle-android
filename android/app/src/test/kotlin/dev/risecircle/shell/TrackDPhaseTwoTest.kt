@@ -16,6 +16,7 @@ import dev.risecircle.shell.feature.consent.WithdrawalResult
 import dev.risecircle.shell.feature.consent.createConsentApi
 import dev.risecircle.shell.feature.consent.drainWithdrawals
 import dev.risecircle.shell.feature.consent.expiryFor
+import dev.risecircle.shell.feature.consent.guardedWithdrawals
 import dev.risecircle.shell.feature.consent.sendOwnedWithdrawal
 import dev.risecircle.shell.feature.consent.supported
 import dev.risecircle.shell.feature.consent.withdrawalOwner
@@ -83,6 +84,13 @@ class TrackDPhaseTwoTest {
     @After fun stop() {
         Dispatchers.resetMain()
         f.server.shutdown()
+    }
+
+    @Test fun staleListCannotReenableGrantAfterWorkerClearsItsPendingRow() {
+        val before = setOf(grant.id)
+        assertEquals(before, guardedWithdrawals(before, emptySet(), listOf(grant)))
+        assertTrue(guardedWithdrawals(before, emptySet(), listOf(grant.copy(state = "revoked"))).isEmpty())
+        assertEquals(setOf("new"), guardedWithdrawals(emptySet(), setOf("new"), listOf(grant)))
     }
 
     @Test fun withdrawalOnlyClearsAnExactRevokedReceiptAndContinuesPastDenials() = runBlocking<Unit> {
@@ -162,7 +170,7 @@ class TrackDPhaseTwoTest {
         val receipt = ActivityLogViewDto("l", "goal", "i", "client", log.localDate, 2, 1, "t", "t", 2, false)
         assertEquals(LogDisposition.CONFIRMED, logDisposition(log, Outcome.Received(receipt)))
         for (other in listOf(receipt.copy(clientUuid = "other"), receipt.copy(localDate = "2026-12-23"),
-            receipt.copy(goalId = "wrong"))) {
+            receipt.copy(goalId = "wrong"), receipt.copy(amount = 3))) {
             assertEquals(LogDisposition.RETRY, logDisposition(log, Outcome.Received(other)))
         }
         for (code in listOf(403, 404, 409, 422)) {

@@ -22,36 +22,36 @@ Source: `01_PRD_NOTES.md`, Parts 1 and 4. RiseCircle is an Android app where peo
 
 **Excluded** are payments, ads, subscriptions, monetary stakes, other clients, public profiles or search, global rankings, direct messages, general chat attachments and read receipts. No helper defaults on, client-awarded points, retained proof, policy workarounds or premature telemetry. O1–O5 remain unselected, including voice notes. The fixed stack is in `ARCHITECTURE.md`.
 
-**Owner clarifications** preserve all core features. Keep distribution closed pending policy and device evidence. Appeals use only statements, decision history and timestamps. A 12-hour unanswered review is unreviewed, worth 5 when counted versus 10 verified. Count at most three wins daily. Lower use earns at most 30 per day. Unknown usage stays unknown. All other defaults, including which wins count, require explicit approval.
+**Owner clarifications** preserve all core features. Keep distribution closed pending policy and device evidence. Appeals use only statements, decision history and timestamps. A 12-hour unanswered review is unreviewed, worth 5 when counted versus 10 verified. Count at most three wins daily. Lower use earns at most 30 per day. Unknown usage stays unknown. Use the [approved D18 selection and usage rules](docs/decisions/D18.md) for counted wins and incomplete days.
 
 ## OBSERVED IN REPO
 
-S01–S08 PRESENT_WITH_RECORDED_EVIDENCE are documented in `IMPLEMENTATION_STATUS.md` and `quality/evidence/S01.txt` through `quality/evidence/S08.txt`. No product handlers appear in `backend/app/jobs/registry.py` or public operations in `contracts/openapi.json`. The register uses first-use IDs from `01_PRD_NOTES.md`. Each row refers to BLOCKED_BY_OPEN_DECISION at that step. `docs/decisions/` contains only `.gitkeep`. The technical receipt minimum in `backend/app/core/security/schema_v1.py` does not settle D21.
+As of 2026-12-23 all 22 D decisions have approved records under [docs/decisions](docs/decisions/). The register points to existing owner decisions. A decision does not prove implementation, operational readiness or release clearance. See [the ledger](IMPLEMENTATION_STATUS.md) for verification and [Track D gaps](quality/evidence/TRACK_D_INTEGRATION_GAPS.md) for the Android limits. The tracked REST contract now contains 99 operations.
 
 | ID | Topic | Status | Approval path | Dependent code and first use |
 | --- | --- | --- | --- | --- |
 | D01 | Audience and account entry | APPROVED | [docs/decisions/D01.md](docs/decisions/D01.md) | S10+ |
 | D02 | Membership | APPROVED | [docs/decisions/D02.md](docs/decisions/D02.md) | S18+ |
 | D03 | Time and edits | APPROVED | [docs/decisions/D03.md](docs/decisions/D03.md) | S15+ |
-| D04 | Personal growth | OPEN | None | None identified. First use S27 |
-| D05 | Notifications | AUTO_DRAFTED | [docs/decisions/D05.md](docs/decisions/D05.md) | S22+ (pending owner review) |
+| D04 | Personal growth | APPROVED | [docs/decisions/D04.md](docs/decisions/D04.md) | S27+ |
+| D05 | Notifications | APPROVED | [docs/decisions/D05.md](docs/decisions/D05.md) | S22+ |
 | D06 | Moderation and restricted contact | APPROVED | [docs/decisions/D06.md](docs/decisions/D06.md) | S17+ |
-| D07 | Group communication | OPEN | None | None identified. First use S25 |
-| D08 | Grants | OPEN | None | None identified. First use S32 |
-| D09 | Helper rotation | OPEN | None | None identified. First use S34 |
-| D10 | Screen time and activity | OPEN | None | None identified. First use S35 |
-| D11 | Intervention pacing | OPEN | None | None identified. First use S38 |
-| D12 | Support limits and queue | OPEN | None | None identified. First use S37 |
-| D13 | Recovery | OPEN | None | None identified. First use S42 |
-| D14 | Challenge configuration | OPEN | None | None identified. First use S44 |
-| D15 | Proof intake and viewing | OPEN | None | None identified. First use S46 |
-| D16 | Log verification | OPEN | None | None identified. First use S44 |
-| D17 | Appeal and cleanup | OPEN | None | None identified. First use S53 |
-| D18 | Ranking details | OPEN | None | None identified. First use S56 |
-| D19 | XP, teams and week close | OPEN | None | None identified. First use S56 |
+| D07 | Group communication | APPROVED | [docs/decisions/D07.md](docs/decisions/D07.md) | S25+ |
+| D08 | Grants | APPROVED | [docs/decisions/D08.md](docs/decisions/D08.md) | S32+ |
+| D09 | Helper rotation | APPROVED | [docs/decisions/D09.md](docs/decisions/D09.md) | S34+ |
+| D10 | Screen time and activity | APPROVED | [docs/decisions/D10.md](docs/decisions/D10.md) | S35+ |
+| D11 | Intervention pacing | APPROVED | [docs/decisions/D11.md](docs/decisions/D11.md) | S38+ |
+| D12 | Support limits and queue | APPROVED | [docs/decisions/D12.md](docs/decisions/D12.md) | S37+ |
+| D13 | Recovery | APPROVED | [docs/decisions/D13.md](docs/decisions/D13.md) | S42+ |
+| D14 | Challenge configuration | APPROVED | [docs/decisions/D14.md](docs/decisions/D14.md) | S44+ |
+| D15 | Proof intake and viewing | APPROVED | [docs/decisions/D15.md](docs/decisions/D15.md) | S46+ |
+| D16 | Log verification | APPROVED | [docs/decisions/D16.md](docs/decisions/D16.md) | S44+ |
+| D17 | Appeal and cleanup | APPROVED | [docs/decisions/D17.md](docs/decisions/D17.md) | S53+ |
+| D18 | Ranking details | APPROVED | [docs/decisions/D18.md](docs/decisions/D18.md) | S56+ |
+| D19 | XP, teams and week close | APPROVED | [docs/decisions/D19.md](docs/decisions/D19.md) | S56+ |
 | D20 | Shared rituals | APPROVED | docs/decisions/D20.md | Owner approved 2026-12-14 for S62 |
 | D21 | Retention and deletion | APPROVED | [docs/decisions/D21.md](docs/decisions/D21.md) | S10, S63+ |
-| D22 | Operating targets | OPEN | None | None identified. First use S67 |
+| D22 | Operating targets | APPROVED | [docs/decisions/D22.md](docs/decisions/D22.md) | S67+ |
 | C1 | Thank-you moment | OPEN | None | None identified. First use O1 |
 | C2 | Friend voice note | OPEN | None | None identified. First use O2 |
 | C3 | Kind comeback | OPEN | None | None identified. First use O3 |
@@ -103,7 +103,7 @@ Proceed in order. Record verified evidence before advancing. A missing mandatory
 | S63–S71 | Privacy and operations |
 | S72–S77 | Platform and release |
 
-**Unselected individually** — O1 thanks, O2 voice, O3 comeback, O4 recap and O5 real-life plans. D01–D22 and C1–C5 are open. Before any step uses one, obtain the exact wording supplied by that step and store the explicit, dated owner decision, scope and evidence in `docs/decisions/`. No example, proposal or silence authorizes a product rule.
+**Unselected individually** — O1 thanks, O2 voice, O3 comeback, O4 recap and O5 real-life plans. D01–D22 have approved records. C1–C5 remain open. Before using an elective, store the explicit, dated owner decision, scope and evidence in `docs/decisions/`. No example, proposal or silence authorizes a product rule.
 
 ## Conditional gates
 

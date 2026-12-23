@@ -14,6 +14,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -27,6 +32,12 @@ data class ConsentUiState(
     val notice: String? = null,
     val revision: Int = 0
 )
+
+// A worker can finish after the server read starts. Keep the old grant unusable
+// until a subsequent authorized list reflects that withdrawal.
+internal fun guardedWithdrawals(
+    before: Set<String>, after: Set<String>, contracts: List<ContractViewDto>
+): Set<String> = after + contracts.filter { it.id in before && it.state != "revoked" }.map { it.id }
 
 @HiltViewModel
 class ConsentViewModel @Inject constructor(
@@ -44,6 +55,15 @@ class ConsentViewModel @Inject constructor(
     }
 
     fun refresh() = perform()
+
+    internal suspend fun observeWithdrawals() {
+        repository.withdrawalChanges().conflate().map {
+            val displayed = uiState.first { !it.loading }
+            displayed.pendingRevocations != repository.pendingRevocations()
+        }.catch {
+            emit(true)
+        }.collect { changed -> if (changed) refresh() }
+    }
 
     private fun perform(
         revoke: String? = null,
@@ -86,7 +106,9 @@ class ConsentViewModel @Inject constructor(
                         repository.reconcile(list.value.items, actor)
                         _uiState.value = ConsentUiState(
                             contracts = list.value.items.filter { actor == it.doerId || actor == it.helperId },
-                            pendingRevocations = repository.pendingRevocations(),
+                            pendingRevocations = guardedWithdrawals(
+                                pending, repository.pendingRevocations(), list.value.items
+                            ),
                             selectedScopes = if (write == null) old.selectedScopes else emptySet(),
                             hiddenPackages = old.hiddenPackages,
                             revision = revision, notice = message,

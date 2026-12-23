@@ -53,6 +53,10 @@ sealed interface SessionState {
     ) : SessionState
 }
 
+fun interface SignOutCleanup {
+    suspend fun purgePendingActivity(owner: SessionState.Authenticated)
+}
+
 interface LocalAccountCleaner {
     suspend fun clearAll()
 }
@@ -80,6 +84,7 @@ class SessionManager internal constructor(
     private val vault: RefreshVault,
     private val cleaner: LocalAccountCleaner,
     private val threads: AppDispatchers,
+    private val purgeOnLogout: suspend (SessionState.Authenticated) -> Unit = {},
     private val scheduleLogout: (String?) -> Unit = {}
 ) {
     private val transitions = Mutex()
@@ -253,6 +258,7 @@ class SessionManager internal constructor(
     suspend fun logout(allDevices: Boolean): Unit = transitions.withLock {
         // Local sign-out and scheduling must survive the owner screen leaving composition.
         withContext(NonCancellable + threads.io) {
+            val former = state.value as? SessionState.Authenticated
             val attempt = refreshMutex.withLock {
                 val original = accessToken
                 vault.setPendingRemoteLogout(true)
@@ -261,10 +267,18 @@ class SessionManager internal constructor(
             }
             pending = attempt
             showPendingLogout(retryable = attempt != null)
-            if (attempt != null) {
-                scheduleLogout(attempt.id)
-                if (tryLogout(attempt) != LogoutResult.RETRY) scheduleLogout(null)
+            if (attempt != null) scheduleLogout(attempt.id)
+            // Explicit sign-out only. A conflated UI notice cannot distinguish this from expiry.
+            if (former != null) {
+                try {
+                    purgeOnLogout(former)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A local storage failure must never prevent the server sign-out attempt.
+                }
             }
+            if (attempt != null && tryLogout(attempt) != LogoutResult.RETRY) scheduleLogout(null)
         }
     }
 
@@ -391,8 +405,11 @@ object SessionModule {
         vault: RefreshVault,
         cleaner: LocalAccountCleaner,
         threads: AppDispatchers,
+        cleanup: SignOutCleanup,
         @ApplicationContext context: Context
-    ): SessionManager = SessionManager(authApi, protectedApi, vault, cleaner, threads) { id ->
+    ): SessionManager = SessionManager(
+        authApi, protectedApi, vault, cleaner, threads, purgeOnLogout = cleanup::purgePendingActivity
+    ) { id ->
         RemoteLogoutWorker.schedule(context, id)
     }
 }

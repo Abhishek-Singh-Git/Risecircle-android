@@ -1,5 +1,21 @@
 # Track D integration gaps
 
+## Final Android integration, 2026-12-23
+
+Base `cf27d84`. [Source and owner verification plan](TrackD-FinalIntegration.txt). **Owner Android automation PASS.** XML confirms 111 JVM and 67 device passes, two expected live skips and zero failures. This section supersedes the matching historical observations below. The Phase 4 results predate these changes.
+
+| Gap | Change or verified boundary | Still open |
+| --- | --- | --- |
+| R1, C1, C3 | RealtimeClient serializes REST repair and live hints per active subscription. Missing sequences trigger repair before delivery. Repeated snapshots invalidate the projection. Access denial clears chat, including on initial join. The UI requests the documented maximum of 50 messages. | Exercise real WSS interruption, rejoin, revocation and two accounts. Older history needs a cursor input. |
+| N1–N3 | Inbox dates are checked against server time. A confirmed mark-read dismisses the matching notification. A valid event hint can alert only for one fresh unread authorized row in an opted-in category, within the 900-second S23 window and current binding. D05 quiet hours use the account zone at creation and delivery. Replays, ambiguous matches and missing hints stay in-app. | A row cannot be linked conclusively to an event without an event identifier on InboxItemView. The inbox has no cursor input. Channel, permission, provider, account change and OS tray checks remain manual. |
+| A5, T2 | Atomic installation creation and session-scoped alert timestamps. Server invalidation registers devices.unbind on logout. Explicit logout initiates owner-scoped pending-log cleanup independently of UI notices. Authentication loss alone preserves pending entries. Today observes queue changes on resume. Only a matching UUID, goal, date and amount automatically settle a log. | Verify real storage failure, process death, concurrent discard and account change. A discard cannot undo a request already sent. |
+| G1, G2 | Consent and Support observe the encrypted queue while resumed. A list arriving after the worker clears a withdrawal cannot reactivate an old grant while a new read is pending. The server decides access. | Exercise offline withdrawal, reconnect and two-account revocation. Never clear an unconfirmed withdrawal on sign-out. |
+| A1–A4, A6, C2, E1 | Earlier Android changes stand. Credentials and the deletion receipt remain memory-only where required. | Trusted test origin, approved terms, remote logout after process death, real membership, durable retry and deletion journeys remain unverified or constrained. |
+| T1, G3–G5 | Earlier Android changes stand. No GET for own availability, budgets or hidden apps, and no authorized episode discovery. | Prefill and automatic recovery require server support. FakeRestrictionAdapter isolation belongs to S69. Peer monitoring and OS restrictions stay gated. |
+| H1–H9 | Earlier client paths stand. H2 lacks required unit and target on attempt reads. H5 requires a known case ID. H6 cannot attach validated proof because the status omits the separate asset ID. | These three paths need server support. No guessed IDs, alternate proof retention or bypass. Other challenge, ranking and ritual journeys still need live evidence. |
+
+The contract check compares compiled Retrofit declarations to the tracked schema. It does not authorize actions or prove live delivery. All 20 deferred manual reviews and the release gates retain their existing evidence requirements.
+
 ## Phase 4 update, 2026-12-23
 
 **E1 · Owner automated checks passed. Manual and live verification pending.** The account page rechecks ownership on return and clears the password and confirmation on pause. The route keeps the pending request through sign-out, rejects a replacement session and presents a receipt separately from the form. Refresh requires a matching request ID. A pending or unknown status never announces completion. The receipt code stays outside status announcements and saved state. Password, submission and receipt states use a protected window.

@@ -29,6 +29,10 @@ object NotificationChannels {
         }
     }
 
+    internal fun dismiss(context: Context, itemId: String) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(itemId, 0)
+    }
+
     fun showVerifiedUpdate(
         context: Context,
         eventId: String,
@@ -66,6 +70,7 @@ object NotificationChannels {
             .setContentIntent(content)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion)
+            .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .build()
         nm.notify(itemId, 0, notification)

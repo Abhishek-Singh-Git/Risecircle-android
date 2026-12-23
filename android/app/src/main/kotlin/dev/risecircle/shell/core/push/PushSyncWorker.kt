@@ -49,8 +49,8 @@ class PushSyncWorker @AssistedInject constructor(
             }
             ACTION_RECONCILE -> {
                 val category = inputData.getString(KEY_CATEGORY)
-                // The hint's event_id is not an inbox item ID. Use the displayed server row's ID.
-                if (pushRepository.reconcileFromHint(eventId = null, category = category)) {
+                val event = inputData.getString(KEY_EVENT)
+                if (pushRepository.reconcileFromHint(eventId = event, category = category)) {
                     Result.success()
                 } else {
                     Result.retry()
@@ -70,6 +70,7 @@ class PushSyncWorker @AssistedInject constructor(
 
     companion object {
         private const val KEY_ACTION = "action"
+        private const val KEY_EVENT = "event_id"
         private const val KEY_CATEGORY = "category"
         private const val ACTION_BIND_TOKEN = "bind_token"
         private const val ACTION_RECONCILE = "reconcile"
@@ -98,8 +99,11 @@ class PushSyncWorker @AssistedInject constructor(
         }
 
         fun enqueueReconcile(context: Context, eventId: String?, category: String?) {
+            if (eventId != null && inboxId(eventId) == null) return
+            if (category != null && category !in alertCategories) return
             val data = Data.Builder()
                 .putString(KEY_ACTION, ACTION_RECONCILE)
+                .putString(KEY_EVENT, eventId)
                 .apply {
                     if (!category.isNullOrBlank()) putString(KEY_CATEGORY, category)
                 }

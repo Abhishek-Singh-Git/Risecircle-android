@@ -76,10 +76,11 @@ internal class IntegrationFixture {
         override suspend fun isPendingRemoteLogout() = pending
     }
     val scheduled = mutableListOf<String?>()
+    val purgedSessions = mutableListOf<String>()
     fun manager() = SessionManager(
         createAuthApi(origin, true), createProtectedAuthApi(origin, true), vault,
         object : LocalAccountCleaner { override suspend fun clearAll() = Unit },
-        threads
+        threads, purgeOnLogout = { purgedSessions.add(it.sessionId) }
     ) { scheduled.add(it) }
     val sessions by lazy { manager() }
     val realtime by lazy { RealtimeClient(createSyncApi(origin, true), sessions, threads) }
@@ -225,9 +226,11 @@ class IntegrationRequestsTest {
     }
 
     @Test fun inboxWritesAndReauthorizedTap() = runBlocking {
+        val dismissed = mutableListOf<String>()
         val actions = InboxActions(
             f.sessions, createPushApi(f.origin, true),
-            originRetrofit(f.origin, false).create(InboxWrites::class.java)
+            originRetrofit(f.origin, false).create(InboxWrites::class.java),
+            dismiss = { dismissed.add(it) }
         )
         val id = "11111111-1111-4111-8111-111111111111"
         val time = "2026-12-21T00:00:00Z"
@@ -246,8 +249,13 @@ class IntegrationRequestsTest {
         assertEquals(InboxTarget("sid", id), actions.pendingTarget.value)
         expect("GET", "inbox") { actions.resolveTap(id) }
         assertNull(actions.pendingTarget.value)
+        f.reply(status = 403)
+        assertTrue(actions.markRead(id) is Outcome.Denied)
+        f.request("POST", "/v1/inbox/$id/read")
+        assertTrue(dismissed.isEmpty())
         f.server.enqueue(MockResponse().setResponseCode(204))
         assertTrue(actions.markRead(id) is Outcome.Received)
+        assertEquals(listOf(id), dismissed)
         f.request("POST", "/v1/inbox/$id/read")
         assertNull(f.server.takeRequest(100, TimeUnit.MILLISECONDS))
     }

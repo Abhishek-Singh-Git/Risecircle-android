@@ -27,6 +27,8 @@ class TodayRepository @Inject constructor(
     suspend fun getFeed(date: String? = null): Outcome<FeedResponseDto> =
         sessions.withAuthenticatedCall { token -> api.getFeed("Bearer $token", date) }
 
+    internal fun pendingChanges() = pendingStore.changes()
+
     suspend fun pendingLogs(): List<PendingLogEntry> {
         val auth = sessions.state.value as? SessionState.Authenticated ?: return emptyList()
         return pendingStore.ownedBy(auth)
@@ -70,7 +72,9 @@ class TodayRepository @Inject constructor(
         return submit(entry)
     }
 
-    suspend fun discardPending(clientUuid: String) = pendingStore.remove(clientUuid)
+    suspend fun discardPending(clientUuid: String) {
+        if (pendingLogs().any { it.clientUuid == clientUuid }) pendingStore.remove(clientUuid)
+    }
 
     suspend fun patchLog(logId: String, amount: Int, version: Long): Outcome<ActivityLogViewDto> =
         sessions.withAuthenticatedCall { token ->

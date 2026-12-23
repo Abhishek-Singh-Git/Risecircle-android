@@ -59,6 +59,9 @@ internal fun NavGraphBuilder.growthRoutes(nav: NavHostController, clock: Clock) 
         val model: TodayViewModel = hiltViewModel(entry)
         val state by model.uiState.collectAsStateWithLifecycle()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
+        LaunchedEffect(entry, model) {
+            entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.observePending() }
+        }
         TodayScreen(state, model::refresh, model::logAmount, model::editLog, model::deleteLog,
             model::discardPending, model::retry,
             goals = { nav.navigate(GoalsRoute) { launchSingleTop = true } },
@@ -91,6 +94,9 @@ internal fun NavGraphBuilder.growthRoutes(nav: NavHostController, clock: Clock) 
             val consent: ConsentViewModel = hiltViewModel(entry)
             val state by model.uiState.collectAsStateWithLifecycle()
             val grants by consent.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(entry, consent) {
+                entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { consent.observeWithdrawals() }
+            }
             val reload: () -> Unit = { consent.refresh(); model.refresh() }
             LifecycleResumeEffect(id) {
                 reload()
@@ -116,6 +122,9 @@ internal fun NavGraphBuilder.growthRoutes(nav: NavHostController, clock: Clock) 
         WithRoster(entry, id, back) { roster, actor ->
             val model: ConsentViewModel = hiltViewModel(entry)
             val state by model.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(entry, model) {
+                entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.observeWithdrawals() }
+            }
             LifecycleResumeEffect(id) {
                 model.refresh()
                 onPauseOrDispose { model.hide() }

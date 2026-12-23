@@ -233,7 +233,9 @@ internal fun ChatScreen(
                                     !safety.busy && message.id !in editor.acting) { selected = message.id }
                             }
                         }
-                        if (visible.size >= 30) item("limit") { Text("Showing the latest 30 messages.") }
+                        if (visible.size >= chatPageSize) item("limit") {
+                            Text("Showing recent messages. Older history is unavailable.")
+                        }
                     }
                     Column(Modifier.heightIn(max = editorHeight).verticalScroll(rememberScrollState())) {
                         composeMessage()

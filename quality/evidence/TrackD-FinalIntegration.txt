@@ -1,0 +1,141 @@
+Track D / Final Android integration
+2026-12-23 | Base cf27d84 | PASS for owner-run Android automation
+
+Phase 4 is committed. Its 99 JVM passes, 67 emulator passes, two conditional skips
+and 24 synthetic captures apply only to that revision. Owner run on 2026-12-23 completed in 15m 18s. Debug compile passed.
+The XML reports at the paths below show 111 JVM passes including all 12 additions,
+67 device passes on Pixel_6_API_37, two live FoundationTest skips and no failures.
+Use 69 unique emulator cases. Console progress counted 71/69. No live credentials, cloud setup, remote operations, signing,
+deployment, backend, migration, database schema, REST schema, permission, dependency
+or decision changes. Hosted CI remains deferred by owner choice.
+
+Change inventory
+Paths below start at android/app/src/main/kotlin/dev/risecircle/shell.
+
+- core/realtime/RealtimeClient.kt
+  Serialize the cursor comparison, live hints and REST repair. An old join cannot
+  advance a new join or revoke it through a late response. On a gap, let the
+  authorized repair supply the identifiers. Invalidate on an incomplete page,
+  snapshot, invalid cursor, transient failure, slow collector or ten-page bound.
+  An access denial drops subscriptions and invalidates the active projection.
+- feature/chat/ChatViewModel.kt
+  Check the access epoch at join and when applying results. Observe repeated
+  invalidations. Request 50 recent messages, the documented server maximum.
+- feature/chat/ChatScreen.kt
+  Explain the bounded window without promising older history.
+- core/push/PushSyncWorker.kt
+  Validate the event identifier and category before enqueuing. Pass the hint
+  through to reconciliation. Never interpret the event as a destination.
+- core/push/PushRepository.kt
+  Create the installation atomically. Recheck binding and session. Use server
+  time, a single matching unread item, D05 recipient-local quiet hours, the S23
+  900-second freshness bound and per-category timestamps in existing DataStore.
+  Concurrent hints cannot claim the same timestamp twice. An ambiguous or stale
+  match stays in-app. A failed OS post may lose an alert after its claim.
+- core/push/InboxActions.kt
+  Reject invalid or future creation times. Dismiss only after confirmed mark-read.
+- core/push/NotificationChannels.kt
+  Cancel the matching tag and set only-alert-once. A tap still requires a fresh
+  authorized inbox read and never marks the item read.
+- MainActivity.kt and core/session/SessionManager.kt
+  Stop inferring explicit logout from notice text. Use the former authenticated
+  owner inside the logout transition. Pending activity survives credential expiry.
+  Remote logout still uses only the original in-memory token. Storage cleanup is
+  best effort. Backend session invalidation already registers device unbinding.
+- feature/today/PendingLogStore.kt
+  Supply the sign-out cleanup binding. Recheck queued entries before replay and
+  require the amount as well as goal, UUID and date on a confirmation.
+- feature/today/TodayRepository.kt and feature/today/TodayViewModel.kt
+  Scope discard to the current account. Wait for any foreground operation to
+  finish and reload on a changed pending list, including worker denials.
+- feature/consent/ConsentRepository.kt and feature/consent/ConsentViewModel.kt
+  Signal queue changes without publishing sealed contents. Preserve pending
+  restrictions if a stale list overlaps a completed worker withdrawal.
+- core/navigation/GrowthRoutes.kt
+  Observe active Today, Support and Consent queues only while resumed.
+
+Tests under android/app/src/test/kotlin/dev/risecircle/shell
+- AndroidContractInventoryTest.kt adds a compiled Retrofit method, header,
+  request body presence, path variable, query and history check against the
+  existing rise.contracts input. It cannot prove response semantics.
+- FinalIntegrationTest.kt adds six JVM cases for D05 timing, authorized items,
+  replay suppression, foreground writes racing a drain, ordered duplicate repair
+  and malformed or stalled repair pages.
+- IntegrationLifecycleTest.kt adds four JVM cases for actual refresh rejection,
+  overlapping joins, an initial denial and revocation after visible chat.
+  Positive chat fixtures now authorize sync explicitly. Assertions for stale
+  chat, duplicate sends and denial remain. Logout cleanup is checked once.
+- IntegrationRequestsTest.kt records owner cleanup and checks both denied and
+  successful mark-read effects. TrackDPhaseTwoTest.kt adds one stale withdrawal
+  case and strengthens the receipt mismatch test.
+- PROJECT_CONTEXT.md reconciles the register with the 22 existing approved
+  decisions. IMPLEMENTATION_STATUS.md and TRACK_D_INTEGRATION_GAPS.md record
+  current scope, evidence and limitations.
+
+Local static review
+- Kotlin PSI parser using the local 2.3.20 parser jars found zero syntax errors
+  in 172 files. Import scan covered all 20 changed Kotlin files. No compilation.
+- Source inventory found 111 JVM methods including 12 new tests and 69 device
+  methods. These are inventory counts, not executed totals.
+- Source comparison found 98 static calls across 22 Retrofit interfaces covering
+  97 distinct method/path pairs in the 99-operation REST schema. History shares
+  the same path. PATCH /v1/me and the older receipt-token path are outside
+  the Android inventory. The client uses the receipt header. Eight public auth
+  calls and receipt lookup intentionally omit Authorization.
+- git diff --check and whitespace review were clean. All 24 changed paths match
+  the owner staging list. Existing test names are intact.
+- scripts/verify registers 27 backend files against 63 discovered. The older
+  scripts/android_verify.py expects exactly 22 JVM and 25 device tests and
+  rejects the declared usage permission. Neither runner was changed or run.
+  Resolve these inventories and the permission review separately. No CI claim.
+
+Owner only, from the repository root with Pixel_6_API_37 booted
+$env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+adb -e shell input keyevent KEYCODE_WAKEUP
+adb -e shell wm dismiss-keyguard
+adb -e shell svc power stayon true
+try {
+    .\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest :app:connectedDebugAndroidTest
+    if ($LASTEXITCODE -ne 0) { throw "Android verification failed" }
+} finally {
+    adb -e shell svc power stayon false
+}
+
+Review fresh TEST-*.xml under android/app/build/test-results/testDebugUnitTest
+and android/app/build/outputs/androidTest-results/connected/debug. Verify the
+new test classes are present. Count unique test cases. Only the two FoundationTest
+cases conditional on live arguments are expected skips in this offline run.
+
+Separately pending
+- Live chat reconnect and revocation, airplane mode, switching accounts, process
+  loss, notifications, OS permissions, TalkBack, keyboard and actual 200% system
+  fonts. Prior synthetic images cannot verify these interactions.
+- TRACK_D_INTEGRATION_GAPS.md documents the server constraints. In particular
+  H2 lacks goal criteria on attempt reads, H5 needs case discovery, and H6 lacks
+  a validated asset reference. Do not substitute an intent ID. Exact event
+  correlation, cursor history, availability and budget reads, episode discovery
+  and approved terms remain outside this change. No estimate of release readiness.
+- S68 live Sentry, S69-S77, P1/P2/P3, credentials, physical devices and release
+  signing remain excluded. No provider or deployment work occurred.
+
+Owner only after green results and evidence reconciliation
+git status --short
+$main = "android/app/src/main/kotlin/dev/risecircle/shell"
+$unit = "android/app/src/test/kotlin/dev/risecircle/shell"
+git add -- "$main/MainActivity.kt" "$main/core/navigation/GrowthRoutes.kt" "$main/core/realtime/RealtimeClient.kt" "$main/core/session/SessionManager.kt"
+git add -- "$main/core/push/InboxActions.kt" "$main/core/push/NotificationChannels.kt" "$main/core/push/PushRepository.kt" "$main/core/push/PushSyncWorker.kt"
+git add -- "$main/feature/chat/ChatScreen.kt" "$main/feature/chat/ChatViewModel.kt" "$main/feature/consent/ConsentRepository.kt" "$main/feature/consent/ConsentViewModel.kt"
+git add -- "$main/feature/today/PendingLogStore.kt" "$main/feature/today/TodayRepository.kt" "$main/feature/today/TodayViewModel.kt"
+git add -- "$unit/AndroidContractInventoryTest.kt" "$unit/FinalIntegrationTest.kt" "$unit/IntegrationLifecycleTest.kt" "$unit/IntegrationRequestsTest.kt" "$unit/TrackDPhaseTwoTest.kt"
+git add -- PROJECT_CONTEXT.md IMPLEMENTATION_STATUS.md quality/evidence/TRACK_D_INTEGRATION_GAPS.md quality/evidence/TrackD-FinalIntegration.txt
+git diff --cached --check
+git diff --cached --stat
+git commit -m "fix(track-d): reconcile chat, notifications and pending work across session changes"
+git push origin main
+
+Rollback
+Revert this isolated client commit. Prior builds ignore the new alert timestamps.
+No schema rollback. Reverting a binary cannot restore discarded pending entries or
+undo an accepted server action.

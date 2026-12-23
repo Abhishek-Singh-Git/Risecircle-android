@@ -11,6 +11,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class TodayUiState(
@@ -24,6 +29,13 @@ data class TodayUiState(
     val milestones: Int = 0
 )
 
+internal suspend fun queueChangedWhenIdle(
+    state: StateFlow<TodayUiState>, pending: suspend () -> List<PendingLogEntry>
+): Boolean {
+    val shown = state.first { !it.loading }
+    return shown.pending.isNotEmpty() && shown.pending != pending()
+}
+
 @HiltViewModel
 class TodayViewModel @Inject constructor(
     private val repository: TodayRepository,
@@ -33,6 +45,17 @@ class TodayViewModel @Inject constructor(
     val uiState: StateFlow<TodayUiState> = _uiState.asStateFlow()
 
     fun refresh() = runAction()
+
+    // Observe only while Today is resumed. Wait out a foreground write so a worker
+    // finishing during that write cannot be lost behind the loading guard.
+    internal suspend fun observePending() {
+        repository.pendingChanges().conflate().map {
+            queueChangedWhenIdle(uiState, repository::pendingLogs)
+        }.catch {
+            // Let the normal read path show its recoverable storage error.
+            emit(true)
+        }.collect { changed -> if (changed) refresh() }
+    }
 
     private fun runAction(
         goalId: String? = null,

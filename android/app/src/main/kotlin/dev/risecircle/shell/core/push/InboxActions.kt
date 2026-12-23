@@ -1,6 +1,8 @@
 package dev.risecircle.shell.core.push
 
+import android.content.Context
 import dagger.Module
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -57,18 +59,26 @@ internal fun inboxId(raw: String?): String? {
 internal fun InboxResponse.currentItems(): List<InboxItem> {
     val now = runCatching { Instant.parse(serverTime) }.getOrNull() ?: return emptyList()
     return items.filter {
-        inboxId(it.id) != null && runCatching { Instant.parse(it.expiresAt) > now }.getOrDefault(false)
+        inboxId(it.id) != null && runCatching {
+            Instant.parse(it.createdAt) <= now && Instant.parse(it.expiresAt) > now
+        }.getOrDefault(false)
     }.distinctBy { it.id }
 }
 
 internal data class InboxTarget(val sessionId: String, val itemId: String)
 
 @Singleton
-internal class InboxActions @Inject constructor(
+internal class InboxActions(
     private val sessions: SessionManager,
     private val reads: PushApi,
-    private val writes: InboxWrites
+    private val writes: InboxWrites,
+    private val dismiss: (String) -> Unit = {}
 ) {
+    @Inject constructor(
+        sessions: SessionManager, reads: PushApi, writes: InboxWrites,
+        @ApplicationContext context: Context
+    ) : this(sessions, reads, writes, { id -> NotificationChannels.dismiss(context, id) })
+
     private val target = MutableStateFlow<InboxTarget?>(null)
     val pendingTarget = target.asStateFlow()
 
@@ -87,7 +97,9 @@ internal class InboxActions @Inject constructor(
 
     suspend fun markRead(itemId: String): Outcome<Unit> {
         val id = requireNotNull(inboxId(itemId))
-        return sessions.withAuthenticatedCall { token -> writes.markRead("Bearer $token", id) }
+        val outcome = sessions.withAuthenticatedCall { token -> writes.markRead("Bearer $token", id) }
+        if (outcome is Outcome.Received) dismiss(id)
+        return outcome
     }
 
     // The exported activity receives an untrusted identifier. Never mutate read state on a tap.

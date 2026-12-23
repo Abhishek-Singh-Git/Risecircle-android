@@ -95,10 +95,6 @@ class ShellApplication : Application(), Configuration.Provider {
                     previous = session
                 } else if (session is SessionState.SignedOut) {
                     val former = previous
-                    // An authentication failure alone must never discard unsent activity.
-                    if (former != null && (session.pendingRemoteLogout || session.notice == null)) {
-                        observeStorage { logs.purgeOwner(former) }
-                    }
                     if (former != null || session.pendingRemoteLogout) {
                         observeStorage { recovery.purgeAllOnLogout() }
                         observeStorage { usage.purgeOnRevocation(former?.sessionId) }

@@ -34,6 +34,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 private val Context.pendingRevokeStore: DataStore<Preferences> by preferencesDataStore(
@@ -133,6 +135,8 @@ class ConsentRepository @Inject constructor(
             }
         }
     }
+
+    internal fun withdrawalChanges() = context.pendingRevokeStore.data.map { Unit }.flowOn(dispatchers.io)
 
     suspend fun pendingRevocations(): Set<String> {
         val owner = currentOwner() ?: return emptySet()

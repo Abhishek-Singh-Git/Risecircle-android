@@ -86,11 +86,16 @@ class ChatViewModel @Inject constructor(
                 val stream = "circle:" + active.id
                 try {
                     realtime.subscribe(stream)
+                    if (active.epoch != realtime.accessLoss.value) {
+                        deny(active)
+                        return@collectLatest
+                    }
                     val changes = realtime.hints.filter { it.stream == stream }.map { Unit }
                     val reconnects = connection.drop(1).filter {
-                        it == RealtimeConnectionState.Connected || it == RealtimeConnectionState.SnapshotRequired
+                        it == RealtimeConnectionState.Connected
                     }.map { Unit }
-                    merge(changes, reconnects).onStart { emit(Unit) }.conflate().collect { load(active) }
+                    val repairs = realtime.snapshots.drop(1).map { Unit }
+                    merge(changes, reconnects, repairs).onStart { emit(Unit) }.conflate().collect { load(active) }
                 } finally {
                     withContext(NonCancellable) { realtime.unsubscribe(stream) }
                 }
@@ -143,7 +148,9 @@ class ChatViewModel @Inject constructor(
     @Synchronized
     private fun applyTo(active: Room, outcome: Outcome<*>, change: (ChatUiState) -> ChatUiState) {
         if (room.value !== active) return
-        if (outcome is Outcome.Denied) deny(active) else _uiState.value = change(_uiState.value)
+        if (active.epoch != realtime.accessLoss.value || outcome is Outcome.Denied) {
+            deny(active)
+        } else _uiState.value = change(_uiState.value)
     }
 
     suspend fun refresh(circleId: String) {
@@ -162,7 +169,7 @@ class ChatViewModel @Inject constructor(
     private suspend fun load(active: Room) = active.reads.withLock {
         if (room.value !== active) return@withLock
         val revision = synchronized(this) { active.revision }
-        val outcome = repository.listMessages(active.id)
+        val outcome = repository.listMessages(active.id, limit = chatPageSize)
         val key = active.scope
         val restore = !active.restored && key != null && outcome is Outcome.Received
         val pending = if (restore && key != null) storage { drafts.restore(key) } else emptyList()
@@ -303,5 +310,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 }
+
+internal const val chatPageSize = 50
 
 internal val reactionLabels = mapOf("heart" to "Heart", "clap" to "Clap", "thumbs_up" to "Thumbs up")
