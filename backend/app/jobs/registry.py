@@ -1,9 +1,12 @@
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.storage import StoragePort
+from app.core.db.runtime import Database
 from app.core.outbox.events import Event
 from app.jobs.boundaries.processor import boundary_effect
 from app.jobs.challenge_cleanup.processor import challenge_cleanup_effect
@@ -21,7 +24,7 @@ from app.jobs.erasure.processor import erasure_cascade_effect
 from app.jobs.expiry.processor import timeout_expiry_effect
 from app.jobs.interventions.processor import intervention_stage_effect
 from app.jobs.log_evaluation.processor import log_evaluation_effect
-from app.jobs.media_validation.processor import media_validation_effect
+from app.jobs.media_validation.processor import deliver_validation, media_validation_effect
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
 from app.jobs.notifications.support_sync import support_revocation_effect
@@ -330,10 +333,15 @@ PENDING = frozenset(
 )
 
 
-def installed() -> dict[str, Handler]:
+def installed(*, media: tuple[Database, StoragePort] | None = None) -> dict[str, Handler]:
     combined = JOBS | LIFECYCLE | PROJECTIONS
     if len(combined) != len(JOBS) + len(LIFECYCLE) + len(PROJECTIONS):
         raise ValueError("duplicate handler")
+    if media is not None:
+        db, storage = media
+        combined["media.validation.process"] = Handler(
+            effect=media_validation_effect, deliver=partial(deliver_validation, db, storage)
+        )
     return combined
 
 

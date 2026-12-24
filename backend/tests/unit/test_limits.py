@@ -70,6 +70,11 @@ async def test_retry_jitter() -> None:
 def test_error_headers() -> None:
     reply = failure(RateLimited(17), uuid4())
     assert reply.status_code == 429 and reply.headers["retry-after"] == "17"
+    upload_limit = failure(HTTPException(429, headers={"Retry-After": "3600"}), uuid4())
+    assert upload_limit.headers["retry-after"] == "3600"
+    for invalid in ("0", "-1", "1.5", "1\r\nX-Private: secret"):
+        reply = failure(HTTPException(429, headers={"Retry-After": invalid}), uuid4())
+        assert "retry-after" not in reply.headers
     untrusted = failure(
         HTTPException(503, headers={"Retry-After": "1", "X-Private": "secret"}), uuid4()
     )

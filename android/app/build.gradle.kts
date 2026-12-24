@@ -29,6 +29,10 @@ android {
     }
 
     buildTypes.named("debug") {
+        // Optional public DER certificate for the isolated local proof provider only.
+        val proofCert = providers.gradleProperty("rise.debugProofCert").orElse("").get()
+        require(proofCert.matches(Regex("[A-Za-z0-9+/]{0,8192}={0,2}")))
+        buildConfigField("String", "PROOF_CERT", "\"$proofCert\"")
         val origin = providers.gradleProperty("rise.debugOrigin")
             .orElse("https://127.0.0.1:8443").get()
         require(origin.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?"))) {

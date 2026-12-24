@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -72,7 +73,7 @@ async def process_validation_intent(
         return "rejected"
 
     try:
-        sanitized = sanitize_media(raw, expected_mime=expected_mime)
+        sanitized = await asyncio.to_thread(sanitize_media, raw, expected_mime=expected_mime)
     except MediaValidationError as exc:
         storage.delete_object(key=object_key)
         async with db.transaction() as session:

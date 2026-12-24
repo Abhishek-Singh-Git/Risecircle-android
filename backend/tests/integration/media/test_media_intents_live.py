@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import secrets
+import ssl
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,10 +25,12 @@ from psycopg import sql
 from sqlalchemy import text
 from testcontainers.core.container import DockerContainer
 
+from app.adapters.storage.local import configured_storage, digest
 from app.core.db.runtime import Database
 from app.core.security.jwt import JwtKeySet
-from app.domains.media.assets.service import process_validation_intent
 from app.jobs.orphans.processor import sweep_orphan_uploads
+from app.jobs.queue import claim, dispatch, schedule
+from app.jobs.registry import installed
 from app.main import create_app
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -51,12 +54,14 @@ def _rsa_pem_pair() -> tuple[str, str]:
     return priv, pub
 
 
-def test_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_media_intents_live(monkeypatch: pytest.MonkeyPatch, proof_tls: ssl.SSLContext) -> None:
     with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
-        runner.run(_exercise_media_intents_live(monkeypatch))
+        runner.run(_exercise_media_intents_live(monkeypatch, proof_tls))
 
 
-async def _exercise_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
+async def _exercise_media_intents_live(
+    monkeypatch: pytest.MonkeyPatch, proof_tls: ssl.SSLContext
+) -> None:
     priv, pub = _rsa_pem_pair()
     secret = secrets.token_hex(32)
     redis_secret = secrets.token_hex(32)
@@ -190,6 +195,7 @@ async def _exercise_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
 
         async with (
             app.router.lifespan_context(app),
+            AsyncClient(verify=proof_tls, trust_env=False) as provider,
             AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as cli,
         ):
             storage = app.state.storage
@@ -219,26 +225,22 @@ async def _exercise_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
             body = r_int.json()
             intent_id = body["intent_id"]
             req_headers = body["required_headers"]
-            key = body["url"].removeprefix("https://storage.local/quarantine/")
-            assert key.startswith("quarantine/")
-
-            # Quarantine keys cannot be read directly
-            with pytest.raises(PermissionError):
-                storage.read_object(key=key)
+            key = f"quarantine/{p1_id}/{attempt_id}/{intent_id}"
+            assert key not in body["url"]
+            assert (await provider.get(body["url"])).status_code == 405
 
             # Confirm before upload -> 409
             r_missing = await cli.post(f"/v1/uploads/{intent_id}/confirm", headers=p1_hdr)
             assert r_missing.status_code == 409
 
             # Wrong digest rejected at provider (400)
-            bad_put = storage.put_via_signed_url(
-                key=key, body=b"wrong" + b"0" * (len(good_bytes) - 5), headers=req_headers
+            bad_put = await provider.put(
+                body["url"], content=b"x" * len(good_bytes), headers=req_headers
             )
-            assert bad_put == 400
-
-            # Valid conditional PUT succeeds (200), overwrite rejected (412)
-            assert storage.put_via_signed_url(key=key, body=good_bytes, headers=req_headers) == 200
-            assert storage.put_via_signed_url(key=key, body=good_bytes, headers=req_headers) == 412
+            assert bad_put.status_code == 400
+            for expected in (200, 412):
+                result = await provider.put(body["url"], content=good_bytes, headers=req_headers)
+                assert result.status_code == expected
 
             # Confirm once -> 202; second confirm -> 409
             r_conf1 = await cli.post(f"/v1/uploads/{intent_id}/confirm", headers=p1_hdr)
@@ -260,18 +262,46 @@ async def _exercise_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
             try:
                 orphan_id = uuid4()
                 orphan_key = f"quarantine/{p1_id}/{attempt_id}/{orphan_id}"
-                storage._objects[orphan_key] = (
-                    good_bytes,
-                    storage._objects[key][1],
+                worker_store = configured_storage()
+                assert worker_store is not None and worker_store is not storage
+                handlers = installed(media=(worker_db, worker_store))
+
+                async def dispatch_intent(target: UUID) -> None:
+                    assert await schedule(worker_db) == 1
+                    item = await claim(worker_db)
+                    assert item is not None and item.handler == "media.validation.process"
+                    assert item.event.resource_id == target
+                    await dispatch(worker_db, item, handlers)
+                    with psycopg.connect(
+                        host="127.0.0.1",
+                        port=pg_port,
+                        dbname="rise_test",
+                        user="postgres",
+                        password=secret,
+                    ) as check:
+                        assert check.execute(
+                            "SELECT count(*) FROM infra.handler_receipts "
+                            "WHERE handler=%s AND event_id=%s",
+                            (item.handler, item.event.event_id),
+                        ).fetchone() == (1,)
+
+                await dispatch_intent(UUID(intent_id))
+                rejected = await cli.get(f"/v1/uploads/{intent_id}", headers=p1_hdr)
+                assert rejected.json()["state"] == "rejected"
+                assert storage.head_object(key=key) is None
+                orphan = storage.sign_conditional_put(
+                    key=orphan_key,
+                    content_type="image/jpeg",
+                    content_length=len(good_bytes),
+                    sha256_b64=digest(good_bytes),
                 )
+                put = await provider.put(
+                    orphan.url, content=good_bytes, headers=orphan.required_headers
+                )
+                assert put.status_code == 200
                 async with worker_db.transaction() as session:
                     await session.execute(
                         text("SELECT set_config('rise.scope', 'worker:media', true)")
-                    )
-                    # Mark prior intent deleted so partial unique allows new pending intent
-                    await session.execute(
-                        text("UPDATE media.media_intents SET state = 'deleted' WHERE id = :iid"),
-                        {"iid": intent_id},
                     )
                     await session.execute(
                         text(
@@ -323,15 +353,13 @@ async def _exercise_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 upload = created.json()
                 iid = UUID(upload["intent_id"])
                 url = f"/v1/uploads/{iid}"
-                object_key = upload["url"].removeprefix("https://storage.local/quarantine/")
-                assert (
-                    storage.put_via_signed_url(
-                        key=object_key, body=photo, headers=upload["required_headers"]
-                    )
-                    == 200
+                object_key = f"quarantine/{p1_id}/{attempt_id}/{iid}"
+                put = await provider.put(
+                    upload["url"], content=photo, headers=upload["required_headers"]
                 )
+                assert put.status_code == 200
                 assert (await cli.post(f"{url}/confirm", headers=p1_hdr)).status_code == 202
-                assert await process_validation_intent(worker_db, storage, intent_id=iid) == "ready"
+                await dispatch_intent(iid)
                 assert storage.head_object(key=object_key) is None
                 assert (await cli.get(url, headers=rev_hdr)).status_code == 404
                 ready = await cli.get(url, headers=p1_hdr)

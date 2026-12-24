@@ -203,6 +203,7 @@ async def confirm_upload_intent(
             raise HTTPException(status_code=404, detail="upload_intent_not_found")
         if str(locked.state) != "pending_upload":
             raise HTTPException(status_code=409, detail="already_confirmed")
+        now = (await session.execute(text("SELECT infra.decision_time()"))).scalar_one()
         if now >= locked.expires_at:
             raise HTTPException(status_code=409, detail="intent_expired")
 

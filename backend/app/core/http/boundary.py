@@ -442,8 +442,10 @@ def failure(exc: Exception, request_id: UUID) -> JSONResponse:
     response = error(503 if isinstance(exc, TimeoutError) else code, request_id)
     if isinstance(exc, RateLimited):
         response.headers["Retry-After"] = str(exc.seconds)
-    elif isinstance(exc, HTTPException) and exc.headers and "Retry-After" in exc.headers:
-        response.headers["Retry-After"] = exc.headers["Retry-After"]
+    elif isinstance(exc, HTTPException) and code == 429 and exc.headers:
+        delay = exc.headers.get("Retry-After", "")
+        if delay.isascii() and delay.isdecimal() and delay.lstrip("0"):
+            response.headers["Retry-After"] = delay
     return response
 
 

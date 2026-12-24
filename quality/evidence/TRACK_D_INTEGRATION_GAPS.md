@@ -7,7 +7,7 @@ These notes supersede the earlier H6 diagnosis. The Android picker already reads
 | Area | Current status and follow-up |
 | --- | --- |
 | H6A | Owner automation PASS on 2026-12-24. 11 backend, 114 JVM and 68 emulator passes with two conditional skips. Owner upload status may return a validated asset UUID. Android checks the intent and attempt and requires explicit submission. The server checks entitlement and attachment eligibility again in the transaction. |
-| H6B | OPEN. The process-local storage adapter issues storage.local URLs without a real local HTTP PUT service. The registered media_validation_effect is a no-op. The test invokes the validator directly. Verify isolated local upload transport, origin handling and actual queue dispatch before claiming picker-to-review success. No cloud setup. |
+| H6B | [Automation PASS on 2026-12-25](BackendIntegration-H6B.txt). Verified local TLS PUT, PostgreSQL worker receipts, explicit submission and Android origin unit tests. Manual picker-to-review verification remains open. |
 | H2, H5 | OPEN. Attempt goal criteria and authorized appeal discovery by attempt still need server work. Preserve the Android distinction between an unknown name and a deleted party. |
 | Remaining review | Check H1 paging and H3-H4/H7-H9 against live contracts. Audit inbox event correlation and pagination (N1-N3), chat history/repair (C1-C3, R1), availability and feed (T1), personal budgets, hidden apps and authorized episode reads (G3-G4). Reconcile A1-A6, G1-G2, T2 and E1 against current server paths and evidence. Keep manual verification distinct from missing API behavior. G5 and external gates remain excluded. |
 

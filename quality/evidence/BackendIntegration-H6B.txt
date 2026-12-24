@@ -1,0 +1,37 @@
+Backend integration 2 | H6B | 2026-12-25 | AUTOMATION PASS
+Local base 4055342. No migration, cloud setup, dependency, public API schema, UI or release gate change.
+
+2026-12-25 | Owner run and verification script fix
+56 passed, four setup errors on the shared pytest-of-Abhishek directory (WinError 5).
+Android did not start. Each run now uses a fresh --basetemp and removes its own directory.
+The script with -FastBackendOnly passed 55 tests including all three local proof tests.
+
+Owner rerun on 2026-12-25
+60 backend tests passed in 87.75s, including test_media_intents_live. Android compile and JVM build succeeded in 4m 3s. All 116 unique JVM cases across 23 XML files passed, including both ProofUploadClientTest cases.
+Connected build succeeded in 12m 16s on Pixel_6_API_37. XML contains 70 unique cases, 68 passed and zero failed. The 72/70 console counter overcounts. The two conditional skips were foundationRedisOutage and emulatorToAsgiPostgresAndWorkerPath.
+Gradle reported a nonblocking srcDir deprecation at android/app/build.gradle.kts line 25.
+
+Local checks
+From backend, .\.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider tests/unit tests/contracts tests/jobs/test_registry.py -q
+55 passed. Two loopback tests use real TLS and separate adapters. Coverage includes concurrent conditional PUT, unauthorized requests, expiry, integrity, replay after deletion, JPEG sanitization and registered dispatch. The dispatch unit test stubs PostgreSQL and lease settlement. An unconfigured handler cannot acknowledge confirmed work.
+Ruff lint and format clean across app and tests (371 files). Strict mypy clean on 13 changed Python files. Kotlin PSI parsed the changed client, its test and the build script. No Android build here.
+The first wider run exposed the existing test_error_headers failure. Generic 503 exceptions leaked Retry-After. The shared error boundary now accepts only positive decimal values on HTTP 429 and preserves the upload quota delay.
+
+Owner verification
+From project root with Docker Desktop Linux, OpenSSL or Git for Windows, ffmpeg, ffprobe and an unlocked emulator:
+.\scripts\verify-h6b.ps1
+The owner ran all five Docker tests successfully. The media intent integration now uses the TLS provider, scheduler, claim, registry, dispatch and receipt checks for rejected bytes and a valid JPEG through explicit submission. No real picker-to-review result is claimed.
+
+Optional manual local setup for a disposable synthetic session
+Use a private temporary directory outside Git. Generate the one-day certificate from the repository root in a clean PowerShell without DB or API credentials:
+$env:APP_ENV = "local"
+$env:RISE_LOCAL_PROOF_DIR = (New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString("N")))).FullName
+$proofCert = .\backend\.venv\Scripts\python.exe -c "import os,pathlib; from quality.e2e.foundation.tls import generate_loopback_tls; print(generate_loopback_tls(pathlib.Path(os.environ['RISE_LOCAL_PROOF_DIR'])).cert_der_b64)"
+$env:RISE_LOCAL_PROOF_DIR
+adb reverse tcp:9443 tcp:9443
+.\android\gradlew.bat -p android "-Prise.debugProofCert=$proofCert" :app:installDebug
+Set-Location backend
+.\.venv\Scripts\python.exe -m app.local_upload --cert "$env:RISE_LOCAL_PROOF_DIR\foundation-cert.pem" --key "$env:RISE_LOCAL_PROOF_DIR\foundation-key.pem"
+
+Use the same printed absolute RISE_LOCAL_PROOF_DIR in the local API and worker shells before launch, keeping credentials separate. Run the existing scheduler as well. The client still needs its own authenticated, trusted API origin. The proof certificate applies only to the upload client. Do not pass the private key to Gradle. Local API requests requiring storage return 503 when no provider is configured. The in-memory fallback is test-only. The SQLite file holds unencrypted synthetic media and must stay private. Stop the services, remove the adb reverse mapping and dispose of the session directory after testing.
+Rollback the batch together and rebuild the debug client without the optional property. No database downgrade.

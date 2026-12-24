@@ -7,6 +7,7 @@ import sys
 
 from sqlalchemy import text
 
+from app.adapters.storage.local import configured_storage
 from app.core.config import Environment, load_settings
 from app.core.db.runtime import Database
 from app.core.limits.service import cleanup
@@ -39,8 +40,9 @@ async def serve(mode: str) -> None:
         signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
     for name in sorted(missing()):
         logging.warning("Pending obligation %s", name)
-    handlers = installed()
+    storage = configured_storage() if mode == "worker" else None
     db = Database("worker")
+    handlers = installed(media=(db, storage) if storage is not None else None)
     try:
         while not stop.is_set():
             try:

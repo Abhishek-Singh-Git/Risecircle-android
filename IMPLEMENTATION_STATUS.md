@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-12-25 | Backend integration 2 | H6B automation PASS
+
+Base `4055342`. [H6B evidence and owner commands](quality/evidence/BackendIntegration-H6B.txt). Local proof transport now uses an isolated HTTPS PUT service and disposable storage shared with the worker. The registered delivery runs validation and checks terminal state before settlement. Android debug loopback requires explicit certificate configuration. The upload confirmation clock is refreshed after locking. Restricted generic Retry-After forwarding to positive HTTP 429 delays. Owner rerun passed 60 backend tests including five Docker checks, 116 JVM tests and 68 emulator tests with two conditional skips. Manual picker-to-review verification remains open.
+
 ## 2026-12-24 | Backend integration 1 | H6A owner automation PASS
 
 Base `8944998` includes final Android integration. [H6A evidence and commands](quality/evidence/BackendIntegration-H6A.txt) cover S46-S48 upload status, proof attachment and explicit Android submission. New optional response field only. Existing review clock, proof disposal rules, D01-D22, migrations, privileges and RLS are unchanged. Revert this batch together to roll back, with no database downgrade. Owner results confirm 11 backend passes, clean Ruff and mypy, 114 JVM passes and 68 emulator passes with two conditional FoundationTest skips and zero failures. H6B covers local upload transport and worker dispatch after the owner commits H6A. No release gate changed.
