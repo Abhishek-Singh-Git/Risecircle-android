@@ -43,7 +43,8 @@ fun ProofScreen(
     io: CoroutineDispatcher = Dispatchers.IO,
     invalid: () -> Unit = onPickerCancelled,
     refresh: () -> Unit = {},
-    vote: ((String) -> Unit)? = null
+    vote: ((String) -> Unit)? = null,
+    submit: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -113,9 +114,15 @@ fun ProofScreen(
                 QuietText("One JPEG or PNG up to 8 MiB and 20 MP, or H.264 MP4 up to 25 MiB and 10 seconds.")
                 state.submissionState?.let { PageStatus("Submitted · review due ${state.reviewDueAt}") }
                 state.uploadState?.let { PageStatus("Upload · ${it.replace('_', ' ')}") }
-                if (state.intentId != null) QuietAction("Check upload status", action = refresh)
                 if (state.submissionState == null) {
-                    QuietText("Upload checks the file privately. This server doesn’t return a submission reference yet. Upload alone won’t count as a submission.")
+                    val asset = state.readyAssetId
+                    if (state.uploadState == "ready" && asset != null && submit != null) {
+                        QuietText("Your proof is ready. Submit it before the deadline to start the 12-hour review.")
+                        PrimaryAction("Submit proof for review") { submit(asset) }
+                    } else {
+                        QuietText("Uploading checks your file privately. Submit it after validation to start the review.")
+                        if (state.intentId != null) QuietAction("Check upload status", action = refresh)
+                    }
                     if (state.intentId == null || state.uploadState in setOf("rejected", "expired", "deleted")) {
                         QuietAction(if (video) "Video · Switch to image" else "Image · Switch to video") {
                             onSelectKind(if (video) ProofCaptureKind.PHOTO else ProofCaptureKind.SHORT_VIDEO)

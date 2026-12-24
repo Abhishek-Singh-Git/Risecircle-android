@@ -11,6 +11,7 @@ import dev.risecircle.shell.core.ui.issue
 import dev.risecircle.shell.feature.challenges.CompetitionActions
 import dev.risecircle.shell.feature.challenges.ReviewVote
 import java.security.MessageDigest
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +37,8 @@ data class ProofUiState(
     val transientBytes: ByteArray? = null,
     val error: String? = null,
     val confirmed: Boolean = false,
-    val verdict: String? = null
+    val verdict: String? = null,
+    val readyAssetId: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -45,6 +47,7 @@ data class ProofUiState(
             selectedKind == other.selectedKind &&
             intentId == other.intentId &&
             uploadState == other.uploadState &&
+            readyAssetId == other.readyAssetId &&
             submissionState == other.submissionState &&
             reviewDueAt == other.reviewDueAt &&
             activeGrantId == other.activeGrantId &&
@@ -77,6 +80,7 @@ class ProofViewModel @Inject constructor(
     private var viewing: Job? = null
     private var acknowledged: String? = null
     private var action: Job? = null
+    private var verifiedAttempt: String? = null
 
     internal fun vote(id: String, version: Int, verdict: String) {
         if (_ui.value.loading || _ui.value.verdict != null || version < 1) return
@@ -102,8 +106,14 @@ class ProofViewModel @Inject constructor(
         _ui.update { it.copy(loading = false, error = "Selection cancelled. No proof uploaded.") }
     }
 
+    // Retain the old parameter for callers. Only authenticated status can supply an asset.
+    @Suppress("UNUSED_PARAMETER")
     fun uploadSyntheticOrPicked(attemptId: String, mime: String, bytes: ByteArray, assetIdForSubmit: String? = null) {
-        if (_ui.value.loading) { bytes.fill(0); return }
+        if (_ui.value.loading || _ui.value.submissionState != null || _ui.value.readyAssetId != null) {
+            bytes.fill(0)
+            return
+        }
+        verifiedAttempt = null
         _ui.update { it.copy(loading = true, error = null, intentId = null, uploadState = null) }
         savedState.remove<String>(KEY_INTENT_ID)
         action = viewModelScope.launch {
@@ -120,14 +130,12 @@ class ProofViewModel @Inject constructor(
                             UploadPutResult.Uploaded -> {
                                 when (val confRes = repo.confirmUpload(intent.intentId)) {
                                     is Outcome.Received -> {
-                                        _ui.update {
-                                            it.copy(
-                                                loading = false,
-                                                uploadState = confRes.value.state
-                                            )
-                                        }
-                                        if (confRes.value.state == "ready" && assetIdForSubmit != null) {
-                                            submitReadyAsset(attemptId, assetIdForSubmit)
+                                        if (confRes.value.intentId != intent.intentId) {
+                                            _ui.update { it.copy(loading = false, uploadState = null,
+                                                error = "Could not confirm this upload. Check its status.") }
+                                        } else {
+                                            _ui.update { it.copy(loading = false, uploadState = confRes.value.state) }
+                                            if (confRes.value.state == "ready") checkUpload(attemptId)
                                         }
                                     }
                                     else -> _ui.update { it.copy(loading = false, uploadState = null, error = outcomeMessage(confRes)) }
@@ -153,17 +161,36 @@ class ProofViewModel @Inject constructor(
         }
     }
 
-    fun refreshUploadStatus() {
+    fun refreshUploadStatus() = checkUpload(null)
+
+    internal fun checkUpload(attemptId: String?) {
         val iid = _ui.value.intentId ?: return
-        if (_ui.value.loading) return
-        _ui.update { it.copy(loading = true, error = null) }
+        if (_ui.value.loading || _ui.value.submissionState != null) return
+        verifiedAttempt = null
+        _ui.update { it.copy(loading = true, error = null, readyAssetId = null) }
         action = viewModelScope.launch {
             when (val res = repo.getUploadStatus(iid)) {
-                is Outcome.Received -> _ui.update {
-                    it.copy(
-                        loading = false, uploadState = res.value.state,
-                        error = res.value.rejectionReason?.let { code -> "Validation rejected: $code" }
-                    )
+                is Outcome.Received -> {
+                    val status = res.value
+                    if (status.intentId != iid || (attemptId != null && status.attemptId != attemptId)) {
+                        _ui.update { it.copy(loading = false, uploadState = null,
+                            error = "This upload could not be matched to your attempt.") }
+                        return@launch
+                    }
+                    val asset = status.assetId?.takeIf { id ->
+                        status.state == "ready" && status.rejectionReason == null && id != iid &&
+                            runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
+                    }
+                    verifiedAttempt = if (asset != null) status.attemptId else null
+                    _ui.update { it.copy(
+                        loading = false, uploadState = status.state, readyAssetId = asset,
+                        error = when {
+                            status.rejectionReason != null -> "Validation rejected: ${status.rejectionReason}"
+                            status.state == "ready" && asset == null ->
+                                "No proof is available to submit. Check your challenge before trying again."
+                            else -> null
+                        }
+                    ) }
                 }
                 else -> _ui.update { it.copy(loading = false, uploadState = null, error = outcomeMessage(res)) }
             }
@@ -171,17 +198,21 @@ class ProofViewModel @Inject constructor(
     }
 
     fun submitReadyAsset(attemptId: String, assetId: String) {
-        viewModelScope.launch {
-            _ui.update { it.copy(loading = true, error = null) }
-            when (val res = repo.submitProof(attemptId, assetId)) {
-                is Outcome.Received -> _ui.update {
-                    it.copy(
-                        loading = false,
-                        submissionState = res.value.state,
-                        reviewDueAt = res.value.reviewDueAt
-                    )
-                }
-                else -> _ui.update { it.copy(loading = false, error = outcomeMessage(res)) }
+        val current = _ui.value
+        if (current.loading || current.submissionState != null || current.readyAssetId != assetId ||
+            current.uploadState != "ready" || attemptId != verifiedAttempt) return
+        verifiedAttempt = null
+        _ui.value = current.copy(loading = true, error = null, readyAssetId = null)
+        action = viewModelScope.launch {
+            val result = repo.submitProof(attemptId, assetId)
+            val receipt = (result as? Outcome.Received)?.value
+            if (receipt != null && receipt.attemptId == attemptId && receipt.state == "waiting_review" &&
+                receipt.submissionId.isNotBlank() && receipt.reviewDueAt.isNotBlank()) {
+                _ui.update { it.copy(loading = false, uploadState = null,
+                    submissionState = receipt.state, reviewDueAt = receipt.reviewDueAt) }
+            } else {
+                _ui.update { it.copy(loading = false, uploadState = null,
+                    error = "Submission unconfirmed. Check your challenge before trying again.") }
             }
         }
     }

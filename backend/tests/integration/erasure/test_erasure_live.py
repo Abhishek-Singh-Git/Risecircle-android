@@ -18,7 +18,6 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from httpx import ASGITransport, AsyncClient
 from psycopg import sql
-from sqlalchemy import text
 from testcontainers.core.container import DockerContainer
 
 from app.core.db.runtime import Database
@@ -246,7 +245,6 @@ async def _exercise_erasure_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 assert st1 == "completed"
                 st2 = await execute_erasure_cascade(session, request_id=req_id)
                 assert st2 == "completed"
-
 
             # Verify tombstone via fresh admin connection (worker role lacks SELECT on principals)
             with psycopg.connect(

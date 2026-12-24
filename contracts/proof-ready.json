@@ -1,0 +1,9 @@
+{
+  "asset_id": "e1f534a8-14ae-46f7-9012-d414066cda25",
+  "attempt_id": "42d01374-0600-4d6f-9996-e083420d1420",
+  "expires_at": "2026-12-23T10:15:00Z",
+  "intent_id": "4c582031-672e-42fc-bf87-ec51f9bf2b0a",
+  "kind": "image/jpeg",
+  "rejection_reason": null,
+  "state": "ready"
+}

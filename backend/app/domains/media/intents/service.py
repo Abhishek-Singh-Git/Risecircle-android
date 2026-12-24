@@ -240,10 +240,23 @@ async def get_upload_status(
         row = (
             await session.execute(
                 text(
-                    "SELECT id, attempt_id, mime_type, state, rejection_reason, expires_at "
-                    "FROM media.media_intents WHERE id = :iid"
+                    "SELECT i.id, i.attempt_id, i.mime_type, i.state, i.rejection_reason, "
+                    "i.expires_at, a.id AS asset_id "
+                    "FROM media.media_intents i "
+                    "LEFT JOIN media.media_assets a ON a.intent_id = i.id "
+                    "AND a.owner_id = i.owner_id AND a.attempt_id = i.attempt_id "
+                    "AND i.state = 'ready' AND a.attached_at IS NULL "
+                    "AND a.expires_at > clock_timestamp() "
+                    "AND EXISTS (SELECT 1 FROM challenges.challenge_attempts t "
+                    "WHERE t.id = i.attempt_id AND t.participant_id = i.owner_id "
+                    "AND t.mode = 'manual_proof' AND t.state = 'accepted' "
+                    "AND t.deadline > clock_timestamp() "
+                    "AND challenges.is_circle_member(t.circle_id, t.participant_id) "
+                    "AND challenges.is_circle_member(t.circle_id, t.reviewer_id) "
+                    "AND NOT challenges.is_blocked_pair(t.participant_id, t.reviewer_id)) "
+                    "WHERE i.id = :iid AND i.owner_id = :owner"
                 ),
-                {"iid": intent_id},
+                {"iid": intent_id, "owner": actor.subject},
             )
         ).first()
         if row is None:
@@ -251,6 +264,7 @@ async def get_upload_status(
         return UploadStatusResponse(
             intent_id=UUID(str(row.id)),
             attempt_id=UUID(str(row.attempt_id)),
+            asset_id=row.asset_id,
             kind=_as_mime(str(row.mime_type)),
             state=_as_state(str(row.state)),
             rejection_reason=str(row.rejection_reason)

@@ -18,8 +18,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from httpx import ASGITransport, AsyncClient
 from psycopg import sql
+from sqlalchemy import text
 from testcontainers.core.container import DockerContainer
 
+from app.core.db.runtime import Database
 from app.core.security.jwt import JwtKeySet
 from app.main import create_app
 
@@ -230,6 +232,47 @@ async def _exercise_submissions_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 json={"asset_id": str(asset2_id)},
             )
             assert r_wrong.status_code == 409
+
+            # A stale asset row alone does not establish readiness. A rejected
+            # transaction must leave it unconsumed for a subsequent valid submit.
+            worker = Database("worker")
+            try:
+                async with worker.transaction() as session:
+                    await session.execute(
+                        text("SELECT set_config('rise.scope', 'worker:media', true)")
+                    )
+                    await session.execute(
+                        text("UPDATE media.media_intents SET state = 'validating' WHERE id = :id"),
+                        {"id": intent1_id},
+                    )
+                    await session.execute(
+                        text("UPDATE media.media_assets SET expires_at = now() WHERE id = :id"),
+                        {"id": asset2_id},
+                    )
+                p2_hdr = {"Authorization": f"Bearer {keys.issue_access(p2_id, s_p2)[0]}"}
+                for aid, iid, asset, hdr in (
+                    (a1_id, intent1_id, asset1_id, p1_hdr),
+                    (a2_id, intent2_id, asset2_id, p2_hdr),
+                ):
+                    status = await cli.get(f"/v1/uploads/{iid}", headers=hdr)
+                    assert status.status_code == 200
+                    assert status.json()["asset_id"] is None
+                    denied = await cli.post(
+                        f"/v1/attempts/{aid}/submit", headers=hdr, json={"asset_id": str(asset)}
+                    )
+                    assert denied.status_code == 409
+                async with worker.transaction() as session:
+                    await session.execute(
+                        text("SELECT set_config('rise.scope', 'worker:media', true)")
+                    )
+                    await session.execute(
+                        text("UPDATE media.media_intents SET state = 'ready' WHERE id = :id"),
+                        {"id": intent1_id},
+                    )
+                ready = await cli.get(f"/v1/uploads/{intent1_id}", headers=p1_hdr)
+                assert ready.json()["asset_id"] == str(asset1_id)
+            finally:
+                await worker.engine.dispose()
 
             # 2. Valid submit -> waiting_review with exact +12h review_due_at
             r_sub = await cli.post(

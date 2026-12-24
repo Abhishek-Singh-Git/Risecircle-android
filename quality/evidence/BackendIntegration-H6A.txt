@@ -1,0 +1,55 @@
+Backend integration 1 | H6A | 2026-12-24 | PASS (owner-run H6A automation)
+Base 8944998. Covers validated status to deliberate attachment, S46-S48. No production changes to infrastructure.
+
+Owner results, 2026-12-24
+The commands below ran successfully. Backend selection 11 passed in 56.76s. Ruff lint clean, 367 formatted files, strict mypy clean on eight files.
+Android compile and JVM build 5m 9s. android/app/build/test-results/testDebugUnitTest/ contains 114 unique passes in 22 XML reports including all three ProofAttachmentTest cases.
+Connected build 13m 46s on Pixel_6_API_37 (Android 17). android/app/build/outputs/androidTest-results/connected/debug/ XML confirms 70 unique cases, 68 passed including validatedProofRequiresExplicitAccessibleSubmit, zero failed. The console counter 72/70 overcounts.
+FoundationTest.foundationRedisOutage and FoundationTest.emulatorToAsgiPostgresAndWorkerPath skipped without live arguments. No live result claimed.
+Nonblocking warnings included SDK XML version mismatch and two redundant safe calls in ProofScreen.kt. H6B remains open.
+
+Scope by file
+backend/app/domains/media/intents/wire.py adds optional nullable asset_id. Older payloads remain valid.
+backend/app/domains/media/intents/service.py selects only eligible owner assets. Status reveals no media location.
+backend/app/domains/challenges/submissions/service.py rechecks intent binding, membership, block state, attempt deadline and asset expiry after locks. A denial rolls back consumption. Existing transaction records submission, history and review event. The review clock starts on submission, never upload.
+backend/app/core/http/contracts.py exports contracts/proof-ready.json and contracts/openapi.json via python -B -m app.core.http.contracts from backend with APP_ENV=test. No other OpenAPI delta.
+backend/tests/contracts/test_wire.py checks legacy decode, UUID, no storage keys and required submit ID.
+backend/tests/integration/media/test_media_intents_live.py adds JPEG validation through owner submit and disappearance of the reference. Uses the existing in-process storage adapter with the actual validator called directly, PostgreSQL, Redis and ASGI.
+backend/tests/integration/challenges/test_submissions_live.py covers stale intent, expired asset, rollback and retry alongside existing cross-owner and duplicate checks.
+backend/tests/integration/erasure/test_erasure_live.py removes one pre-existing unused import and one blank line for repo-wide Ruff checks. No assertion changes.
+Android feature/proof/ProofWire.kt decodes absent and null asset_id. ProofViewModel.kt correlates the response and rejects wrong, stale or duplicate actions. Saved state retains only the upload reference for this flow. Recheck after process death. No automatic retry on ambiguous submission.
+Android feature/proof/ProofScreen.kt shows a deliberate submit action. core/navigation/CompetitionRoutes.kt binds it to the current route.
+ProofAttachmentTest.kt adds three JVM tests for authorized requests, fixture decoding, mismatches, double actions and conflict handling. TrackDPhaseThreeUiTest.kt covers unavailable and explicit submission with double type, reduced motion and a minimum 48 dp target.
+API_CONTRACTS.md, IMPLEMENTATION_STATUS.md and quality/evidence/TRACK_D_INTEGRATION_GAPS.md record the contract and open work.
+
+Local static review
+Ruff check and format --check app tests clean (367 formatted files). Strict mypy on eight changed Python files reported no issues. Reviewed imports in all changed source and tests. Kotlin PSI parsed 173 files with zero syntax errors. No Gradle or device execution here. All five exporter artifacts matched on regeneration. Removing the asset_id property makes the parsed OpenAPI identical to base.
+No migration, new privilege, RLS or SECURITY DEFINER change. D01-D22 unchanged. Roll back the batch together. Older responses hide the submit control.
+H6B still open. Test storage and direct validator calls cannot establish network PUT or registered worker completion. No claim of end-to-end picker operation. No deployment or cloud validation.
+
+Owner PowerShell verification with Docker Desktop Linux engine, ffmpeg and ffprobe, and a running unlocked Pixel_6_API_37
+Set-Location "C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android\backend"
+.\.venv\Scripts\pytest.exe -p no:cacheprovider tests/contracts/test_wire.py tests/integration/media tests/integration/challenges/test_submissions_live.py tests/security/media/test_media_security_matrix.py tests/integration/erasure/test_erasure_live.py -q
+.\.venv\Scripts\ruff.exe check app tests
+.\.venv\Scripts\ruff.exe format --check app tests
+.\.venv\Scripts\mypy.exe --strict app/core/http/contracts.py app/domains/challenges/submissions/service.py app/domains/media/intents/service.py app/domains/media/intents/wire.py tests/contracts/test_wire.py tests/integration/challenges/test_submissions_live.py tests/integration/erasure/test_erasure_live.py tests/integration/media/test_media_intents_live.py
+Set-Location ..
+$env:JAVA_HOME = "$HOME\Documents\Codex\2026-09-27\re\work\android-tools\jdk\jdk-17.0.20.1+1"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\gradlew.bat -p android --console=plain :app:compileDebugKotlin :app:testDebugUnitTest
+.\android\gradlew.bat -p android --console=plain :app:connectedDebugAndroidTest
+
+Owner only after verification and evidence update, from repository root
+git status --short
+git add -- API_CONTRACTS.md IMPLEMENTATION_STATUS.md android/app/src/androidTest/kotlin/dev/risecircle/shell/TrackDPhaseThreeUiTest.kt
+git add -- android/app/src/main/kotlin/dev/risecircle/shell/core/navigation/CompetitionRoutes.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofScreen.kt android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofViewModel.kt
+git add -- android/app/src/main/kotlin/dev/risecircle/shell/feature/proof/ProofWire.kt android/app/src/test/kotlin/dev/risecircle/shell/ProofAttachmentTest.kt backend/app/core/http/contracts.py
+git add -- backend/app/domains/challenges/submissions/service.py backend/app/domains/media/intents/service.py backend/app/domains/media/intents/wire.py
+git add -- backend/tests/contracts/test_wire.py backend/tests/integration/challenges/test_submissions_live.py backend/tests/integration/erasure/test_erasure_live.py
+git add -- backend/tests/integration/media/test_media_intents_live.py contracts/openapi.json contracts/proof-ready.json
+git add -- quality/evidence/BackendIntegration-H6A.txt quality/evidence/TRACK_D_INTEGRATION_GAPS.md
+git diff --cached --check
+git diff --cached --stat
+git commit -m "feat(proof): return eligible asset references and submit validated proof explicitly"
+git push origin main

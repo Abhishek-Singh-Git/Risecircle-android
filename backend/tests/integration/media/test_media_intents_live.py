@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import io
 import json
 import secrets
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -18,12 +19,14 @@ from alembic.config import Config
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from httpx import ASGITransport, AsyncClient
+from PIL import Image
 from psycopg import sql
 from sqlalchemy import text
 from testcontainers.core.container import DockerContainer
 
 from app.core.db.runtime import Database
 from app.core.security.jwt import JwtKeySet
+from app.domains.media.assets.service import process_validation_intent
 from app.jobs.orphans.processor import sweep_orphan_uploads
 from app.main import create_app
 
@@ -250,6 +253,7 @@ async def _exercise_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
             assert r_stat.status_code == 200
             assert "url" not in r_stat.json()
             assert r_stat.json()["state"] == "confirmed"
+            assert r_stat.json()["asset_id"] is None
 
             # 3. Orphan sweep deletes expired pending_upload objects and records delete_receipts
             worker_db = Database("worker")
@@ -301,5 +305,57 @@ async def _exercise_media_intents_live(monkeypatch: pytest.MonkeyPatch) -> None:
                         )
                     ).scalar_one()
                     assert rc == "expired"
+
+                # Use the real validator, not a seeded reference, to bridge S46 through S48.
+                image = io.BytesIO()
+                Image.new("RGB", (64, 64), "green").save(image, format="JPEG")
+                photo = image.getvalue()
+                created = await cli.post(
+                    f"/v1/attempts/{attempt_id}/uploads",
+                    headers=p1_hdr,
+                    json={
+                        "kind": "image/jpeg",
+                        "bytes": len(photo),
+                        "sha256": hashlib.sha256(photo).hexdigest(),
+                    },
+                )
+                assert created.status_code == 201
+                upload = created.json()
+                iid = UUID(upload["intent_id"])
+                url = f"/v1/uploads/{iid}"
+                object_key = upload["url"].removeprefix("https://storage.local/quarantine/")
+                assert (
+                    storage.put_via_signed_url(
+                        key=object_key, body=photo, headers=upload["required_headers"]
+                    )
+                    == 200
+                )
+                assert (await cli.post(f"{url}/confirm", headers=p1_hdr)).status_code == 202
+                assert await process_validation_intent(worker_db, storage, intent_id=iid) == "ready"
+                assert storage.head_object(key=object_key) is None
+                assert (await cli.get(url, headers=rev_hdr)).status_code == 404
+                ready = await cli.get(url, headers=p1_hdr)
+                assert ready.status_code == 200
+                data = ready.json()
+                assert data["state"] == "ready" and data["attempt_id"] == str(attempt_id)
+                assert UUID(data["asset_id"]) != iid
+                assert set(data) == {
+                    "intent_id",
+                    "attempt_id",
+                    "kind",
+                    "state",
+                    "asset_id",
+                    "rejection_reason",
+                    "expires_at",
+                }
+                submit_url = f"/v1/attempts/{attempt_id}/submit"
+                wrong = await cli.post(submit_url, headers=p1_hdr, json={"asset_id": str(iid)})
+                assert wrong.status_code == 409
+                submitted = await cli.post(
+                    submit_url, headers=p1_hdr, json={"asset_id": data["asset_id"]}
+                )
+                assert submitted.status_code == 200
+                assert submitted.json()["state"] == "waiting_review"
+                assert (await cli.get(url, headers=p1_hdr)).json()["asset_id"] is None
             finally:
                 await worker_db.engine.dispose()

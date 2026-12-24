@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-12-24 | Backend integration 1 | H6A owner automation PASS
+
+Base `8944998` includes final Android integration. [H6A evidence and commands](quality/evidence/BackendIntegration-H6A.txt) cover S46-S48 upload status, proof attachment and explicit Android submission. New optional response field only. Existing review clock, proof disposal rules, D01-D22, migrations, privileges and RLS are unchanged. Revert this batch together to roll back, with no database downgrade. Owner results confirm 11 backend passes, clean Ruff and mypy, 114 JVM passes and 68 emulator passes with two conditional FoundationTest skips and zero failures. H6B covers local upload transport and worker dispatch after the owner commits H6A. No release gate changed.
+
 ## 2026-12-23 | Track D final integration | Android automation PASS
 
 Base `cf27d84` records Phase 4. The owner confirmed the commit and push. [Final integration evidence](quality/evidence/TrackD-FinalIntegration.txt) covers Android sync ordering, access loss, the 50-message chat window, inbox freshness and quiet hours, explicit logout cleanup, active-screen queue reconciliation and a Retrofit contract check. The [gap register](quality/evidence/TRACK_D_INTEGRATION_GAPS.md) distinguishes client changes from missing server data. The project register now links previously approved D decisions. No decision changed.

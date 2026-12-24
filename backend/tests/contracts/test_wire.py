@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException
 from app.core.http.boundary import PROTECTED, PUBLIC, WEB_PUBLIC, require_current
 from app.core.http.contracts import ROOT, artifacts
 from app.core.http.wire import Cursors, Envelope, Page, PageRequest, Position, Resource
+from app.domains.media.intents.wire import UploadStatusResponse
 from app.main import create_app, create_internal_app
 
 
@@ -198,3 +199,16 @@ def test_actor_filter_expiry_and_tampering() -> None:
     for bad in ("", token + "=", token[:-4], ("B" if token[0] == "A" else "A") + token[1:]):
         with pytest.raises(ValueError, match="invalid cursor"):
             signer.read(bad, actor, filters, now)
+
+
+def test_proof_status_is_additive_and_does_not_expose_storage() -> None:
+    fixture = json.loads((ROOT / "proof-ready.json").read_bytes())
+    status = UploadStatusResponse.model_validate(fixture)
+    assert status.state == "ready"
+    assert status.asset_id is not None and status.asset_id != status.intent_id
+    assert not {"url", "object_key", "sanitized_key", "owner_id"}.intersection(fixture)
+    del fixture["asset_id"]
+    assert UploadStatusResponse.model_validate(fixture).asset_id is None
+    schema = json.loads((ROOT / "openapi.json").read_bytes())["components"]["schemas"]
+    assert "asset_id" not in schema["UploadStatusResponse"]["required"]
+    assert "asset_id" in schema["SubmitProofRequest"]["required"]

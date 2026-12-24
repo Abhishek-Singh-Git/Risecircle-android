@@ -99,6 +99,20 @@ class TrackDPhaseThreeUiTest {
         }
         reveal("Upload · ready")
         reveal("Check upload status")
+        ui.onNodeWithText("Submit proof for review").assertDoesNotExist()
+        ui.onNodeWithText("Submitted", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun validatedProofRequiresExplicitAccessibleSubmit() {
+        val asset = "e1f534a8-14ae-46f7-9012-d414066cda25"
+        var submitted: String? = null
+        render(dark = true) {
+            ProofScreen(ProofUiState(intentId = "i", uploadState = "ready", readyAssetId = asset),
+                "a", false, {}, {}, { _, _ -> }, {}, {}, {}, {}, submit = { submitted = it })
+        }
+        assertEquals(null, submitted)
+        tap("Submit proof for review")
+        assertEquals(asset, submitted)
         ui.onNodeWithText("Submitted", substring = true).assertDoesNotExist()
     }
 

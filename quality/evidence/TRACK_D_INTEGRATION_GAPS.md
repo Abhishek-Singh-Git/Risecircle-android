@@ -1,5 +1,16 @@
 # Track D integration gaps
 
+## Backend integration queue, 2026-12-24
+
+These notes supersede the earlier H6 diagnosis. The Android picker already reads selected content. Its legacy callback name does not mean the app supplies synthetic proof. [Batch 1 evidence](BackendIntegration-H6A.txt).
+
+| Area | Current status and follow-up |
+| --- | --- |
+| H6A | Owner automation PASS on 2026-12-24. 11 backend, 114 JVM and 68 emulator passes with two conditional skips. Owner upload status may return a validated asset UUID. Android checks the intent and attempt and requires explicit submission. The server checks entitlement and attachment eligibility again in the transaction. |
+| H6B | OPEN. The process-local storage adapter issues storage.local URLs without a real local HTTP PUT service. The registered media_validation_effect is a no-op. The test invokes the validator directly. Verify isolated local upload transport, origin handling and actual queue dispatch before claiming picker-to-review success. No cloud setup. |
+| H2, H5 | OPEN. Attempt goal criteria and authorized appeal discovery by attempt still need server work. Preserve the Android distinction between an unknown name and a deleted party. |
+| Remaining review | Check H1 paging and H3-H4/H7-H9 against live contracts. Audit inbox event correlation and pagination (N1-N3), chat history/repair (C1-C3, R1), availability and feed (T1), personal budgets, hidden apps and authorized episode reads (G3-G4). Reconcile A1-A6, G1-G2, T2 and E1 against current server paths and evidence. Keep manual verification distinct from missing API behavior. G5 and external gates remain excluded. |
+
 ## Final Android integration, 2026-12-23
 
 Base `cf27d84`. [Source and owner verification plan](TrackD-FinalIntegration.txt). **Owner Android automation PASS.** XML confirms 111 JVM and 67 device passes, two expected live skips and zero failures. This section supersedes the matching historical observations below. The Phase 4 results predate these changes.

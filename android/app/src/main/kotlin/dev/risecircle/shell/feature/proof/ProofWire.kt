@@ -48,7 +48,8 @@ data class UploadStatusResponseDto(
     val kind: String,
     val state: String,
     @SerialName("rejection_reason") val rejectionReason: String? = null,
-    @SerialName("expires_at") val expiresAt: String
+    @SerialName("expires_at") val expiresAt: String,
+    @SerialName("asset_id") val assetId: String? = null
 )
 
 @Serializable

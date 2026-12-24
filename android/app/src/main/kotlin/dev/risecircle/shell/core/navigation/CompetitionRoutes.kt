@@ -111,7 +111,8 @@ internal fun NavGraphBuilder.competitionRoutes(nav: NavHostController, clock: Cl
         ProofScreen(state, route.attemptId, route.isReviewer, model::selectCaptureKind, model::onPickerCancelled,
             { mime, bytes -> model.uploadSyntheticOrPicked(route.attemptId, mime, bytes) },
             model::openOneTimeProof, model::acknowledgeFirstFrameRendered, model::disposeTransientViewer,
-            back, io = model.threads.io, invalid = model::invalidMedia, refresh = model::refreshUploadStatus,
+            back, io = model.threads.io, invalid = model::invalidMedia, refresh = { model.checkUpload(route.attemptId) },
+            submit = { asset -> model.submitReadyAsset(route.attemptId, asset) },
             vote = { model.vote(route.attemptId, route.version, it) })
     }
     memberScreen<RankingsRoute> { entry ->

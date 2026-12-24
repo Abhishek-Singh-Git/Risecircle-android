@@ -55,3 +55,7 @@ class UploadStatusResponse(BaseModel):
     state: IntentState
     rejection_reason: str | None = None
     expires_at: datetime
+    asset_id: UUID | None = Field(
+        default=None,
+        description="Validated asset available for this owner and attempt. Rechecked on submit.",
+    )

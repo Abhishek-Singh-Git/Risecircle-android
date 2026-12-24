@@ -5010,6 +5010,19 @@
       "UploadStatusResponse": {
         "additionalProperties": false,
         "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Validated asset available for this owner and attempt. Rechecked on submit.",
+            "title": "Asset Id"
+          },
           "attempt_id": {
             "format": "uuid",
             "title": "Attempt Id",

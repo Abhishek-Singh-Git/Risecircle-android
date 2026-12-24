@@ -1,7 +1,7 @@
 """Canonical, offline public contract exporter. No runtime schema endpoint."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import FastAPI
 
 from app.core.http.wire import ERRORS, Envelope, Page, PageRequest, Resource, envelope
+from app.domains.media.intents.wire import UploadStatusResponse
 
 ROOT = Path(__file__).resolve().parents[4] / "contracts"
 SAMPLE = UUID("4c582031-672e-42fc-bf87-ec51f9bf2b0a")
@@ -74,6 +75,14 @@ def artifacts(app: FastAPI) -> dict[str, bytes]:
             "timestamp": page.model_dump(mode="json")["server_time"],
         },
         "openapi.json": app.openapi(),
+        "proof-ready.json": UploadStatusResponse(
+            intent_id=SAMPLE,
+            attempt_id=UUID("42d01374-0600-4d6f-9996-e083420d1420"),
+            kind="image/jpeg",
+            state="ready",
+            expires_at=datetime.fromisoformat("2026-12-23T10:15:00Z"),
+            asset_id=UUID("e1f534a8-14ae-46f7-9012-d414066cda25"),
+        ).model_dump(mode="json"),
         "errors.json": examples(),
         "page.json": page.model_dump(mode="json"),
     }
