@@ -33,6 +33,8 @@ def _base_stage_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "FCM_ADAPTER",
         "FCM_SERVICE_ACCOUNT_JSON",
         "APP_SECRET",
+        "LIMIT_HMAC_KEY",
+        "OTP_HMAC_KEY",
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("APP_ENV", "stage")
@@ -78,9 +80,19 @@ def test_stage_scheduler_allows_missing_storage_mail_fcm(monkeypatch: pytest.Mon
     assert validate_worker_readiness("scheduler") is None
 
 
-def test_stage_worker_validates_storage_mail_and_fcm(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_stage_worker_validates_otp_storage_mail_and_fcm(monkeypatch: pytest.MonkeyPatch) -> None:
     _base_stage_env(monkeypatch)
-    # Missing storage fails
+    # Missing OTP_HMAC_KEY fails fast
+    with pytest.raises(ConfigurationError, match="OTP_HMAC_KEY"):
+        validate_worker_readiness("worker")
+
+    # Duplicate OTP_HMAC_KEY matching APP_SECRET fails
+    monkeypatch.setenv("OTP_HMAC_KEY", __import__("os").environ["APP_SECRET"])
+    with pytest.raises(ConfigurationError, match="OTP_HMAC_KEY"):
+        validate_worker_readiness("worker")
+
+    # Distinct valid OTP_HMAC_KEY passes OTP check; next fails on missing storage
+    monkeypatch.setenv("OTP_HMAC_KEY", secrets.token_hex(32))
     with pytest.raises(ConfigurationError):
         validate_worker_readiness("worker")
 

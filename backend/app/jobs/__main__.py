@@ -17,6 +17,7 @@ from app.core.lifecycle.retention import run_retention_sweep
 from app.core.limits.service import cleanup
 from app.domains.challenges.resolution.service import settle_due_reviews
 from app.domains.challenges.service import register_challenge_notifications
+from app.domains.identity.security import otp_key
 from app.domains.media.assets.service import sweep_unattached_assets
 from app.domains.support.service import register_support_safety
 from app.jobs.boundaries.processor import process_due_boundaries_tick
@@ -63,6 +64,7 @@ def validate_worker_readiness(mode: str) -> StoragePort | None:
         if settings.app_secret is None:
             raise ConfigurationError("APP_SECRET is required in stage/prod workers")
         if mode == "worker":
+            otp_key()
             storage = build_storage_adapter(settings.environment, required=True)
             build_mail_adapter()
             build_fcm_adapter()

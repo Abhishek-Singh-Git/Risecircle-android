@@ -41,8 +41,9 @@ def _ephemeral_test_key() -> tuple[str, RSAPrivateKey, RSAPublicKey]:
 
 
 def _parse_private_key(pem: str) -> RSAPrivateKey:
+    normalized = pem.replace("\\n", "\n") if "\\n" in pem else pem
     try:
-        key = serialization.load_pem_private_key(pem.encode("utf-8"), password=None)
+        key = serialization.load_pem_private_key(normalized.encode("utf-8"), password=None)
     except Exception:
         raise ConfigurationError("invalid JWT private key") from None
     if not isinstance(key, RSAPrivateKey) or key.key_size < _MIN_RSA_BITS:
@@ -51,8 +52,9 @@ def _parse_private_key(pem: str) -> RSAPrivateKey:
 
 
 def _parse_public_key(pem: str) -> RSAPublicKey:
+    normalized = pem.replace("\\n", "\n") if "\\n" in pem else pem
     try:
-        key = serialization.load_pem_public_key(pem.encode("utf-8"))
+        key = serialization.load_pem_public_key(normalized.encode("utf-8"))
     except Exception:
         raise ConfigurationError("invalid JWT public key") from None
     if not isinstance(key, RSAPublicKey) or key.key_size < _MIN_RSA_BITS:
