@@ -247,6 +247,21 @@ async def _exercise_challenges_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 a1 = attempts[str(p1_id)]
                 a2 = attempts[str(p2_id)]
 
+                for invitation in r_ch.json()["attempts"]:
+                    assert invitation["required_unit"] == "minutes"
+                    assert invitation["target_amount"] == 30
+                    assert invitation["bound_goal_id"] is None
+
+                pending = await cli.get("/v1/me/challenges?view=pending", headers=p1_hdr)
+                assert pending.status_code == 200
+                mine = next(
+                    a
+                    for c in pending.json()["challenges"]
+                    for a in c["attempts"]
+                    if a["attempt_id"] == a1
+                )
+                assert (mine["required_unit"], mine["target_amount"]) == ("minutes", 30)
+
                 # 3. p1 accepts with owned goal; p2 declines (terminal)
                 acc1 = await cli.post(
                     f"/v1/attempts/{a1}/decision",
@@ -278,6 +293,20 @@ async def _exercise_challenges_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 assert rev_read.status_code == 200
                 assert rev_read.json()["state"] == "accepted"
                 assert rev_read.json()["bound_goal_id"] is None
+
+                for response in (acc1, dec2, rev_read):
+                    assert response.json()["required_unit"] == "minutes"
+                    assert response.json()["target_amount"] == 30
+                listing = await cli.get("/v1/me/challenges", headers=cr_hdr)
+                assert listing.status_code == 200
+                reviewed = next(
+                    a
+                    for c in listing.json()["challenges"]
+                    for a in c["attempts"]
+                    if a["attempt_id"] == a1
+                )
+                assert reviewed["bound_goal_id"] is None
+                assert (reviewed["required_unit"], reviewed["target_amount"]) == ("minutes", 30)
 
                 # 5. Membership revocation voids p1's active attempt
                 worker_db = Database("worker")

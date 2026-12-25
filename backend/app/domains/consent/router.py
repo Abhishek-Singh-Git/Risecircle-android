@@ -140,6 +140,19 @@ async def replace_contract(
     )
 
 
+@router.get(
+    "/me/hidden-apps",
+    status_code=200,
+    response_model=HiddenAppsResponse,
+    responses=_CONSENT_ERRORS,
+)
+async def get_hidden_apps(
+    request: Request,
+    actor: Annotated[Actor, Depends(authorize)],
+) -> HiddenAppsResponse:
+    return await service.get_hidden_apps(_database(request), actor=actor)
+
+
 @router.put(
     "/me/hidden-apps",
     status_code=200,

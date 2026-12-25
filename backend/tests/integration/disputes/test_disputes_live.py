@@ -8,7 +8,7 @@ import secrets
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -202,6 +202,9 @@ async def _exercise_disputes_live(monkeypatch: pytest.MonkeyPatch) -> None:
             assert r_str.status_code == 403
 
             # 2. Participant opens dispute; reviewer submits written statement
+            lookup = f"/v1/attempts/{att_id}/disputes"
+            assert (await cli.get(lookup, headers=rev_hdr)).status_code == 404
+            assert (await cli.get(lookup)).status_code == 401
             r_open = await cli.post(
                 f"/v1/attempts/{att_id}/disputes",
                 headers=p1_hdr,
@@ -211,6 +214,17 @@ async def _exercise_disputes_live(monkeypatch: pytest.MonkeyPatch) -> None:
             case_id = r_open.json()["case_id"]
             assert r_open.json()["provisional"] is True
 
+            for party in (rev_hdr, p1_hdr):
+                found = await cli.get(lookup, headers=party)
+                assert found.status_code == 200
+                assert found.json()["case_id"] == case_id
+                assert found.json()["attempt_id"] == str(att_id)
+            outsider = await cli.get(lookup, headers=str_hdr)
+            assert outsider.status_code == 404
+            assert case_id not in outsider.text
+            assert (
+                await cli.get(f"/v1/attempts/{uuid4()}/disputes", headers=p1_hdr)
+            ).status_code == 404
             r_resp = await cli.put(
                 f"/v1/disputes/{case_id}/statement",
                 headers=rev_hdr,
@@ -277,7 +291,5 @@ async def _exercise_disputes_live(monkeypatch: pytest.MonkeyPatch) -> None:
                 await admin_db.engine.dispose()
 
 
-def uuid_from(raw: str):
-    from uuid import UUID
-
+def uuid_from(raw: str) -> UUID:
     return UUID(raw)

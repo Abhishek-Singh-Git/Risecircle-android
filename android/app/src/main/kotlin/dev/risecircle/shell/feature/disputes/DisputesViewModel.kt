@@ -9,6 +9,7 @@ import dev.risecircle.shell.core.ui.issue
 import dev.risecircle.shell.feature.challenges.CompetitionActions
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +37,7 @@ class DisputesViewModel @Inject constructor(
     internal fun enter(id: String?) {
         val known = id ?: savedState.get<String>("caseRef") ?: attempt?.let { actions.caseFor(it) }
         if (known != null) loadDispute(known)
+        else if (attempt != null) perform(null, false) { repo.findByAttempt(attempt) }
     }
     internal fun hide() {
         task?.cancel()
@@ -67,7 +69,16 @@ class DisputesViewModel @Inject constructor(
         if (_ui.value.loading) return
         _ui.update { it.copy(loading = true, dispute = null, error = null) }
         task = viewModelScope.launch {
-            when (val result = request()) {
+            val initial = request()
+            ensureActive()
+            val conflict = write && id == null && initial is Outcome.Denied && initial.status == 409
+            val result = if (conflict && attempt != null) repo.findByAttempt(attempt) else initial
+            ensureActive()
+            if (!write && id == null && result is Outcome.Denied && result.status == 404) {
+                _ui.update { DisputesUiState(draftStatement = it.draftStatement) }
+                return@launch
+            }
+            when (result) {
                 is Outcome.Received -> {
                     val case = result.value
                     if ((attempt != null && case.attemptId != attempt) || (id != null && id != case.caseId)) {
@@ -76,10 +87,10 @@ class DisputesViewModel @Inject constructor(
                         savedState["caseRef"] = case.caseId
                         actions.caseFor(case.attemptId, case.caseId)
                         _ui.update { DisputesUiState(dispute = case,
-                            draftStatement = if (write) "" else it.draftStatement) }
+                            draftStatement = if (write && !conflict) "" else it.draftStatement) }
                     }
                 }
-                else -> _ui.update { it.copy(loading = false, error = if (result is Outcome.Denied && result.status == 409)
+                else -> _ui.update { it.copy(loading = false, error = if (conflict || (result is Outcome.Denied && result.status == 409))
                     "The window may have closed or an appeal already exists. Check your case reference."
                     else result.issue()) }
             }

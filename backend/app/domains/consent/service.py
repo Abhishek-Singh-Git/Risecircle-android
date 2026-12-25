@@ -231,6 +231,17 @@ async def replace_contract(
     raise HTTPException(404)
 
 
+async def get_hidden_apps(db: Database, *, actor: Actor) -> HiddenAppsResponse:
+    async with scoped(db, actor, "consent.hidden_apps.read", actor.subject) as session:
+        rows = (
+            await session.execute(
+                text("SELECT package_name FROM consent.get_hidden_apps(:p_owner)"),
+                {"p_owner": actor.subject},
+            )
+        ).all()
+    return HiddenAppsResponse(packages=[str(r.package_name) for r in rows])
+
+
 async def put_hidden_apps(
     db: Database,
     *,

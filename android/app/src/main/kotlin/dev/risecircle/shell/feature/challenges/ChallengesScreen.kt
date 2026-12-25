@@ -129,6 +129,7 @@ fun ChallengesScreen(
                 val id = a.attemptId
                 Column(verticalArrangement = Arrangement.spacedBy(RiseSpace.gap)) {
                     Text(a.conditions, style = MaterialTheme.typography.titleMedium)
+                    if (a.acceptsUnit(a.requiredUnit)) QuietText("Target: ${a.targetAmount} ${a.requiredUnit}")
                     val role = if (participant) "Reviewer" else "Participant"
                     QuietText("$role · $name · ${a.state.replace('_', ' ')}")
                     a.stakes?.let { QuietText("Stakes · $it") }
@@ -138,18 +139,23 @@ fun ChallengesScreen(
                     }
                     if (participant && a.state == "invited" && seconds > 0) {
                         val logs = a.mode == "log_rule"
+                        val compatible = availableGoals.filter { a.acceptsUnit(state.goalUnits[it.first]) }
+                        val selected = choices[id]?.takeIf { key -> compatible.any { it.first == key } }
                         if (logs) {
-                            QuietText("Choose your private goal. Confirm the unit and target with the organizer. RiseCircle checks the unit when you accept.")
-                            state.goalIssue?.let { PageStatus(it, true) }
-                            if (availableGoals.isEmpty()) QuietText("Add a goal in Today, then refresh.")
-                            availableGoals.forEach { (key, title) ->
+                            when {
+                                !a.acceptsUnit(a.requiredUnit) -> QuietText("Target unavailable. Refresh before accepting.")
+                                state.goalIssue != null -> PageStatus(state.goalIssue, true)
+                                compatible.isEmpty() -> QuietText("Add a goal in ${a.requiredUnit} in Today, then refresh.")
+                                else -> QuietText("Choose a private goal in ${a.requiredUnit}.")
+                            }
+                            compatible.forEach { (key, title) ->
                                 QuietAction(if (choices[id] == key) "Selected · $title" else "Choose $title") {
                                     choices = choices + (id to key)
                                 }
                             }
                         }
-                        QuietAction("Accept", !logs || choices[id] != null) {
-                            onSelectGoal(if (logs) choices[id] else null)
+                        QuietAction("Accept", !logs || selected != null) {
+                            onSelectGoal(selected)
                             onDecideAttempt(id, "accept", a.deadline)
                         }
                         QuietAction("Decline permanently") { onDecideAttempt(id, "decline", a.deadline) }

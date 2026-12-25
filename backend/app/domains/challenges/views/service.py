@@ -38,6 +38,7 @@ async def list_challenges_by_view(
                 "SELECT c.id AS cid, c.circle_id, c.creator_id, c.conditions, "
                 "c.stakes_text, c.deadline, c.mode, "
                 "a.id AS aid, a.participant_id, a.reviewer_id, a.state, "
+                "a.locked_unit, a.locked_target_amount, "
                 "a.version, a.bound_goal_id, a.decided_at "
                 "FROM challenges.challenges c "
                 "JOIN challenges.challenge_attempts a ON a.challenge_id = c.id "
@@ -50,6 +51,7 @@ async def list_challenges_by_view(
                 "SELECT c.id AS cid, c.circle_id, c.creator_id, c.conditions, "
                 "c.stakes_text, c.deadline, c.mode, "
                 "a.id AS aid, a.participant_id, a.reviewer_id, a.state, "
+                "a.locked_unit, a.locked_target_amount, "
                 "a.version, a.bound_goal_id, a.decided_at "
                 "FROM challenges.challenges c "
                 "JOIN challenges.challenge_attempts a ON a.challenge_id = c.id "
@@ -62,6 +64,7 @@ async def list_challenges_by_view(
                 "SELECT c.id AS cid, c.circle_id, c.creator_id, c.conditions, "
                 "c.stakes_text, c.deadline, c.mode, "
                 "a.id AS aid, a.participant_id, a.reviewer_id, a.state, "
+                "a.locked_unit, a.locked_target_amount, "
                 "a.version, a.bound_goal_id, a.decided_at "
                 "FROM challenges.challenges c "
                 "JOIN challenges.challenge_attempts a ON a.challenge_id = c.id "
@@ -95,6 +98,8 @@ async def list_challenges_by_view(
                     participant_id=UUID(str(r.participant_id)),
                     reviewer_id=UUID(str(r.reviewer_id)),
                     mode=cast(ChallengeMode, str(r.mode)),
+                    required_unit=r.locked_unit,
+                    target_amount=r.locked_target_amount,
                     state=cast(AttemptState, str(r.state)),
                     version=int(r.version),
                     conditions=str(r.conditions),

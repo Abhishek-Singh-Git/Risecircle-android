@@ -72,8 +72,24 @@ class ProofUploadClient @Inject constructor() {
             url.fragment != null
         ) return false
         if (url.host == "storage.local") return url.port == 443
+        if (url.port == 443 && matchesAllowedHost(url.host, BuildConfig.PROOF_UPLOAD_HOSTS)) {
+            return true
+        }
         return localEnabled && url.host == "127.0.0.1" && url.port == 9443 &&
             url.query == null && url.encodedPath.matches(Regex("/put/[A-Za-z0-9_-]{43}"))
+    }
+
+    private fun matchesAllowedHost(host: String, rawAllowlist: String): Boolean {
+        val h = host.lowercase()
+        if (h == "localhost" || h == "127.0.0.1" || rawAllowlist.isBlank()) return false
+        return rawAllowlist.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.any { pattern ->
+            if (pattern.startsWith("*.")) {
+                val suffix = pattern.removePrefix("*")
+                h.endsWith(suffix) && h.length > suffix.length
+            } else {
+                h == pattern
+            }
+        }
     }
 
     fun putConditional(

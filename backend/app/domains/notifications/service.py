@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.core.db.runtime import Database
+from app.core.http.pagination import decode_page_cursor, encode_page_cursor
 from app.core.security.context import Actor, scoped
 from app.domains.notifications.wire import (
     Category,
@@ -33,23 +34,42 @@ async def list_inbox(
     *,
     actor: Actor,
     limit: int = 20,
+    cursor: str | None = None,
 ) -> InboxListResponse:
     bounded = max(1, min(limit, 50))
+    before_at: datetime | None = None
+    before_id: UUID | None = None
+    if cursor is not None:
+        before_at, before_id = decode_page_cursor(cursor)
     async with scoped(db, actor, "notifications.inbox.list", actor.subject) as session:
         rows = (
             await session.execute(
                 text(
-                    "SELECT id, category, target_kind, target_id, summary, "
+                    "SELECT id, event_id, category, target_kind, target_id, summary, "
                     "created_at, expires_at, read_at "
-                    "FROM notifications.list_inbox(:p_user, :p_limit)"
+                    "FROM notifications.list_inbox_page("
+                    ":p_user, :p_before_at, :p_before_id, :p_limit)"
                 ),
-                {"p_user": actor.subject, "p_limit": bounded},
+                {
+                    "p_user": actor.subject,
+                    "p_before_at": before_at,
+                    "p_before_id": before_id,
+                    "p_limit": bounded + 1,
+                },
             )
         ).all()
+    has_more = len(rows) > bounded
+    page_rows = rows[:bounded]
+    next_cursor = (
+        encode_page_cursor(page_rows[-1].created_at, page_rows[-1].id)
+        if has_more and page_rows
+        else None
+    )
     return InboxListResponse(
         items=[
             InboxItemView(
                 id=r.id,
+                event_id=r.event_id,
                 category=str(r.category),  # type: ignore[arg-type]
                 target_kind=str(r.target_kind),
                 target_id=r.target_id,
@@ -58,9 +78,9 @@ async def list_inbox(
                 expires_at=r.expires_at,
                 read_at=r.read_at,
             )
-            for r in rows
+            for r in page_rows
         ],
-        next_cursor=None,
+        next_cursor=next_cursor,
         server_time=datetime.now(UTC),
     )
 

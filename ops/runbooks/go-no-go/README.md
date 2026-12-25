@@ -3,6 +3,10 @@
 - **Current recommendation:** **`NO-GO`** (read-only assessment; `P1`, `P2`, `P3`, signing keys, physical device matrix, and live staging/load/DR drills are still outstanding).
 - **Important:** Even a future `GO` requires separate explicit human deployment authorization. Never auto-publish.
 
+## Local build boundary, 2026-12-25
+
+The disposable emulator package ends in `.local`. Its generated loopback certificates, Mailpit, synthetic accounts and fake FCM adapter are test-only. The [local journey](../../../quality/evidence/LocalSession.md) does not satisfy staging or signed release evidence. Check the production ASGI image includes the locked WebSocket implementation and exercise authenticated WSS reconnect and session revocation on staging before accepting the release candidate. Verify neither session certificate nor a loopback endpoint is configured for distribution. No rollout has been authorized by this test run.
+
 ## Release Readiness Matrix
 
 | Gate | Requirement | Current State |

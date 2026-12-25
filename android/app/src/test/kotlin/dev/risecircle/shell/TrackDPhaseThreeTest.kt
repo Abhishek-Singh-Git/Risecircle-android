@@ -12,6 +12,10 @@ import dev.risecircle.shell.feature.challenges.CompetitionApi
 import dev.risecircle.shell.feature.challenges.ReviewVote
 import dev.risecircle.shell.feature.challenges.RitualProposal
 import dev.risecircle.shell.feature.challenges.TeamProposal
+import dev.risecircle.shell.feature.challenges.acceptsUnit
+import dev.risecircle.shell.feature.disputes.DisputesRepository
+import dev.risecircle.shell.feature.disputes.DisputesViewModel
+import dev.risecircle.shell.feature.disputes.createDisputesApi
 import dev.risecircle.shell.feature.challenges.canAppeal
 import dev.risecircle.shell.feature.challenges.createChallengesApi
 import dev.risecircle.shell.feature.challenges.history.participantLabel
@@ -60,6 +64,58 @@ class TrackDPhaseThreeTest {
     private val board = RankingsResponseDto("c", "2026-12-21", "w", 3, true,
         entries = listOf(StandingEntryDto("p", 2, 10)))
     private val now = Instant.parse("2026-12-22T12:00:00Z")
+
+    @Test fun logCriteriaMatchExactUnitsAndRejectMissingTargets() {
+        val legacy = """{"attempt_id":"a","challenge_id":"ch","circle_id":"c","participant_id":"p",
+            "reviewer_id":"r","mode":"log_rule","state":"invited","version":1,
+            "conditions":"Study","deadline":"2026-12-26T10:00:00Z"}"""
+        val old = Json.decodeFromString(AttemptViewDto.serializer(), legacy)
+        assertFalse(old.acceptsUnit("minutes"))
+        val payload = legacy.dropLast(1) + ""","required_unit":"minutes","target_amount":30}"""
+        val current = Json.decodeFromString(AttemptViewDto.serializer(), payload)
+        assertTrue(current.acceptsUnit("minutes"))
+        assertFalse(current.acceptsUnit("Minutes"))
+        assertFalse(current.acceptsUnit("km"))
+        assertFalse(current.acceptsUnit(null))
+        assertFalse(current.copy(targetAmount = null).acceptsUnit("minutes"))
+        assertFalse(current.copy(mode = "manual_proof").acceptsUnit("minutes"))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun discoverAppealByAttemptAndRejectWrongCase() = runBlocking<Unit> {
+        val fixture = IntegrationFixture()
+        fixture.server.start()
+        Dispatchers.setMain(Dispatchers.Default)
+        try {
+            fixture.signIn()
+            val repo = DisputesRepository(createDisputesApi(fixture.origin, true),
+                fixture.sessions, fixture.threads)
+            val actions = CompetitionActions(fixture.sessions,
+                originRetrofit(fixture.origin, false).create(CompetitionApi::class.java))
+            val saved = SavedStateHandle(mapOf("attemptId" to "a"))
+            val model = DisputesViewModel(repo, saved).also { it.actions = actions }
+            val response = """{"case_id":"case","attempt_id":"a","initial_outcome":"failed",
+                "status":"open","provisional":true,"version":1,"statement_due_at":"$now",
+                "review_target_at":"$now","opened_at":"$now","statements":[]}"""
+            fixture.reply(response.replace("\"a\"", "\"other\""), 200)
+            model.enter(null)
+            withTimeout(5000) { model.ui.first { !it.loading && it.error != null } }
+            fixture.request("GET", "/v1/attempts/a/disputes")
+            assertNull(model.ui.value.dispute)
+            assertNull(actions.caseFor("a"))
+            fixture.reply(response, 200)
+            model.enter(null)
+            val loaded = withTimeout(5000) { model.ui.first { it.dispute != null } }
+            fixture.request("GET", "/v1/attempts/a/disputes")
+            assertEquals("case", loaded.dispute?.caseId)
+            assertEquals("case", saved.get<String>("caseRef"))
+            model.hide()
+            assertNull(model.ui.value.dispute)
+        } finally {
+            Dispatchers.resetMain()
+            fixture.server.shutdown()
+        }
+    }
 
     @Test fun safetyActionsAlwaysTargetTheOtherParty() {
         assertEquals("p", attempt.otherParty("r"))

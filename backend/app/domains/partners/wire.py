@@ -24,6 +24,12 @@ class AvailabilityResponse(BaseModel):
     available: bool
 
 
+class AvailabilityListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[AvailabilityResponse]
+
+
 class PartnerAssignmentView(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

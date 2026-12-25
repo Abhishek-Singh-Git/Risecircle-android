@@ -27,6 +27,10 @@ fun AttemptViewDto.bucket(): AttemptBucket = when (state) {
     else -> AttemptBucket.RESOLVED
 }
 
+internal fun AttemptViewDto.acceptsUnit(unit: String?): Boolean =
+    mode == "log_rule" && !requiredUnit.isNullOrBlank() && requiredUnit == unit &&
+        (targetAmount ?: 0) in 1..10000
+
 data class ChallengesUiState(
     val loading: Boolean = false,
     val challenges: List<ChallengeViewDto> = emptyList(),
@@ -45,6 +49,7 @@ data class ChallengesUiState(
     val people: Map<String, String> = emptyMap(),
     val goals: Map<String, String> = emptyMap(),
     val goalIssue: String? = null,
+    val goalUnits: Map<String, String> = emptyMap(),
     val sampledAt: Long? = null
 ) {
     val pendingAttempts: List<AttemptViewDto>
@@ -155,7 +160,7 @@ class ChallengesViewModel @Inject constructor(
 
     internal fun hide() {
         task?.cancel()
-        _ui.update { it.copy(challenges = emptyList(), people = emptyMap(), goals = emptyMap(),
+        _ui.update { it.copy(challenges = emptyList(), people = emptyMap(), goals = emptyMap(), goalUnits = emptyMap(),
             selectedGoalId = null, sampledAt = null, loading = false, statusBanner = null) }
     }
 
@@ -174,7 +179,7 @@ class ChallengesViewModel @Inject constructor(
     fun refreshChallenges() {
         task?.cancel()
         _ui.update { it.copy(loading = true, error = null, goalIssue = null, selectedGoalId = null,
-            challenges = emptyList(), people = emptyMap(), goals = emptyMap(), sampledAt = null) }
+            challenges = emptyList(), people = emptyMap(), goals = emptyMap(), goalUnits = emptyMap(), sampledAt = null) }
         task = viewModelScope.launch {
             val res = if (archive) actions.archive() else repo.listMyChallenges()
             if (res !is Outcome.Received) {
@@ -193,6 +198,7 @@ class ChallengesViewModel @Inject constructor(
             }
             val names = mutableMapOf<String, String>()
             var sample: Long? = null
+            var units = emptyMap<String, String>()
             var goalMap = emptyMap<String, String>()
             var warning: String? = null
             if (circle != null) {
@@ -210,7 +216,10 @@ class ChallengesViewModel @Inject constructor(
                 roster.value.items.forEach { names[it.principalId] = it.displayName }
                 if (rows.any { c -> c.attempts.any { it.participantId == actor && it.mode == "log_rule" && it.state == "invited" } }) {
                     when (val result = goals.listGoals()) {
-                        is Outcome.Received -> goalMap = result.value.items.associate { it.id to "${it.title} · ${it.unit}" }
+                        is Outcome.Received -> {
+                            units = result.value.items.associate { it.id to it.unit }
+                            goalMap = result.value.items.associate { it.id to "${it.title} · ${it.unit}" }
+                        }
                         else -> warning = result.issue()
                     }
                 }
@@ -223,7 +232,7 @@ class ChallengesViewModel @Inject constructor(
                 }
             }
             _ui.update { it.copy(loading = false, challenges = rows, people = names,
-                goals = goalMap, goalIssue = warning, sampledAt = sample,
+                goals = goalMap, goalUnits = units, goalIssue = warning, sampledAt = sample,
                 serverNowEpochMs = if (sample != null) anchor + (SystemClock.elapsedRealtime() - sample)
                     else it.serverNowEpochMs,
                 selectedParticipantIds = it.selectedParticipantIds.intersect(names.keys) - actor.orEmpty()) }
@@ -287,7 +296,7 @@ class ChallengesViewModel @Inject constructor(
         val attempt = state.pendingAttempts.singleOrNull { it.attemptId == attemptId } ?: return
         if (state.loading || attempt.participantId != viewer || attempt.deadline != deadlineIso) return
         val goalId = if (choice == "accept" && attempt.mode == "log_rule") {
-            state.selectedGoalId?.takeIf { it in state.goals } ?: return
+            state.selectedGoalId?.takeIf { it in state.goals && attempt.acceptsUnit(state.goalUnits[it]) } ?: return
         } else null
         task = viewModelScope.launch {
             _ui.update { it.copy(loading = true, error = null, statusBanner = null) }
@@ -300,7 +309,7 @@ class ChallengesViewModel @Inject constructor(
 
     private fun failedWrite(result: Outcome<*>) {
         _ui.update { it.copy(loading = false, challenges = emptyList(), people = emptyMap(),
-            goals = emptyMap(), sampledAt = null, error = result.issue(), selectedGoalId = null) }
+            goals = emptyMap(), goalUnits = emptyMap(), sampledAt = null, error = result.issue(), selectedGoalId = null) }
     }
 
     companion object {

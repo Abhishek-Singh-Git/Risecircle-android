@@ -28,10 +28,11 @@ from app.jobs.media_validation.processor import deliver_validation, media_valida
 from app.jobs.membership.processor import membership_cleanup_effect
 from app.jobs.notifications.processor import notification_delivery_effect
 from app.jobs.notifications.support_sync import support_revocation_effect
-from app.jobs.orphans.processor import media_orphan_effect
+from app.jobs.orphans.processor import make_media_orphan_effect, media_orphan_effect
 from app.jobs.partners.processor import partner_rotation_effect
-from app.jobs.purge.processor import media_purge_effect
+from app.jobs.purge.processor import make_media_purge_effect, media_purge_effect
 from app.jobs.push.processor import make_push_deliver, push_delivery_effect
+from app.jobs.retention.processor import retention_sweep_effect
 from app.jobs.review_deadlines.processor import review_due_effect
 from app.jobs.revocation.processor import consent_revocation_effect
 from app.jobs.rituals.processor import rituals_sync_effect
@@ -326,11 +327,15 @@ JOBS: dict[str, Handler] = {
     "rituals.membership.sync": Handler(effect=rituals_sync_effect),
     "erasure.cascade.run": Handler(effect=erasure_cascade_effect),
 }
-LIFECYCLE: dict[str, Handler] = {}
+LIFECYCLE: dict[str, Handler] = {
+    "lifecycle.deletion": Handler(effect=erasure_cascade_effect),
+    "lifecycle.retention": Handler(effect=retention_sweep_effect),
+}
 PROJECTIONS: dict[str, Handler] = {}
-PENDING = frozenset(
-    {"lifecycle.deletion", "lifecycle.retention", "projection.repair", "event.delivery"}
-)
+# Remaining meta obligations:
+# - event.delivery: handled generically by infra.schedule()/claim()/dispatch()
+# - projection.repair: operator-triggered domain repair tool not yet implemented
+PENDING = frozenset({"projection.repair", "event.delivery"})
 
 
 def installed(*, media: tuple[Database, StoragePort] | None = None) -> dict[str, Handler]:
@@ -342,6 +347,8 @@ def installed(*, media: tuple[Database, StoragePort] | None = None) -> dict[str,
         combined["media.validation.process"] = Handler(
             effect=media_validation_effect, deliver=partial(deliver_validation, db, storage)
         )
+        combined["media.orphans.sweep"] = Handler(effect=make_media_orphan_effect(storage))
+        combined["media.purge.sweep"] = Handler(effect=make_media_purge_effect(storage))
     return combined
 
 

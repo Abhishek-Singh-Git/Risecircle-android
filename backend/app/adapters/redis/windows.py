@@ -36,16 +36,29 @@ return 0
 """
 
 
+_UPSTASH_HOST_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\.upstash\.io")
+_CUSTOM_FQDN_RE = re.compile(
+    r"(?!\d+(?:\.\d+){3}$)"
+    r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+"
+)
+
+
 def connect(mode: Environment) -> Redis:
     local = mode in (Environment.LOCAL, Environment.TEST)
     host = os.environ.get("REDIS_HOST", "127.0.0.1")
     port = os.environ.get("REDIS_PORT", "56379" if local else "6379")
     password = os.environ.get("REDIS_PASSWORD")
-    valid = (
-        host == "127.0.0.1"
-        if local
-        else bool(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}\.upstash\.io", host) and password)
-    )
+    username = (os.environ.get("REDIS_USERNAME") or "").strip() or None
+    allow_custom = os.environ.get("REDIS_ALLOW_CUSTOM_HOST", "").strip().lower() == "true"
+    if local:
+        valid = host == "127.0.0.1"
+    elif _UPSTASH_HOST_RE.fullmatch(host):
+        valid = True
+    elif allow_custom and _CUSTOM_FQDN_RE.fullmatch(host):
+        valid = host != "localhost" and not host.endswith((".localhost", ".local"))
+    else:
+        valid = False
     if (
         not password
         or not valid
@@ -56,6 +69,7 @@ def connect(mode: Environment) -> Redis:
     return Redis(
         host=host,
         port=int(port),
+        username=username,
         password=password,
         ssl=not local,
         ssl_cert_reqs="required",

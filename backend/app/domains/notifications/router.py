@@ -44,8 +44,9 @@ async def list_inbox(
     request: Request,
     actor: Annotated[Actor, Depends(authorize)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    cursor: Annotated[str | None, Query(max_length=256)] = None,
 ) -> InboxListResponse:
-    return await service.list_inbox(_database(request), actor=actor, limit=limit)
+    return await service.list_inbox(_database(request), actor=actor, limit=limit, cursor=cursor)
 
 
 @router.post("/inbox/{item_id}/read", status_code=204, responses=_NOTIF_ERRORS)

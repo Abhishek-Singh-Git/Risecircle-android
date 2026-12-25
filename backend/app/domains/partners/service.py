@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -11,10 +12,46 @@ from app.core.db.runtime import Database
 from app.core.security.context import Actor, scoped
 from app.domains.partners.wire import (
     AssignmentListResponse,
+    AvailabilityListResponse,
     AvailabilityPutRequest,
     AvailabilityResponse,
     PartnerAssignmentView,
 )
+
+
+async def list_availability(
+    db: Database,
+    *,
+    actor: Actor,
+    circle_id: str | None = None,
+    local_date: date | None = None,
+) -> AvailabilityListResponse:
+    parsed_circle: UUID | None = None
+    if circle_id is not None:
+        try:
+            parsed_circle = UUID(circle_id)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="invalid_circle_id") from None
+    async with scoped(db, actor, "partners.availability.read", actor.subject) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT circle_id, local_date, available "
+                    "FROM partners.list_my_availability(:p_helper, :p_circle, :p_date)"
+                ),
+                {"p_helper": actor.subject, "p_circle": parsed_circle, "p_date": local_date},
+            )
+        ).all()
+    return AvailabilityListResponse(
+        items=[
+            AvailabilityResponse(
+                circle_id=r.circle_id,
+                local_date=r.local_date,
+                available=bool(r.available),
+            )
+            for r in rows
+        ]
+    )
 
 
 async def set_availability(

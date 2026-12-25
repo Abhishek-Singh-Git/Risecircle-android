@@ -111,6 +111,20 @@ async def open_dispute(
     return await get_dispute(db, actor=actor, case_id=case_id)
 
 
+async def get_attempt_dispute(db: Database, *, actor: Actor, attempt_id: UUID) -> DisputeView:
+    async with scoped(db, actor, "disputes.read", attempt_id) as session:
+        case_id = await session.scalar(
+            text(
+                "SELECT id FROM disputes.disputes WHERE attempt_id = :aid "
+                "AND (participant_id = :actor OR reviewer_id = :actor)"
+            ),
+            {"aid": attempt_id, "actor": actor.subject},
+        )
+    if case_id is None:
+        raise HTTPException(status_code=404, detail="dispute_not_found")
+    return await get_dispute(db, actor=actor, case_id=case_id)
+
+
 async def get_dispute(
     db: Database,
     *,

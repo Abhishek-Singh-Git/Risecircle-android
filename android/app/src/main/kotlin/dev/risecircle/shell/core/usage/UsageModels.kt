@@ -47,6 +47,8 @@ data class UsageSnapshot(
     val asOfMs: Long,
     val sourceGeneration: String,
     val lastForegroundMs: Long? = null,
+    val lastForegroundPackage: String? = null,
+    val lastForegroundAppLabel: String? = null,
     val lastKeyguardHiddenMs: Long? = null,
     val lastScreenInteractiveMs: Long? = null,
     val isStale: Boolean = false

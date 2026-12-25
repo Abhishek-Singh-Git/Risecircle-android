@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException
 from app.core.http.boundary import PROTECTED, PUBLIC, WEB_PUBLIC, require_current
 from app.core.http.contracts import ROOT, artifacts
 from app.core.http.wire import Cursors, Envelope, Page, PageRequest, Position, Resource
+from app.domains.challenges.wire import AttemptView
 from app.domains.media.intents.wire import UploadStatusResponse
 from app.main import create_app, create_internal_app
 
@@ -90,12 +91,16 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("POST", "/v1/contracts/{contract_id}/decline"),
         ("POST", "/v1/contracts/{contract_id}/revoke"),
         ("POST", "/v1/contracts/{contract_id}/replace"),
+        ("GET", "/v1/me/hidden-apps"),
         ("PUT", "/v1/me/hidden-apps"),
+        ("GET", "/v1/me/availability"),
         ("PUT", "/v1/me/availability"),
         ("GET", "/v1/me/assignments"),
         ("POST", "/v1/contracts/{contract_id}/nudges"),
         ("GET", "/v1/me/support"),
+        ("GET", "/v1/me/intervention-rules"),
         ("PUT", "/v1/me/intervention-rules"),
+        ("GET", "/v1/me/episodes"),
         ("POST", "/v1/episodes/{episode_id}/dismiss"),
         ("POST", "/v1/circles/{circle_id}/challenges"),
         ("GET", "/v1/me/challenges"),
@@ -110,6 +115,7 @@ def test_openapi_and_fixtures(monkeypatch: pytest.MonkeyPatch) -> None:
         ("GET", "/v1/media/view/{opaque}"),
         ("POST", "/v1/views/{grant_id}/confirm"),
         ("POST", "/v1/attempts/{attempt_id}/disputes"),
+        ("GET", "/v1/attempts/{attempt_id}/disputes"),
         ("GET", "/v1/disputes/{case_id}"),
         ("PUT", "/v1/disputes/{case_id}/statement"),
         ("GET", "/v1/me/scores/{score_date}"),
@@ -212,3 +218,26 @@ def test_proof_status_is_additive_and_does_not_expose_storage() -> None:
     schema = json.loads((ROOT / "openapi.json").read_bytes())["components"]["schemas"]
     assert "asset_id" not in schema["UploadStatusResponse"]["required"]
     assert "asset_id" in schema["SubmitProofRequest"]["required"]
+
+
+def test_attempt_criteria_wire() -> None:
+    attempt = AttemptView(
+        attempt_id=uuid4(),
+        challenge_id=uuid4(),
+        circle_id=uuid4(),
+        participant_id=uuid4(),
+        reviewer_id=uuid4(),
+        mode="manual_proof",
+        state="invited",
+        version=1,
+        conditions="Photo",
+        deadline=datetime.now(UTC),
+    )
+    legacy = attempt.model_dump(exclude_none=True)
+    assert AttemptView.model_validate(legacy).required_unit is None
+    assert attempt.model_dump()["target_amount"] is None
+    rule = dict(legacy, mode="log_rule", required_unit="minutes", target_amount=30)
+    assert AttemptView.model_validate(rule).model_dump(exclude_none=True) == rule
+    for invalid in ({"target_amount": 0}, {"target_amount": 10001}, {"required_unit": ""}):
+        with pytest.raises(ValidationError):
+            AttemptView.model_validate(rule | invalid)

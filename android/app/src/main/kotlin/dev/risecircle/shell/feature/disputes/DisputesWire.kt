@@ -58,6 +58,12 @@ interface DisputesApi {
         @Body body: DisputeOpenRequestDto
     ): Response<DisputeViewDto>
 
+    @GET("/v1/attempts/{attemptId}/disputes")
+    suspend fun findByAttempt(
+        @Header("Authorization") authorization: String,
+        @Path("attemptId") attemptId: String
+    ): Response<DisputeViewDto>
+
     @GET("/v1/disputes/{caseId}")
     suspend fun getDispute(
         @Header("Authorization") authorization: String,

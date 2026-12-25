@@ -3,6 +3,7 @@ package dev.risecircle.shell.core.realtime
 import dev.risecircle.shell.core.concurrency.AppDispatchers
 import dev.risecircle.shell.core.network.Outcome
 import dev.risecircle.shell.core.network.appOrigin
+import dev.risecircle.shell.core.network.localApiTrust
 import dev.risecircle.shell.core.session.SessionManager
 import dev.risecircle.shell.core.session.SessionState
 import java.util.concurrent.ConcurrentHashMap
@@ -62,6 +63,7 @@ class RealtimeClient @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
     private val json = Json { ignoreUnknownKeys = true }
     private val wsClient: OkHttpClient = OkHttpClient.Builder()
+        .localApiTrust(appOrigin)
         .followRedirects(false)
         .followSslRedirects(false)
         .pingInterval(25, TimeUnit.SECONDS)

@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from app.core.outbox.events import Event
 from app.jobs.queue import jitter
-from app.jobs.registry import DOMAINS, EVENTS, PENDING, missing
+from app.jobs.registry import DOMAINS, EVENTS, installed
 
 
 def test_domain_declarations() -> None:
@@ -23,7 +23,7 @@ def test_domain_declarations() -> None:
         )
         assert domain.jobs and all(domain.jobs)
     assert all(consumers and len(set(consumers)) == len(consumers) for consumers in EVENTS.values())
-    assert PENDING <= missing()
+    assert {"lifecycle.deletion", "lifecycle.retention"} <= set(installed())
 
 
 def test_event() -> None:

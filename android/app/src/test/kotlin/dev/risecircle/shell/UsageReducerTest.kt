@@ -44,6 +44,8 @@ class UsageReducerTest {
         assertEquals(40L, snap.observedSeconds)
         assertEquals(UsageCoverage.COMPLETE, snap.coverage)
         assertEquals(dayStart + 20_000L, snap.lastForegroundMs)
+        assertEquals("com.example.notes", snap.lastForegroundPackage)
+        assertNull(snap.lastForegroundAppLabel)
         assertEquals(dayStart + 1_000L, snap.lastKeyguardHiddenMs)
         assertEquals(dayStart + 1_500L, snap.lastScreenInteractiveMs)
         assertFalse(snap.isStale)
@@ -92,5 +94,27 @@ class UsageReducerTest {
         assertEquals(20L, snap.observedSeconds)
         assertEquals(UsageCoverage.PARTIAL, snap.coverage)
         assertTrue(snap.isStale)
+    }
+
+    @Test
+    fun lastUsedAppIgnoresExcludedPackagesAndTracksPreWindowEvent() {
+        val dayStart = 1_700_000_000_000L
+        val events = listOf(
+            RawUsageEvent("com.example.reader", UsageEventType.ACTIVITY_RESUMED, dayStart - 30_000L),
+            RawUsageEvent("com.android.systemui", UsageEventType.ACTIVITY_RESUMED, dayStart + 5_000L),
+            RawUsageEvent("com.google.android.apps.nexuslauncher", UsageEventType.ACTIVITY_RESUMED, dayStart + 10_000L),
+            RawUsageEvent("dev.risecircle.shell", UsageEventType.ACTIVITY_RESUMED, dayStart + 15_000L)
+        )
+        val snap = UsageIntervalReducer.reduce(
+            date = "2026-12-14",
+            windowStartMs = dayStart,
+            windowEndMs = dayStart + 60_000L,
+            nowMs = dayStart + 60_000L,
+            sourceGeneration = "gen-1",
+            events = events
+        )
+        assertEquals(dayStart - 30_000L, snap.lastForegroundMs)
+        assertEquals("com.example.reader", snap.lastForegroundPackage)
+        assertNull(snap.lastForegroundAppLabel)
     }
 }

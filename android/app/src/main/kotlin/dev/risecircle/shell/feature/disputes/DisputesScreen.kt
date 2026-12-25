@@ -25,19 +25,24 @@ fun DisputesScreen(
     state: DisputesUiState, attemptId: String, caseId: String?,
     onUpdateStatement: (String) -> Unit, onOpenAppeal: (String) -> Unit,
     onSubmitStatement: (String) -> Unit, onBack: () -> Unit,
-    modifier: Modifier = Modifier, lookup: (String) -> Unit = {}
+    modifier: Modifier = Modifier, lookup: (String) -> Unit = {}, retry: () -> Unit = {}
 ) {
     var ref by remember(caseId) { mutableStateOf(caseId.orEmpty()) }
     val case = state.dispute
     JournalPage("Appeal & Dispute", "Only written statements, decisions and timestamps are reviewed. No proof is retained.", onBack, modifier) {
         if (state.loading) { item { PageStatus("Checking your case…") }; return@JournalPage }
-        state.error?.let { item { PageStatus(it, true) } }
+        state.error?.let { message ->
+            item {
+                PageStatus(message, true)
+                QuietAction("Check appeal again", true) { ref = ""; retry() }
+            }
+        }
         if (case != null) {
             item {
                 SectionTitle(case.status.replace('_', ' '))
                 if (case.provisional) QuietText("Credit is provisional.")
                 QuietText("Opened ${case.openedAt} · ${case.initialOutcome.replace('_', ' ')}")
-                QuietText("Save this reference privately to reopen your case.")
+                QuietText("You can reopen this appeal from the challenge result.")
                 SelectionContainer { Text(case.caseId) }
                 case.resultingOutcome?.let { Text("Outcome · ${it.replace('_', ' ')}") }
                 case.decisionRationale?.let { Text(it) }
@@ -51,8 +56,8 @@ fun DisputesScreen(
                 QuietText(statement.updatedAt)
             }
         }
-        if (case?.status in setOf("open", "assigned") || (case == null && caseId == null && ref.isBlank())) item {
-            if (case == null) QuietText("One appeal within 48 hours of a result. Already opened one? Use your reference below.")
+        if (case?.status in setOf("open", "assigned") || (case == null && caseId == null && ref.isBlank() && state.error == null)) item {
+            if (case == null) QuietText("You can open one appeal within 48 hours of a result.")
             OutlinedTextField(state.draftStatement, onUpdateStatement, Modifier.fillMaxWidth(),
                 label = { Text("Written statement · up to 1,000 characters") })
             MagneticButton(if (case == null) "Open Appeal" else "Update statement", {

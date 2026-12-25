@@ -54,9 +54,10 @@ async def get_circle_messages(
     circle_id: UUID,
     actor: Annotated[Actor, Depends(authorize)],
     limit: Annotated[int, Query(ge=1, le=50)] = 30,
+    cursor: Annotated[str | None, Query(max_length=256)] = None,
 ) -> MessageListResponse:
     return await service.list_messages(
-        _database(request), actor=actor, circle_id=circle_id, limit=limit
+        _database(request), actor=actor, circle_id=circle_id, limit=limit, cursor=cursor
     )
 
 

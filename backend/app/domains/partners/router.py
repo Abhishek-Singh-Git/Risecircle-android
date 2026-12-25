@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.core.db.runtime import Database
 from app.core.http.wire import ERRORS
@@ -12,6 +13,7 @@ from app.core.security.context import Actor, authorize
 from app.domains.partners import service
 from app.domains.partners.wire import (
     AssignmentListResponse,
+    AvailabilityListResponse,
     AvailabilityPutRequest,
     AvailabilityResponse,
 )
@@ -36,6 +38,23 @@ def _database(request: Request) -> Database:
     if not isinstance(db, Database):
         raise HTTPException(503)
     return db
+
+
+@router.get(
+    "/me/availability",
+    status_code=200,
+    response_model=AvailabilityListResponse,
+    responses=_PARTNER_ERRORS,
+)
+async def get_availability(
+    request: Request,
+    actor: Annotated[Actor, Depends(authorize)],
+    circle_id: Annotated[str | None, Query(max_length=36)] = None,
+    local_date: Annotated[date | None, Query(alias="date")] = None,
+) -> AvailabilityListResponse:
+    return await service.list_availability(
+        _database(request), actor=actor, circle_id=circle_id, local_date=local_date
+    )
 
 
 @router.put(

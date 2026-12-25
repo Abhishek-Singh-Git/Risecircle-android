@@ -40,7 +40,7 @@ class UsageReader @Inject constructor(
         if (events == null) {
             return@withContext UsageSnapshot.unknown(today, nowMs, sourceGeneration)
         }
-        val snapshot = UsageIntervalReducer.reduce(
+        val reduced = UsageIntervalReducer.reduce(
             date = today,
             windowStartMs = startOfDayMs,
             windowEndMs = nowMs,
@@ -48,8 +48,17 @@ class UsageReader @Inject constructor(
             sourceGeneration = sourceGeneration,
             events = events
         )
+        val snapshot = reduced.copy(lastForegroundAppLabel = resolveAppLabel(reduced.lastForegroundPackage))
         store.save(snapshot, nowMs)
         snapshot
+    }
+
+    private fun resolveAppLabel(packageName: String?): String? {
+        val pkg = packageName ?: return null
+        return runCatching {
+            val info = context.packageManager.getApplicationInfo(pkg, 0)
+            context.packageManager.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }
+        }.getOrNull() ?: pkg
     }
 
     suspend fun readCached(

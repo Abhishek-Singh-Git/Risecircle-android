@@ -54,7 +54,9 @@ data class AttemptViewDto(
     val stakes: String? = null,
     val deadline: String,
     @SerialName("decided_at") val decidedAt: String? = null,
-    @SerialName("bound_goal_id") val boundGoalId: String? = null
+    @SerialName("bound_goal_id") val boundGoalId: String? = null,
+    @SerialName("required_unit") val requiredUnit: String? = null,
+    @SerialName("target_amount") val targetAmount: Int? = null
 )
 
 @Serializable

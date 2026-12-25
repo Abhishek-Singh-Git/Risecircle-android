@@ -57,8 +57,10 @@ class S3StorageAdapter:
         region_name: str = "us-east-1",
         access_key_id: str | None = None,
         secret_access_key: str | None = None,
+        kms_key_id: str | None = None,
     ) -> None:
         self._bucket = bucket
+        self._kms_key_id = kms_key_id
         self._client: Any = boto3.client(
             "s3",
             endpoint_url=endpoint_url,
@@ -139,13 +141,17 @@ class S3StorageAdapter:
 
     def put_sanitized_bytes(self, *, key: str, data: bytes, content_type: str) -> None:
         b64 = base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
-        self._client.put_object(
-            Bucket=self._bucket,
-            Key=key,
-            Body=data,
-            ContentType=content_type,
-            ChecksumSHA256=b64,
-        )
+        kwargs: dict[str, Any] = {
+            "Bucket": self._bucket,
+            "Key": key,
+            "Body": data,
+            "ContentType": content_type,
+            "ChecksumSHA256": b64,
+        }
+        if self._kms_key_id:
+            kwargs["ServerSideEncryption"] = "aws:kms"
+            kwargs["SSEKMSKeyId"] = self._kms_key_id
+        self._client.put_object(**kwargs)
 
 
 class InMemoryStorageAdapter:

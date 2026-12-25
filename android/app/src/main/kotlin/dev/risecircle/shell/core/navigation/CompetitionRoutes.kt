@@ -102,7 +102,7 @@ internal fun NavGraphBuilder.competitionRoutes(nav: NavHostController, clock: Cl
             onPauseOrDispose { model.hide() }
         }
         DisputesScreen(state, route.attemptId, route.caseId, model::updateStatement, model::openAppeal,
-            model::submitStatement, back, lookup = model::loadDispute)
+            model::submitStatement, back, lookup = model::loadDispute, retry = { model.enter(route.caseId) })
     }
     memberScreen<ProofRoute> { entry ->
         val route = entry.toRoute<ProofRoute>()

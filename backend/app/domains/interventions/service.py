@@ -15,8 +15,11 @@ from app.core.outbox.events import Event, enqueue
 from app.core.security.context import Actor, scoped
 from app.domains.interventions.wire import (
     EpisodeDismissResponse,
+    EpisodeListResponse,
+    EpisodeView,
     EvaluateSnapshotIn,
     EvaluateSnapshotOut,
+    InterventionRuleItem,
     InterventionRulesPutRequest,
     InterventionRulesResponse,
     StageEffectOut,
@@ -33,6 +36,65 @@ STAGE_KINDS = {
     3: "partner_alert",
     4: "timeout_intent",
 }
+
+
+async def get_intervention_rules(db: Database, *, actor: Actor) -> InterventionRulesResponse:
+    async with scoped(db, actor, "interventions.rules.read", actor.subject) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT app_package, daily_budget_minutes, enabled "
+                    "FROM interventions.intervention_rules "
+                    "WHERE doer_id = :did ORDER BY app_package ASC"
+                ),
+                {"did": actor.subject},
+            )
+        ).all()
+    return InterventionRulesResponse(
+        rules=[
+            InterventionRuleItem(
+                app_package=str(r.app_package),
+                daily_budget_minutes=int(r.daily_budget_minutes),
+                enabled=bool(r.enabled),
+            )
+            for r in rows
+        ]
+    )
+
+
+async def list_episodes(
+    db: Database,
+    *,
+    actor: Actor,
+    include_dismissed: bool = False,
+    limit: int = 20,
+) -> EpisodeListResponse:
+    bounded = max(1, min(limit, 50))
+    sql = (
+        "SELECT id, app_package, local_date, highest_stage, last_revision, "
+        "dismissed_at, last_effect_at, created_at "
+        "FROM interventions.episodes "
+        "WHERE doer_id = :did "
+        + ("" if include_dismissed else "AND dismissed_at IS NULL ")
+        + "ORDER BY local_date DESC, created_at DESC LIMIT :lim"
+    )
+    async with scoped(db, actor, "interventions.episodes.list", actor.subject) as session:
+        rows = (await session.execute(text(sql), {"did": actor.subject, "lim": bounded})).all()
+    return EpisodeListResponse(
+        items=[
+            EpisodeView(
+                episode_id=UUID(str(r.id)),
+                app_package=str(r.app_package),
+                local_date=r.local_date,
+                highest_stage=int(r.highest_stage),
+                last_revision=int(r.last_revision),
+                dismissed_at=r.dismissed_at,
+                last_effect_at=r.last_effect_at,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
+    )
 
 
 async def put_intervention_rules(

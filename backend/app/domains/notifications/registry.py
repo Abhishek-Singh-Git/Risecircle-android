@@ -96,6 +96,23 @@ async def resolve_targets(session: AsyncSession, event: Event) -> list[InboxDeli
     resolver = _AUDIENCE_RESOLVERS.get(event.kind)
     if resolver is None:
         return []
+    if event.kind in {"challenges.invited", "support.action.sent"}:
+        # Worker-only RLS context for these two direct table reads.
+        previous = await session.scalar(
+            text(
+                "SELECT coalesce(current_setting('rise.scope', true), '') "
+                "WHERE current_user = 'worker'"
+            )
+        )
+        if previous is not None:
+            await session.execute(
+                text("SELECT set_config('rise.scope', 'worker:notifications', true)")
+            )
+            targets = await resolver(session, event)
+            await session.execute(
+                text("SELECT set_config('rise.scope', :prior, true)"), {"prior": previous}
+            )
+            return targets
     return await resolver(session, event)
 
 

@@ -45,6 +45,7 @@ object UsageIntervalReducer {
         var unlocked = initiallyUnlocked
         var hasGapOrAnomaly = false
         var lastForegroundMs: Long? = null
+        var lastForegroundPackage: String? = null
         var lastKeyguardHiddenMs: Long? = null
         var lastScreenInteractiveMs: Long? = null
 
@@ -74,6 +75,7 @@ object UsageIntervalReducer {
                     UsageEventType.ACTIVITY_RESUMED -> {
                         if (ev.packageName !in excluded) {
                             lastForegroundMs = ev.timestampMs
+                            lastForegroundPackage = ev.packageName
                         }
                     }
                     else -> Unit
@@ -114,6 +116,7 @@ object UsageIntervalReducer {
                 UsageEventType.ACTIVITY_RESUMED -> {
                     if (ev.packageName !in excluded) {
                         lastForegroundMs = ev.timestampMs
+                        lastForegroundPackage = ev.packageName
                         if (unlocked && !activeStarts.containsKey(ev.packageName)) {
                             activeStarts[ev.packageName] = ev.timestampMs.coerceAtLeast(windowStartMs)
                         }
@@ -148,6 +151,7 @@ object UsageIntervalReducer {
             asOfMs = clampedAsOf,
             sourceGeneration = sourceGeneration,
             lastForegroundMs = lastForegroundMs,
+            lastForegroundPackage = lastForegroundPackage,
             lastKeyguardHiddenMs = lastKeyguardHiddenMs,
             lastScreenInteractiveMs = lastScreenInteractiveMs,
             isStale = isStale

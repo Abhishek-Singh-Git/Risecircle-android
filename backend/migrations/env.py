@@ -1,7 +1,10 @@
 """Local and disposable migrations only. All DDL shares the transaction lock."""
 
+import os
+import re
+
 from alembic import context
-from sqlalchemy import create_engine, text
+from sqlalchemy import URL, create_engine, text
 from sqlalchemy.pool import NullPool
 
 from app.admin.schema_v1 import tables as admin_tables
@@ -102,7 +105,38 @@ if "infra.retention_runs" not in metadata.tables:
     lifecycle_tables(metadata)
 if "erasure.erasure_requests" not in metadata.tables:
     erasure_tables(metadata)
-engine = create_engine(database_url("migrator"), poolclass=NullPool, hide_parameters=True)
+def _migration_url() -> URL:
+    if os.getenv("MIGRATOR_ALLOW_REMOTE", "").strip().lower() != "true":
+        return database_url("migrator")
+    # Explicit opt-in for one-shot Alembic CLI runs against managed staging/prod PG17.
+    # Runtime code (api/worker/scheduler) still strictly forbids migrator in runtime.py.
+    host = (os.getenv("DB_HOST") or "").strip()
+    port = (os.getenv("DB_PORT") or "5432").strip()
+    db_name = (os.getenv("DB_NAME") or "").strip()
+    sslmode = (os.getenv("DB_SSLMODE") or "verify-full").strip().lower()
+    secret = os.getenv("DB_MIGRATOR_PASSWORD") or ""
+    if (
+        not secret
+        or not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host)
+        or host == "127.0.0.1"
+        or not re.fullmatch(r"[0-9]{1,5}", port)
+        or not 1 <= int(port) <= 65535
+        or not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", db_name)
+        or sslmode not in {"verify-full", "require"}
+    ):
+        raise RuntimeError("Invalid remote migrator database settings")
+    return URL.create(
+        "postgresql+psycopg",
+        username="migrator",
+        password=secret,
+        host=host,
+        port=int(port),
+        database=db_name,
+        query={"sslmode": sslmode, "connect_timeout": "5"},
+    )
+
+
+engine = create_engine(_migration_url(), poolclass=NullPool, hide_parameters=True)
 with engine.begin() as conn:
     if conn.dialect.server_version_info is None or conn.dialect.server_version_info[0] != 17:
         raise RuntimeError("PostgreSQL 17 required")

@@ -51,6 +51,14 @@ fun WellbeingScreen(
                     if (sample.isStale) PageStatus("Over 30 minutes old. Refresh before relying on this.", true)
                     SectionTitle("Android events")
                     QuietText("These are device signals. They don’t prove anyone is online.")
+                    val lastApp = sample.lastForegroundAppLabel ?: sample.lastForegroundPackage
+                    Text("Last used app · " + (lastApp ?: "Unknown") + " · " + formatEvent(sample.lastForegroundMs))
+                    val lastActiveMs = listOfNotNull(
+                        sample.lastForegroundMs,
+                        sample.lastKeyguardHiddenMs,
+                        sample.lastScreenInteractiveMs
+                    ).maxOrNull()
+                    Text("Last phone active · " + formatEvent(lastActiveMs))
                     Text("Last foreground app event · " + formatEvent(sample.lastForegroundMs))
                     Text("Lock screen hidden · " + formatEvent(sample.lastKeyguardHiddenMs))
                     Text("Screen interactive · " + formatEvent(sample.lastScreenInteractiveMs))

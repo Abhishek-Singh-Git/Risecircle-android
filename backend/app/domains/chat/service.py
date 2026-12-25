@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.runtime import Database
+from app.core.http.pagination import decode_page_cursor, encode_page_cursor
 from app.core.outbox.events import Event, enqueue
 from app.core.security.context import Actor, scoped
 from app.domains.chat.wire import (
@@ -54,8 +55,13 @@ async def list_messages(
     actor: Actor,
     circle_id: UUID,
     limit: int = 30,
+    cursor: str | None = None,
 ) -> MessageListResponse:
     bounded = max(1, min(limit, 50))
+    before_at: datetime | None = None
+    before_id: UUID | None = None
+    if cursor is not None:
+        before_at, before_id = decode_page_cursor(cursor)
     async with scoped(db, actor, "chat.messages.list", circle_id) as session:
         is_member = (
             await session.execute(
@@ -70,12 +76,21 @@ async def list_messages(
                 text(
                     "SELECT id, circle_id, sender_id, sender_display_name, body, version, "
                     "heart_count, clap_count, thumbs_up_count, my_reaction, created_at "
-                    "FROM chat.list_messages(:p_user, :p_circle, :p_limit)"
+                    "FROM chat.list_messages_page("
+                    ":p_user, :p_circle, :p_before_at, :p_before_id, :p_limit)"
                 ),
-                {"p_user": actor.subject, "p_circle": circle_id, "p_limit": bounded},
+                {
+                    "p_user": actor.subject,
+                    "p_circle": circle_id,
+                    "p_before_at": before_at,
+                    "p_before_id": before_id,
+                    "p_limit": bounded + 1,
+                },
             )
         ).all()
 
+    has_more = len(rows) > bounded
+    page_rows = rows[:bounded]
     items = [
         MessageView(
             id=r.id,
@@ -94,9 +109,14 @@ async def list_messages(
             my_reaction=r.my_reaction,
             created_at=r.created_at,
         )
-        for r in rows
+        for r in page_rows
     ]
-    return MessageListResponse(items=items, next_cursor=None)
+    next_cursor = (
+        encode_page_cursor(page_rows[-1].created_at, page_rows[-1].id)
+        if has_more and page_rows
+        else None
+    )
+    return MessageListResponse(items=items, next_cursor=next_cursor)
 
 
 async def send_message(

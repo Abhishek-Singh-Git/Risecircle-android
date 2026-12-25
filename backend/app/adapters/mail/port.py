@@ -39,4 +39,12 @@ def build_mail_adapter() -> MailPort:
         if not region or not sender:
             raise ConfigurationError("SES adapter requires AWS_REGION and MAIL_FROM")
         return SesMailAdapter(region=region, sender=sender)
+    if mode == "resend":
+        from app.adapters.mail.resend import ResendMailAdapter
+
+        api_key = (os.getenv("RESEND_API_KEY") or "").strip()
+        sender = (os.getenv("MAIL_FROM") or "").strip()
+        if not api_key or not sender:
+            raise ConfigurationError("Resend adapter requires RESEND_API_KEY and MAIL_FROM")
+        return ResendMailAdapter(api_key=api_key, sender=sender)
     raise ConfigurationError("invalid MAIL_ADAPTER")

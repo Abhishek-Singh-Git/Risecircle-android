@@ -210,6 +210,8 @@ async def create_challenge(
                     participant_id=pid,
                     reviewer_id=actor.subject,
                     mode=payload.mode,
+                    required_unit=payload.log_rule.required_unit if payload.log_rule else None,
+                    target_amount=payload.log_rule.target_amount if payload.log_rule else None,
                     state="invited",
                     version=1,
                     conditions=payload.conditions,
@@ -350,6 +352,8 @@ async def decide_attempt(
             participant_id=actor.subject,
             reviewer_id=UUID(str(row.reviewer_id)),
             mode=_as_mode(str(row.mode)),
+            required_unit=row.locked_unit,
+            target_amount=row.locked_target_amount,
             state=spec.destination,
             version=new_version,
             conditions=str(row.conditions),
@@ -372,6 +376,7 @@ async def get_attempt(
                 text(
                     "SELECT a.id, a.challenge_id, a.circle_id, a.participant_id, a.reviewer_id, "
                     "a.mode, a.state, a.version, a.bound_goal_id, a.deadline, a.decided_at, "
+                    "a.locked_unit, a.locked_target_amount, "
                     "c.conditions, c.stakes_text "
                     "FROM challenges.challenge_attempts a "
                     "JOIN challenges.challenges c ON c.id = a.challenge_id "
@@ -390,6 +395,8 @@ async def get_attempt(
             participant_id=UUID(str(row.participant_id)),
             reviewer_id=UUID(str(row.reviewer_id)),
             mode=_as_mode(str(row.mode)),
+            required_unit=row.locked_unit,
+            target_amount=row.locked_target_amount,
             state=_as_state(str(row.state)),
             version=int(row.version),
             conditions=str(row.conditions),
@@ -411,6 +418,7 @@ async def list_my_challenges(db: Database, *, actor: Actor) -> ChallengeListResp
                     "SELECT a.id AS attempt_id, a.challenge_id, a.circle_id, "
                     "a.participant_id, a.reviewer_id, a.mode, a.state, a.version, "
                     "a.bound_goal_id, a.deadline, a.decided_at, "
+                    "a.locked_unit, a.locked_target_amount, "
                     "c.creator_id, c.conditions, c.stakes_text "
                     "FROM challenges.challenge_attempts a "
                     "JOIN challenges.challenges c ON c.id = a.challenge_id "
@@ -441,6 +449,8 @@ async def list_my_challenges(db: Database, *, actor: Actor) -> ChallengeListResp
                     participant_id=UUID(str(r.participant_id)),
                     reviewer_id=UUID(str(r.reviewer_id)),
                     mode=_as_mode(str(r.mode)),
+                    required_unit=r.locked_unit,
+                    target_amount=r.locked_target_amount,
                     state=_as_state(str(r.state)),
                     version=int(r.version),
                     conditions=str(r.conditions),

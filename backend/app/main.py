@@ -13,8 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.exceptions import HTTPException
 
 from app.adapters.redis.windows import connect
-from app.adapters.storage import InMemoryStorageAdapter
-from app.adapters.storage.local import configured_storage
+from app.adapters.storage import InMemoryStorageAdapter, build_storage_adapter
 from app.core.config import ConfigurationError, Environment, load_settings
 from app.core.db.runtime import Database
 from app.core.http.boundary import (
@@ -203,7 +202,7 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
         v1.include_router(weeks_router)
         v1.include_router(rituals_router)
         v1.include_router(erasure_router)
-        app.state.storage = configured_storage()
+        app.state.storage = build_storage_adapter(settings.environment, required=False)
         if app.state.storage is None and settings.environment == Environment.TEST:
             app.state.storage = InMemoryStorageAdapter()
         register_device_invalidation_handler()

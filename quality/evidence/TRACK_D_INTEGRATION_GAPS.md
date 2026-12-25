@@ -8,7 +8,8 @@ These notes supersede the earlier H6 diagnosis. The Android picker already reads
 | --- | --- |
 | H6A | Owner automation PASS on 2026-12-24. 11 backend, 114 JVM and 68 emulator passes with two conditional skips. Owner upload status may return a validated asset UUID. Android checks the intent and attempt and requires explicit submission. The server checks entitlement and attachment eligibility again in the transaction. |
 | H6B | [Automation PASS on 2026-12-25](BackendIntegration-H6B.txt). Verified local TLS PUT, PostgreSQL worker receipts, explicit submission and Android origin unit tests. Manual picker-to-review verification remains open. |
-| H2, H5 | OPEN. Attempt goal criteria and authorized appeal discovery by attempt still need server work. Preserve the Android distinction between an unknown name and a deleted party. |
+| H2 | Server live check passed. Android criteria and goal filtering implemented, focused verification pending. |
+| H5 | Party-only attempt lookup passed the owner live backend test. Android discovery awaits compile and device verification. |
 | Remaining review | Check H1 paging and H3-H4/H7-H9 against live contracts. Audit inbox event correlation and pagination (N1-N3), chat history/repair (C1-C3, R1), availability and feed (T1), personal budgets, hidden apps and authorized episode reads (G3-G4). Reconcile A1-A6, G1-G2, T2 and E1 against current server paths and evidence. Keep manual verification distinct from missing API behavior. G5 and external gates remain excluded. |
 
 ## Final Android integration, 2026-12-23

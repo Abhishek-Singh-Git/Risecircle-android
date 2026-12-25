@@ -36,6 +36,25 @@ class EpisodeDismissResponse(BaseModel):
     dismissed_at: datetime
 
 
+class EpisodeView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    episode_id: UUID
+    app_package: str
+    local_date: date
+    highest_stage: int
+    last_revision: int
+    dismissed_at: datetime | None = None
+    last_effect_at: datetime | None = None
+    created_at: datetime
+
+
+class EpisodeListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[EpisodeView]
+
+
 class EvaluateSnapshotIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

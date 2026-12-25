@@ -57,6 +57,8 @@ class AttemptView(BaseModel):
     participant_id: UUID
     reviewer_id: UUID
     mode: ChallengeMode
+    required_unit: str | None = Field(default=None, min_length=1, max_length=32)
+    target_amount: int | None = Field(default=None, ge=1, le=10000)
     state: AttemptState
     version: int
     conditions: str

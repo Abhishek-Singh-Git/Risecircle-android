@@ -66,6 +66,29 @@ class TrackDPhaseThreeUiTest {
     }
 
 
+    @Test fun invitationFiltersGoalsByExactUnit() {
+        var chosen: String? = null
+        var accepted = ""
+        val invitation = attempt.copy(mode = "log_rule", state = "invited",
+            participantId = "me", reviewerId = "friend", requiredUnit = "minutes", targetAmount = 30)
+        val challenge = ChallengeViewDto("ch", "c", "friend", "Read", deadline = deadline,
+            mode = "log_rule", attempts = listOf(invitation))
+        val state = ChallengesUiState(challenges = listOf(challenge),
+            goals = mapOf("g1" to "Reading", "g2" to "Walking"),
+            goalUnits = mapOf("g1" to "minutes", "g2" to "km"))
+        render {
+            ChallengesScreen(state, "c", emptyList(), state.goals.toList(),
+                { 120L }, { _, _, _, _ -> }, {}, { chosen = it }, {},
+                { id, choice, _ -> if (choice == "accept") accepted = id }, {}, {}, {})
+        }
+        reveal("Target: 30 minutes")
+        ui.onNodeWithText("Choose Walking").assertDoesNotExist()
+        tap("Choose Reading")
+        tap("Accept")
+        assertEquals("g1", chosen)
+        assertEquals("a", accepted)
+    }
+
     @Test fun reviewerSeesOnlyOwnCircleAndCanOpenProofAtDoubleType() {
         var opened = ""
         val other = attempt.copy(attemptId = "b", circleId = "outside", conditions = "Outside")

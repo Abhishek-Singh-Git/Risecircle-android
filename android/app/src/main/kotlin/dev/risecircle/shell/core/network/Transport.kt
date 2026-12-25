@@ -56,6 +56,29 @@ internal data class TestTransportTrust(
     val trustManager: X509TrustManager
 )
 
+// Only the local debug API and its WebSocket use this per-session public certificate.
+internal fun OkHttpClient.Builder.localApiTrust(origin: HttpUrl): OkHttpClient.Builder {
+    if (!BuildConfig.DEBUG || BuildConfig.API_CERT.isEmpty() || !origin.isHttps ||
+        origin.host != "127.0.0.1" || origin.port != 8443) return this
+    val bytes = java.util.Base64.getDecoder().decode(BuildConfig.API_CERT)
+    val cert = java.security.cert.CertificateFactory.getInstance("X.509")
+        .generateCertificate(bytes.inputStream()) as java.security.cert.X509Certificate
+    // A stale debug APK must still open after the disposable certificate expires.
+    if (runCatching { cert.checkValidity() }.isFailure) return this
+    val store = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType()).apply {
+        load(null, null)
+        setCertificateEntry("rise-debug-api", cert)
+    }
+    val factory = javax.net.ssl.TrustManagerFactory.getInstance(
+        javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()
+    )
+    factory.init(store)
+    val trust = factory.trustManagers.filterIsInstance<X509TrustManager>().single()
+    val tls = javax.net.ssl.SSLContext.getInstance("TLS")
+    tls.init(null, arrayOf(trust), null)
+    return sslSocketFactory(tls.socketFactory, trust)
+}
+
 private fun client(
     origin: HttpUrl,
     transfer: Boolean,
@@ -73,6 +96,8 @@ private fun client(
         .apply {
             if (!transfer && testTrust != null) {
                 sslSocketFactory(testTrust.socketFactory, testTrust.trustManager)
+            } else if (!transfer) {
+                localApiTrust(origin)
             }
         }
         .addNetworkInterceptor { chain ->
@@ -185,12 +210,13 @@ class ResourceRepository internal constructor(
         require(origin.username.isEmpty() && origin.password.isEmpty() && origin.query == null)
     }
 
+    private val effectiveOrigin = if (testTrust == null) appEndpoint(origin, false) else origin
     private val api by lazy { originRetrofit(origin, false, testTrust, authHeader).create(WireApi::class.java) }
 
     private fun endpoint(path: String): HttpUrl {
         require(path.matches(Regex("[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*")))
         require(path.substringBefore('/') != "auth")
-        return origin.newBuilder().encodedPath("/v1/$path").build()
+        return effectiveOrigin.newBuilder().encodedPath("/v1/$path").build()
     }
 
     suspend fun page(path: String, cursor: String? = null): Outcome<ResourcePage> =

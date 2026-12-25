@@ -13,6 +13,7 @@ Category = Literal["membership", "support", "challenges", "chat", "rituals"]
 
 class InboxItemView(DTO):
     id: UUID
+    event_id: UUID | None = None
     category: Category
     target_kind: str
     target_id: UUID

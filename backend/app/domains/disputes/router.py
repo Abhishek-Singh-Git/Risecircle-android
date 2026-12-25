@@ -62,6 +62,19 @@ async def post_open_dispute(
 
 
 @router.get(
+    "/attempts/{attempt_id}/disputes",
+    response_model=DisputeView,
+    responses=_DISPUTE_ERRORS,
+)
+async def get_attempt_dispute(
+    request: Request,
+    attempt_id: UUID,
+    actor: Annotated[Actor, Depends(authorize)],
+) -> DisputeView:
+    return await service.get_attempt_dispute(_database(request), actor=actor, attempt_id=attempt_id)
+
+
+@router.get(
     "/disputes/{case_id}",
     status_code=200,
     response_model=DisputeView,

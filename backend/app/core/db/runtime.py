@@ -31,17 +31,31 @@ def database_url(role: Literal["api", "worker", "restricted_admin", "migrator"])
     local = mode in (Environment.LOCAL, Environment.TEST)
     host = os.getenv("DB_HOST", "127.0.0.1")
     port = os.getenv("DB_PORT", "55432")
+    db_name = (os.getenv("DB_NAME") or f"rise_{mode.value}").strip()
+    sslmode_default = "disable" if local else "verify-full"
+    sslmode = (os.getenv("DB_SSLMODE") or sslmode_default).strip().lower()
     secret = os.getenv("DB_" + role.upper() + "_PASSWORD")
     if local:
         valid = host == "127.0.0.1"
+        ssl_valid = sslmode in {"disable", "prefer", "require", "verify-ca", "verify-full"}
+    elif mode is Environment.STAGE:
+        valid = (
+            role != "migrator"
+            and bool(re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host))
+            and host != "127.0.0.1"
+        )
+        ssl_valid = sslmode in {"verify-full", "require"}
     else:
         valid = (
             role != "migrator"
             and bool(re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host))
             and host != "127.0.0.1"
         )
+        ssl_valid = sslmode == "verify-full"
     if (
         not valid
+        or not ssl_valid
+        or not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", db_name)
         or not secret
         or not re.fullmatch("[0-9]{1,5}", port)
         or not 1 <= int(port) <= 65535
@@ -53,8 +67,8 @@ def database_url(role: Literal["api", "worker", "restricted_admin", "migrator"])
         password=secret,
         host=host,
         port=int(port),
-        database="rise_" + mode.value,
-        query={"sslmode": "disable" if local else "verify-full", "connect_timeout": "3"},
+        database=db_name,
+        query={"sslmode": sslmode, "connect_timeout": "3"},
     )
 
 

@@ -20,6 +20,11 @@ class DisputesRepository @Inject constructor(
             }
         }
 
+    suspend fun findByAttempt(attemptId: String): Outcome<DisputeViewDto> =
+        withContext(threads.io) {
+            sessions.withAuthenticatedCall { token -> api.findByAttempt("Bearer $token", attemptId) }
+        }
+
     suspend fun getDispute(caseId: String): Outcome<DisputeViewDto> = withContext(threads.io) {
         sessions.withAuthenticatedCall { token -> api.getDispute("Bearer $token", caseId) }
     }

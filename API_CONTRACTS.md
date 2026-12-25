@@ -1,5 +1,13 @@
 # Interfaces
 
+## 2026-12-25 | H5 appeal discovery
+
+Authenticated GET /v1/attempts/{attempt_id}/disputes returns the existing DisputeView for either party. Missing cases and nonparties receive 404. This read uses the existing disputes.read limits and case authorization. The POST on the same path remains the only opening action.
+
+## 2026-12-25 | H2 challenge criteria
+
+`AttemptView` includes optional nullable `required_unit` and `target_amount` on creation, decision, detail and challenge lists including history. Log challenges use the criteria locked at invitation. Manual proof has no criteria. Treat missing values as unknown on older responses. Only the participant may receive a private `bound_goal_id`. The server still checks ownership and unit compatibility on acceptance.
+
 ## 2026-12-14 | Client alignment at `18dfe5f`
 
 The Android fixes introduced no server API delta. `PushWire.kt` and `PushRepository.kt` use `PUT` and `DELETE /v1/me/devices/{installation}`, `GET /v1/me/notification-preferences` and `GET /v1/inbox`.

@@ -161,7 +161,11 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ("POST", "/v1/contracts/{contract_id}/replace"): Action(
         "consent.contract.replace", seconds=60, actor=30, ip=60
     ),
+    ("GET", "/v1/me/hidden-apps"): Action("consent.hidden_apps.read", seconds=60, actor=120, ip=60),
     ("PUT", "/v1/me/hidden-apps"): Action("consent.hidden_apps.write", seconds=60, actor=30, ip=60),
+    ("GET", "/v1/me/availability"): Action(
+        "partners.availability.read", seconds=60, actor=120, ip=60
+    ),
     ("PUT", "/v1/me/availability"): Action(
         "partners.availability.write", seconds=60, actor=30, ip=60
     ),
@@ -172,9 +176,13 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
         "support.nudge.send", seconds=60, actor=30, ip=60
     ),
     ("GET", "/v1/me/support"): Action("support.read", seconds=60, actor=120, ip=60),
+    ("GET", "/v1/me/intervention-rules"): Action(
+        "interventions.rules.read", seconds=60, actor=120, ip=60
+    ),
     ("PUT", "/v1/me/intervention-rules"): Action(
         "interventions.rules.write", seconds=60, actor=30, ip=60
     ),
+    ("GET", "/v1/me/episodes"): Action("interventions.episodes.list", seconds=60, actor=120, ip=60),
     ("POST", "/v1/episodes/{episode_id}/dismiss"): Action(
         "interventions.episode.dismiss", seconds=60, actor=30, ip=60
     ),
@@ -210,6 +218,9 @@ PROTECTED: dict[tuple[str, str], Action | Withdrawal] = {
     ),
     ("POST", "/v1/attempts/{attempt_id}/disputes"): Action(
         "disputes.open", seconds=60, actor=20, ip=40
+    ),
+    ("GET", "/v1/attempts/{attempt_id}/disputes"): Action(
+        "disputes.read", seconds=60, actor=120, ip=60
     ),
     ("GET", "/v1/disputes/{case_id}"): Action("disputes.read", seconds=60, actor=120, ip=60),
     ("PUT", "/v1/disputes/{case_id}/statement"): Action(

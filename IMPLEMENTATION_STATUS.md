@@ -1,5 +1,27 @@
 # Implementation ledger
 
+## 2026-12-25 | D22 Amendment 1 approved & Step 1 local run PASS
+
+Owner approved [D22 Amendment 1](docs/decisions/D22.md) (Option B staging stack: Railway/Render + managed PostgreSQL 17 with RLS roles + Upstash/verified-TLS Redis + R2/S3 + Resend/SES + FCM; AWS remains production target, Terraform offline until `P3`). Owner also deferred Google Sign-In and approved **device-private** Last Used App / Last Phone Active only (peer-share remains blocked by `P1` in [FUTURE_FEATURES.md](FUTURE_FEATURES.md)).
+
+Owner rerun of `.\scripts\start-local.ps1` (after unpausing Docker and waking `Pixel_6_API_37`) passed: 4/4 H2/H5 backend tests, Android `generateDebugBuildConfig` + `compileDebugKotlin` + `testDebugUnitTest`, 3/3 emulator UI tests, full two-account local API journey, and debug APK install/cold launch. Batch 1 (storage factory, worker gate, 9 job handlers, periodic sweeps), Batch 3 (Option B adapters), and device-private Last Used App edits are pending owner verification. No commits, deployment, or cloud spend authorized.
+
+## 2026-12-25 | Owner H2/H5 run | Backend PASS, Android compile blocked
+
+Four focused backend tests passed in 28.38s. Four others were filtered out. The generated debug BuildConfig lacked API_CERT even though the current Gradle source declares it. Kotlin compilation failed before JVM and device tests. The verification and session build commands now rerun generateDebugBuildConfig without configuration cache. Owner rerun pending. See [remaining work](REMAINING_WORK.md).
+
+## 2026-12-25 | Consolidated integration | First local build pending
+
+[Local emulator run and evidence](quality/evidence/LocalSession.md). The isolated API probe and selected backend checks passed. Worker startup now registers challenge and support notification audiences. Debug TLS is scoped to loopback API and WSS, with separate proof trust. Production remains NO-GO. Inbox event matching, pagination, missing recovery reads and live journeys remain open in the integration register. Defer visual polish to [UI polish](<UI polish.md>) after the first build and test.
+
+## 2026-12-25 | H2 Android and H5 | Verification pending
+
+Android reads locked criteria, filters private goals by exact unit and rechecks before acceptance. Appeal entry discovers cases by attempt and verifies the returned attempt before display. A create conflict triggers a read only. No migration or dependency changes. Backend contracts, focused Ruff and mypy passed. SQLite lookup smoke covered both parties, unrelated actor and missing attempt with the session and case reader stubbed. Kotlin PSI checked 10 files. Run scripts/verify-h2-h5.ps1 locally with Docker and emulator for PostgreSQL, JVM and UI verification. No screenshots reviewed.
+
+## 2026-12-25 | Backend integration 3 | H2 server automation PASS
+
+Base `0960ab7`. Attempt responses now include the locked unit and target on creation, decision, detail and list reads. Private goal visibility is unchanged. OpenAPI regenerated. All 30 contract tests passed. Ruff and strict mypy passed on five Python files. Owner ran `tests/integration/challenges/test_challenges_live.py` on 2026-12-25. One test passed in 20.83s. Windows denied pytest cache writes only. Android display and goal filtering remain open. No migration or new permission.
+
 ## 2026-12-25 | Backend integration 2 | H6B automation PASS
 
 Base `4055342`. [H6B evidence and owner commands](quality/evidence/BackendIntegration-H6B.txt). Local proof transport now uses an isolated HTTPS PUT service and disposable storage shared with the worker. The registered delivery runs validation and checks terminal state before settlement. Android debug loopback requires explicit certificate configuration. The upload confirmation clock is refreshed after locking. Restricted generic Retry-After forwarding to positive HTTP 429 delays. Owner rerun passed 60 backend tests including five Docker checks, 116 JVM tests and 68 emulator tests with two conditional skips. Manual picker-to-review verification remains open.
