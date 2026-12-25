@@ -27,11 +27,11 @@ Signed Android APK (HTTPS + WSS)
 Run locally (store output in your password manager, never in git):
 
 ```powershell
-# 3 distinct 32-byte hex secrets (APP_SECRET, LIMIT_HMAC_KEY, OTP_HMAC_KEY):
-1..3 | ForEach-Object { python -c "import secrets; print(secrets.token_hex(32))" }
+# 4 distinct 32-byte hex secrets (APP_SECRET, LIMIT_HMAC_KEY, OTP_HMAC_KEY, REFRESH_HMAC_KEY):
+1..4 | ForEach-Object { python -c "import secrets; print(secrets.token_hex(32))" }
 
-# 4 distinct strong DB role passwords (rise_owner, migrator, api, worker):
-1..4 | ForEach-Object { python -c "import secrets; print(secrets.token_hex(24))" }
+# 3 distinct strong DB role passwords (migrator, api, worker; rise_owner & restricted_admin are NOLOGIN):
+1..3 | ForEach-Object { python -c "import secrets; print(secrets.token_hex(24))" }
 
 # RS256 JWT keypair (2048-bit):
 python -c "
@@ -51,7 +51,7 @@ Choose **Railway Postgres**, **Render Postgres**, **Neon**, or **Supabase Postgr
 
 > [!CAUTION]
 > **MANDATORY ROLE CHECK:** RiseCircle enforces PostgreSQL `FORCE ROW LEVEL SECURITY` using custom roles: `rise_owner`, `migrator`, `api`, `worker`, `restricted_admin`.
-> **Do NOT bypass role checks.** Connect as the provider's admin user with `psql` and run:
+> **Do NOT bypass role checks.** Connect using your provider's **browser SQL Console / Query Editor** (or `psql` if installed locally) as the admin user and run:
 
 ```sql
 CREATE ROLE rise_owner NOLOGIN;
@@ -161,7 +161,7 @@ Build all 3 services from **`backend/Dockerfile`** (root directory: `backend`):
 | **`scheduler`** | `python -m app.jobs scheduler` | **NO** | **1 only** |
 
 > [!WARNING]
-> **Dockerfile `HEALTHCHECK` note:** `create_app()` does not expose `/health/live` (and `Boundary` enforces `Host == RISECIRCLE_HTTP_HOST`). Configure Railway/Render to use **TCP healthcheck on port 8000** for `api`, and **disable HTTP healthcheck** on `worker` and `scheduler` (background processes have no listening port).
+> **Dockerfile `HEALTHCHECK` & `CMD` note:** The image's default `CMD` includes `--proxy-headers` (matching `api` above), and `ffmpeg`/`ffprobe` are installed in the runtime image for video proof sanitization (verify locally with `docker run --rm --entrypoint ffmpeg <image> -version`). Because `create_app()` does not expose `/health/live` (and `Boundary` enforces `Host == RISECIRCLE_HTTP_HOST`), configure Railway/Render to use **TCP healthcheck on port 8000** for `api`, and **disable HTTP healthcheck** on `worker` and `scheduler` (background processes have no listening port).
 
 ### Environment Variables Per Service
 
@@ -172,19 +172,20 @@ Reference [backend/.env.stage.example](backend/.env.stage.example):
 | `APP_ENV=stage` | Required | Required | Required | |
 | `APP_SECRET` | Required | Required | Required | 64-hex secret #1 |
 | `LIMIT_HMAC_KEY` | Required | Optional | Optional | 64-hex secret #2 (distinct!) |
-| `OTP_HMAC_KEY` | Optional | Required | Optional | 64-hex secret #3 (distinct!) |
+| `OTP_HMAC_KEY` | — | **Required** | — | 64-hex secret #3 (distinct from #1 & #2!) |
+| `REFRESH_HMAC_KEY` | **Required** | — | — | 64-hex secret #4 (distinct from #1 & #2!) |
 | `RISECIRCLE_HTTP_HOST` | Required | — | — | Hostname only, no `https://` |
 | `SAFETY_LIMIT_PER_MINUTE` | Required | — | — | Default `120` |
-| `TRUSTED_PROXIES` | Optional | — | — | Platform proxy CIDR only |
+| `TRUSTED_PROXY_CIDRS` | Optional | — | — | Railway/Render proxy CIDR only (never `0.0.0.0/0`) |
 | `JWT_ACTIVE_KID` | Required | — | — | e.g. `stage-2026-01` |
-| `JWT_PRIVATE_KEY` | Required | — | — | RSA-2048 private PEM |
-| `JWT_PUBLIC_KEYS` | Required | — | — | JSON `{kid: public_pem}` |
+| `JWT_PRIVATE_KEY` | Required | — | — | RSA-2048 private PEM (multiline or literal `\n`) |
+| `JWT_PUBLIC_KEYS` | Required | — | — | JSON `{kid: public_pem}` (multiline or literal `\n`) |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_SSLMODE` | Required | Required | Required | `verify-full` default |
 | `DB_API_PASSWORD` | **Required** | **FORBIDDEN** | **FORBIDDEN** | Isolated role! |
 | `DB_WORKER_PASSWORD` | — | **Required** | **Required** | Isolated role! |
 | `DB_MIGRATOR_PASSWORD` | **FORBIDDEN** | **FORBIDDEN** | **FORBIDDEN** | One-shot migration only |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Required | — | — | Add `REDIS_ALLOW_CUSTOM_HOST=true` if non-Upstash |
-| `STORAGE_*` (bucket/endpoint/region/keys) | Recommended | **Required** | — | Needed for proof GET (`api`) & validate/purge (`worker`) |
+| `STORAGE_*` (bucket/endpoint/region/keys) | **Required** | **Required** | — | Upload signing + proof GET (`api`) & validate/purge (`worker`) |
 | `MAIL_ADAPTER`, `RESEND_API_KEY`, `MAIL_FROM` | — | **Required** | — | Real Gmail OTP |
 | `FCM_ADAPTER=http_v1`, `FCM_SERVICE_ACCOUNT_JSON` | — | **Required** | — | Real push delivery |
 
@@ -206,7 +207,7 @@ keytool -genkeypair -v -keystore "$env:USERPROFILE\risecircle-stage.jks" `
 Confirm `android\app\google-services.json` is in place, then run from `C:\Users\Abhishek\Desktop\GrowCircle2.0\Risecircle-android`:
 
 > [!NOTE]
-> The repo uses strict Gradle dependency verification (`android/gradle/verification-metadata.xml`). Because `release` was previously disabled, the first `assembleRelease` run flags 3 Firebase transitive POMs (`firebase-installations-interop-17.1.0.pom`, `transport-backend-cct-3.1.8.pom`, `transport-runtime-3.1.8.pom`) on `:app:releaseRuntimeClasspath`. Review the generated HTML report under `android/build/reports/dependency-verification/`, and once satisfied those Google Maven artifacts are trustworthy, refresh checksums once with `--write-verification-metadata sha256` (shown below) before running `assembleRelease`.
+> The 3 Firebase transitive POM checksums on `:app:releaseRuntimeClasspath` (`firebase-installations-interop-17.1.0.pom`, `transport-backend-cct-3.1.8.pom`, `transport-runtime-3.1.8.pom`) are already refreshed in `android/gradle/verification-metadata.xml` (commit `08dc75d`). **Do not redo.**
 
 ```powershell
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
@@ -216,9 +217,6 @@ $env:RISE_KEYSTORE_PATH = "$env:USERPROFILE\risecircle-stage.jks"
 $env:RISE_KEYSTORE_PASSWORD = "<YOUR_KEYSTORE_PASSWORD>"
 $env:RISE_KEY_ALIAS = "risecircle"
 $env:RISE_KEY_PASSWORD = "<YOUR_KEY_PASSWORD>"
-
-# One-time checksum refresh for releaseRuntimeClasspath (inspect diff before committing):
-# .\android\gradlew.bat -p android --no-configuration-cache --write-verification-metadata sha256 :app:compileReleaseKotlin
 
 .\android\gradlew.bat -p android --no-configuration-cache --console=plain :app:assembleRelease
 ```
