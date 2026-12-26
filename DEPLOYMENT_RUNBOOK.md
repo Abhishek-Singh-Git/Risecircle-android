@@ -158,7 +158,7 @@ Build all 3 services from **`backend/Dockerfile`** (root directory: `backend`):
 | --- | --- | --- | --- |
 | **`api`** | `uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --timeout-graceful-shutdown 30` | **YES** (HTTPS domain, supports WSS) | 1 (stage) / 2 (prod) |
 | **`worker`** | `python -m app.jobs worker` | **NO** | 1 |
-| **`scheduler`** | `python -m app.jobs scheduler` | **NO** | **1 only** |
+| **`scheduler`** | `python -m app.jobs scheduler` (always-on) **or** Cron Job `* * * * *`: `python -m app.jobs scheduler --once` *(fits Northflank $0 Sandbox!)* | **NO** | **1 only** |
 
 > [!WARNING]
 > **Dockerfile `HEALTHCHECK` & `CMD` note:** The image's default `CMD` includes `--proxy-headers` (matching `api` above), and `ffmpeg`/`ffprobe` are installed in the runtime image for video proof sanitization (verify locally with `docker run --rm --entrypoint ffmpeg <image> -version`). Because `create_app()` does not expose `/health/live` (and `Boundary` enforces `Host == RISECIRCLE_HTTP_HOST`), configure Railway/Render to use **TCP healthcheck on port 8000** for `api`, and **disable HTTP healthcheck** on `worker` and `scheduler` (background processes have no listening port).

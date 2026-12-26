@@ -89,8 +89,8 @@ Generate locally and save to your password manager (**discard any values ever pa
 - [ ] **`worker`** service:
   - Start command: `python -m app.jobs worker`
   - No public ingress, **healthcheck OFF**, `1` replica
-- [ ] **`scheduler`** service:
-  - Start command: `python -m app.jobs scheduler`
+- [ ] **`scheduler`** service (or Cron Job):
+  - Always-on: `python -m app.jobs scheduler` — **OR** free Cron Job (`* * * * *`): `python -m app.jobs scheduler --once` *(fits Northflank $0 Developer Sandbox: 2 services + 1 cron job!)*
   - No public ingress, **healthcheck OFF**, **exact `1` replica only**
 - [ ] All env vars set per [DEPLOYMENT_RUNBOOK.md](DEPLOYMENT_RUNBOOK.md) Step 7 table (including `REFRESH_HMAC_KEY`, `OTP_HMAC_KEY`, `TRUSTED_PROXY_CIDRS` if proxy CIDR known, `STORAGE_*` on both `api` and `worker`)
 - [ ] Real public HTTPS hostname saved to:
