@@ -51,6 +51,7 @@ from app.domains.erasure.web.router import router as erasure_web_router
 from app.domains.goals.router import router as goals_router
 from app.domains.identity.recovery.router import router as recovery_router
 from app.domains.identity.router import router as auth_router
+from app.domains.identity.security import otp_key
 from app.domains.interventions.router import router as interventions_router
 from app.domains.media.intents.router import router as media_intents_router
 from app.domains.media.view.router import router as media_view_router
@@ -60,6 +61,7 @@ from app.domains.profile.router import router as profile_router
 from app.domains.rituals.router import router as rituals_router
 from app.domains.safety.router import router as safety_router
 from app.domains.sessions.router import router as sessions_router
+from app.domains.sessions.security import refresh_hmac_key
 from app.domains.support.router import router as support_router
 from app.domains.support.service import register_support_safety
 from app.domains.sync.router import router as sync_router
@@ -71,7 +73,12 @@ type Startup = Callable[[AsyncExitStack], Awaitable[None]]
 class HttpSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="RISECIRCLE_", hide_input_in_errors=True)
     http_host: str = Field(
-        default="localhost", max_length=253, pattern=r"^[a-z0-9]+([.-][a-z0-9]+)*$"
+        default="localhost",
+        max_length=253,
+        pattern=(
+            r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+            r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+        ),
     )
 
 
@@ -129,6 +136,9 @@ def _application(*, internal: bool, runtime: Runtime) -> FastAPI:
             runtime.probes["postgres"] = database.ready
             app.state.database = database
             if not internal:
+                if settings.environment in (Environment.STAGE, Environment.PROD):
+                    otp_key()
+                    refresh_hmac_key()
                 client = connect(settings.environment)
                 stack.push_async_callback(client.aclose)
                 app.state.redis = client

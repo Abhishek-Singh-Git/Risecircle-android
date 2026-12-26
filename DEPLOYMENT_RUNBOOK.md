@@ -156,7 +156,7 @@ Build all 3 services from **`backend/Dockerfile`** (root directory: `backend`):
 
 | Service | Start Command | Public Ingress? | Replicas |
 | --- | --- | --- | --- |
-| **`api`** | `uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --timeout-graceful-shutdown 30` | **YES** (HTTPS domain, supports WSS) | 1 (stage) / 2 (prod) |
+| **`api`** | `python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --timeout-graceful-shutdown 30` | **YES** (HTTPS domain, supports WSS) | 1 (stage) / 2 (prod) |
 | **`worker`** | `python -m app.jobs worker` | **NO** | 1 |
 | **`scheduler`** | `python -m app.jobs scheduler` (always-on) **or** Cron Job `* * * * *`: `python -m app.jobs scheduler --once` *(fits Northflank $0 Sandbox!)* | **NO** | **1 only** |
 
@@ -172,7 +172,7 @@ Reference [backend/.env.stage.example](backend/.env.stage.example):
 | `APP_ENV=stage` | Required | Required | Required | |
 | `APP_SECRET` | Required | Required | Required | 64-hex secret #1 |
 | `LIMIT_HMAC_KEY` | Required | Optional | Optional | 64-hex secret #2 (distinct!) |
-| `OTP_HMAC_KEY` | — | **Required** | — | 64-hex secret #3 (distinct from #1 & #2!) |
+| `OTP_HMAC_KEY` | **Required** | **Required** | — | 64-hex secret #3 (distinct from #1 & #2!; used by `api` for register/verify/reset/delete OTP & `worker` for email stamping) |
 | `REFRESH_HMAC_KEY` | **Required** | — | — | 64-hex secret #4 (distinct from #1 & #2!) |
 | `RISECIRCLE_HTTP_HOST` | Required | — | — | Hostname only, no `https://` |
 | `SAFETY_LIMIT_PER_MINUTE` | Required | — | — | Default `120` |

@@ -13,7 +13,7 @@ Generate locally and save to your password manager (**discard any values ever pa
 - [ ] **4 distinct 64-hex secrets** (`1..4 | ForEach-Object { python -c "import secrets; print(secrets.token_hex(32))" }`):
   - `APP_SECRET` (`api`, `worker`, `scheduler`)
   - `LIMIT_HMAC_KEY` (`api` required; must differ from `APP_SECRET`)
-  - `OTP_HMAC_KEY` (`worker` required; must differ from `APP_SECRET` & `LIMIT_HMAC_KEY`)
+  - `OTP_HMAC_KEY` (`api` & `worker` required; must differ from `APP_SECRET` & `LIMIT_HMAC_KEY`)
   - `REFRESH_HMAC_KEY` (`api` required; must differ from `APP_SECRET` & `LIMIT_HMAC_KEY`)
 - [ ] **3 distinct DB role passwords** (`1..3 | ForEach-Object { python -c "import secrets; print(secrets.token_hex(24))" }`):
   - `DB_MIGRATOR_PASSWORD` (one-shot Alembic CLI only — **never** on `api`/`worker`/`scheduler`)
@@ -82,7 +82,7 @@ Generate locally and save to your password manager (**discard any values ever pa
 
 - [ ] Repo connected: `Abhishek-Singh-Git/Risecircle-android` (branch `main`, root directory `backend`)
 - [ ] **`api`** service:
-  - Start command: `uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --timeout-graceful-shutdown 30` (matches Dockerfile default `CMD`)
+  - Start command: `python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --timeout-graceful-shutdown 30` (matches Dockerfile default `CMD`)
   - Public HTTPS domain assigned (supports WSS)
   - **TCP healthcheck on port `8000`** (do NOT use HTTP `/health/live`)
   - `1` replica (stage)
